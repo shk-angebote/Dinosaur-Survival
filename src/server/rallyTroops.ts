@@ -50,6 +50,10 @@ export function mergeReservations(a: Reservation, b: Reservation): Reservation {
 
 export type RallySquadCheck = ({ ok: true; companion?: CompanionMarchDTO; troops: RallyTroopsDTO; power: number; heroIds: string[]; vipPct: number; lossFactor: number } & RallyHeroInfo) | { ok: false; code: string; error: string };
 
+/** Wie viele Soldaten dieser Trupp mitnehmen kann; richtet sich nach den mitgeschickten Helden. */
+export const squadLimit = (ledger: EconomyLedgerDTO, heroIds: readonly string[], nowMs: number): number =>
+  withCompanionCapacity(marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id))), activeCompanion(ledger.companions, nowMs)?.bonus);
+
 export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown, reserved: Reservation, target: RallyTargetDTO, heroIdsRaw: unknown = [], nowMs = Date.now()): RallySquadCheck {
   if (!ledger.troops) return { ok: false, code: 'no_ledger_data', error: 'Truppen sind noch nicht abgeglichen.' };
   const troops = sanitizeRallyTroops(troopsRaw as Partial<RallyTroopsDTO>);
@@ -65,9 +69,8 @@ export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown,
   if (heroIds.length > MAX_SQUAD_HEROES || new Set(heroIds).size !== heroIds.length || heroIds.some((id) => !ledger.heroes?.[id]?.unlocked || away.has(id))) {
     return { ok: false, code: 'invalid_heroes', error: 'Ein Held ist nicht verfügbar.' };
   }
-  // Die Marschgröße richtet sich nach den mitgeschickten Helden
   const companion = activeCompanion(ledger.companions, nowMs);
-  const limit = withCompanionCapacity(marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id))), companion?.bonus);
+  const limit = squadLimit(ledger, heroIds, nowMs);
   if (troops.slinger + troops.rider + troops.clubber > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
   const completed = ledger.inputs?.completedTechs ?? [];
   const heroes = ledger.heroes ?? {};

@@ -36,6 +36,7 @@ import { extractExpeditionReport, sanitizeExpeditionState } from './economyExped
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
 import { NAME_TOKEN_GIFT, sanitizeDropTally } from '../shared/playDrops.ts';
 import { sanitizeCompanions } from '../shared/companionRules.ts';
+import { sanitizeRallyAuto } from '../shared/rallyAuto.ts';
 import { HERO_ROSTER } from '../shared/heroRules.ts';
 import { WEEKLY_GOALS, WEEKLY_TIERS, type WeeklyState } from '../shared/weeklyRules.ts';
 import { advanceLedger, sanitizeBuildState, sanitizeResearchState, type AdvanceResult } from './economyCommands.ts';
@@ -249,6 +250,7 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   if (r.gear && typeof r.gear === 'object') ledger.gear = sanitizeGearRegistry(r.gear);
   if (r.companions && typeof r.companions === 'object') ledger.companions = sanitizeCompanions(r.companions);
   if (typeof r.profileHero === 'string' && Object.hasOwn(HERO_ROSTER, r.profileHero)) ledger.profileHero = r.profileHero;
+  if (r.rallyAuto && typeof r.rallyAuto === 'object') ledger.rallyAuto = sanitizeRallyAuto(r.rallyAuto);
   if (r.shopPurchases && typeof r.shopPurchases === 'object') {
     ledger.shopPurchases = Object.fromEntries(
       Object.entries(r.shopPurchases as Record<string, unknown>)
@@ -824,6 +826,7 @@ export function reconcileEconomy(
     ...(finalGear ? { gear: structuredClone(finalGear) } : {}),
     ...(prev.companions ? { companions: structuredClone(prev.companions) } : {}),
     ...(prev.profileHero ? { profileHero: prev.profileHero } : {}),
+    ...(prev.rallyAuto ? { rallyAuto: { ...prev.rallyAuto } } : {}),
     ...(pendingKept ? { pendingCredits: { ...pendingKept } } : {}),
     ...(debitsKept ? { pendingDebits: { ...debitsKept } } : {}),
     ...(prev.shieldUntil ? { shieldUntil: prev.shieldUntil } : {}),
@@ -868,6 +871,7 @@ export function reconcileEconomy(
             ...(ledger.heroes ? { heroes: structuredClone(ledger.heroes) } : {}),
             ...(ledger.gear ? { gear: structuredClone(ledger.gear) } : {}),
             ...(ledger.companions ? { companions: structuredClone(ledger.companions) } : {}),
+            ...(ledger.rallyAuto ? { rallyAuto: { ...ledger.rallyAuto } } : {}),
             ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
             ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
             ...(ledger.research

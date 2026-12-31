@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
 import { tm } from '../shared/mailI18n';
 import { formatRallyCountdown, type RallyDTO } from '../shared/rallyEngine';
+import { RallyAutoButton } from './RallyAutoModal';
 import { RallyJoinModal, rallyTravelMs, type JoinRally } from './RallyJoinModal';
 import { RallyList, gatheringRallies } from './RallyList';
 
@@ -55,6 +56,7 @@ export const RallyAlert: React.FC<{
               <div className="ra-body">
                 <RallyList rallies={gathering} playerId={playerId} nowMs={nowMs} travelMs={(r) => rallyTravelMs(r, snapshot.marchSpeed)} onJoin={(r) => setJoining(r.rallyId)} />
               </div>
+              <div className="ra-foot"><RallyAutoButton /></div>
             </section>
           </div>,
           document.body

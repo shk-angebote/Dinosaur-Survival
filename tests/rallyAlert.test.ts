@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { RallyList, gatheringRallies } from '../src/components/RallyList.tsx';
+import { RallyAutoForm } from '../src/components/RallyAutoModal.tsx';
+import { RALLY_AUTO_DEFAULT } from '../src/shared/rallyAuto.ts';
+import { parseRallyDoc } from '../src/services/rallyService.ts';
+import { source } from './fixtures/gameRuntime.ts';
 import { setLanguage } from '../src/shared/i18n.ts';
 import type { RallyDTO } from '../src/shared/rallyEngine.ts';
 
@@ -47,4 +51,32 @@ test('Teilnehmer sehen „Du bist dabei“ statt des Knopfs, ohne Rallye steht e
   assert.match(view, /Du bist dabei/);
   assert.doesNotMatch(view, /Beitreten|erst nach der Sammelzeit/);
   assert.match(html([]), /Gerade sammelt keine Rallye/);
+});
+
+test('Autobeitritt: Formular zeigt nur so viele Trupps, wie Marschplätze da sind, und nennt das Risiko', () => {
+  const view = renderToStaticMarkup(createElement(RallyAutoForm, { value: { ...RALLY_AUTO_DEFAULT, maxSquads: 2 }, slots: 3, onChange: () => {} }));
+  assert.match(view, /aria-pressed="false">1<.*aria-pressed="true">2<.*aria-pressed="false">3</);
+  assert.doesNotMatch(view, />4</);
+  assert.match(view, /aria-pressed="true">25 %/);
+  assert.match(view, /Verwundete und Gefallene/);
+  assert.match(view, /Nie automatisch: Vulkan, Dinonester und Dino-Höhlen/);
+});
+
+test('Automatisch Beigetretene sehen, warum sie dabei sind', () => {
+  assert.match(html([rally({ participants: [member('lea', 'Lea'), member('ich', 'Ich', { auto: true })] })]), /Automatisch dabei/);
+});
+
+test('Spiel: Ein automatisch geschickter Trupp gilt als unterwegs, und zwar nur einmal', () => {
+  const game: any = { troops: { slinger: 10 }, inRallyTroops: { alt: { slinger: 1 } } };
+  let saves = 0;
+  const bind = new Function('state', 'gameNow', 'saveState', 'renderAll', 'emitSnapshot', `return ({ ${source.slice(source.indexOf('    bindAutoRally('), source.indexOf('    rollbackRallyReservation('))} }).bindAutoRally`)(game, () => 5, () => saves++, () => {}, () => {});
+  bind('r1', { slinger: 1, rider: 2, clubber: 3 }, ['mira']);
+  bind('r1', { slinger: 9, rider: 9, clubber: 9 });
+  assert.deepEqual(game.inRallyTroops, { alt: { slinger: 1 }, r1: { slinger: 1, dinorider: 2, clubman: 3, heroes: ['mira'], kept: true, at: 5 } });
+  assert.equal(saves, 1);
+});
+
+test('Browser: Der Vermerk „automatisch“ übersteht das Einlesen vom Server', () => {
+  const read = parseRallyDoc('r1', JSON.parse(JSON.stringify(rally({ participants: [member('ich', 'Ich', { auto: true, reserved: true }), member('lea', 'Lea')] }))));
+  assert.deepEqual(read.participants.map((p) => p.auto), [true, undefined]);
 });

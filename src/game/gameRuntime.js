@@ -265,6 +265,7 @@ import { currentMission } from '../shared/missionRules';
 import { huntWarningHtml } from './huntWarning';
 import { COMPANION_ITEM_NAMES, FIRE_CHUNK_SUPPLY, companionAttackPct, companionLossFactor, companionsPower, withCompanionCapacity, withCompanionSpeed } from '../shared/companionRules';
 import { companionReport } from '../shared/companionReport';
+import { connectRallyAuto, rallyAutoChanged } from './rallyAutoStore';
 import { COMPANION_ITEM_DESC, COMPANION_ITEM_SHORT, COMPANION_NAMES, COMPANIONS_EVENT, OPEN_STABLE_EVENT, companionReportHtml, companionRowHtml, companionsChanged, companionView, connectCompanions, currentBonus, stableSupplyList } from './companionStore';
 
 // Extrahierte Spiel-Engine aus dem ursprünglichen Monolithen — sauber eingebunden in die React/TypeScript-Struktur.
@@ -3178,6 +3179,14 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (openSheet && ['worldDino', 'worldNode', 'fireChunk', 'allianceStructure', 'delve', 'volcano'].includes(openSheet.type)) renderSheet();
         });
 
+        // Autobeitritt: Einstellungen und Laufzeit gehören dem Server
+        connectRallyAuto(() => state && { rallyAuto: state.rallyAuto, slots: getMaxWorldMarches() });
+        function mirrorRallyAuto(resp) {
+          if (!resp.rallyAuto || JSON.stringify(state.rallyAuto) === JSON.stringify(resp.rallyAuto)) return;
+          state.rallyAuto = resp.rallyAuto;
+          rallyAutoChanged();
+        }
+
         // Aufgabe 10 B: Ausdauer gehört dem Server (Erholung, Marktplatz-Lieferung, Jagd-Kosten).
         function mirrorWorld(resp) {
           if (!resp || !state || !resp.world) return false;
@@ -3434,6 +3443,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (typeof resp.shopEnabled === 'boolean') state.shopEnabled = resp.shopEnabled;
           mirrorVipDaily(resp);
           mirrorCompanions(resp);
+          mirrorRallyAuto(resp);
           if (mirrorTroops(resp)) {
             saveState({ localOnly: true });
             renderAll();
@@ -28797,6 +28807,17 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
       } catch {
         return { ok: false, message: "Truppen konnten nicht für die Rally reserviert werden." };
       }
+    },
+    /** Der Server hat per Autobeitritt einen Trupp losgeschickt: Seine Soldaten und Helden gelten auch hier als unterwegs. */
+    bindAutoRally(rallyId, troops, heroIds = []) {
+      if (!state?.troops || state.inRallyTroops?.[rallyId]) return;
+      state.inRallyTroops = {
+        ...state.inRallyTroops,
+        [rallyId]: { slinger: troops.slinger, dinorider: troops.rider, clubman: troops.clubber, heroes: [...heroIds], kept: true, at: gameNow() }
+      };
+      saveState();
+      renderAll();
+      emitSnapshot();
     },
     rollbackRallyReservation(rallyId) {
       try {

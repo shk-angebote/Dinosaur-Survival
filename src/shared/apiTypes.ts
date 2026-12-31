@@ -5,6 +5,7 @@ import type { FireChunkDTO, FireRainDTO, FireRainTally } from './fireRain.ts';
 import type { HeroStateDTO } from "./heroRules.ts";
 import type { GearItemDTO } from "./gearRules.ts";
 import type { CompanionId, CompanionMarchDTO, CompanionSkin, CompanionsDTO } from './companionRules.ts';
+import type { RallyAutoDTO } from './rallyAuto.ts';
 import type { AllianceEconomyBonus } from './allianceEconomy.ts';
 /**
  * Einheitliche API-Verträge (v1) für Web-Client (React + Three.js),
@@ -241,6 +242,8 @@ export interface EconomyLedgerDTO {
   companions?: CompanionsDTO;
   /** Held im Vordergrund des Profils (Befehl profile_hero). Fehlt er, zeigt das Profil den stärksten. */
   profileHero?: string;
+  /** Autobeitritt zu Rallyes (Befehl rally_auto). Fehlt er, war er nie eingeschaltet. */
+  rallyAuto?: RallyAutoDTO;
   /** Gutschriften aus abgeschlossenem Spieler-Handel, die der Browser mit der nächsten Antwort einmalig bucht. */
   pendingCredits?: Partial<Record<ResourceKey, number>>;
   /** Geplünderte Rohstoffe: werden beim nächsten Abgleich abgezogen. */
@@ -503,6 +506,7 @@ export type EconomyCommandType =
   | 'hero_convert_shards'
   | 'hero_skill_up'
   | 'profile_hero'
+  | 'rally_auto'
   | 'gear_open_chest'
   | 'gear_dismantle'
   | 'gear_equip'
@@ -531,6 +535,8 @@ export interface EconomyCommandRequest {
   /** Bestätigung der Warnung: Der Angriff darf den Feuerring kosten. */
   acceptShieldLoss?: boolean;
   type: EconomyCommandType;
+  /** Nur rally_auto: an oder aus und die Einstellungen (`until` bestimmt der Server). */
+  rallyAuto?: { on?: unknown } & Partial<RallyAutoDTO>;
   /** Begleiter für die Befehle des Stalls. */
   companionId?: string;
   /** Nur für teleport. */
@@ -607,6 +613,7 @@ export interface CompletedBuildDTO {
 export interface RecruitResultDTO { id: CompanionId; fragments: number; /** Er hat schon alle Sterne: Es gab allgemeine Fragmente. */ common?: boolean }
 
 export interface EconomyCommandResponse {
+  rallyAuto?: RallyAutoDTO;
   /** Stand des Stalls. */
   companions?: CompanionsDTO;
   /** Nur companion_recruit; companion_ration und companion_parcel. */
@@ -718,6 +725,7 @@ export interface EconomySyncRequest {
 export type EconomyClaimStatus = 'approved' | 'partial' | 'duplicate' | 'rejected';
 
 export interface EconomySyncResponse {
+  rallyAuto?: RallyAutoDTO;
   companions?: CompanionsDTO;
   shopPurchases?: Record<string, number>;
   ok: boolean;

@@ -14,6 +14,7 @@ import {
 } from '../shared/rallyEngine';
 import { RallyBattleReportModal } from './RallyBattleReportModal';
 import { renderTargetIcon, RallyTargetCard, ResolvedRallyCard } from './RallyCards';
+import { RallyAutoButton } from './RallyAutoModal';
 import { RallyJoinModal } from './RallyJoinModal';
 import { RallyTroopModal } from './RallyTroopModal';
 import { RallyBonusModal } from './RallyBonusModal';
@@ -138,6 +139,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
         >
           {showTargetPicker ? t('ali.rally.closePickerBtn') : t('ali.rally.startNewBtn')}
         </button>
+        <RallyAutoButton />
       </div>
 
       {/* Feedback-Leiste */}

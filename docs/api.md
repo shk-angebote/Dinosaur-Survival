@@ -434,6 +434,12 @@ Den Platz bestimmt der Server (`src/server/settlementPlacement.ts`). `POST /worl
 
 Mitstreiter laufen erst vom eigenen Dorf zum Dorf des Starters (`rally.gatherTile`), Dauer wie zum Boss (`participants[].travelMs`). Wer vor `gatherEndsAt` ankommt, zieht mit und läuft nach dem Kampf vom Starter nach Hause. Wer später ankommt, kämpft nicht mit, bekommt nichts und verliert nichts; er ist nach Hin- und Rückweg wieder abholbar, auch ohne Kampfergebnis (`outcome.late`). Die Märsche stehen als `kind: "rally"` in den Weltmärschen und sind für alle sichtbar. Regeln: `src/shared/rallyJoin.ts`.
 
+### Autobeitritt zu Rallyes
+
+Befehl `rally_auto` mit `rallyAuto: { on, boss, dodo, maxSquads, heroes, keepPct }` schaltet ihn für 8 Stunden ein (`on: true`) oder aus. Das Ende (`until`) setzt der Server; ohne gewählte Art: `no_kind`. Die Einstellungen stehen im Buch (`rallyAuto`) und kommen mit `/economy/sync` zurück.
+
+Der Server prüft alle drei Sekunden jede sammelnde Rallye (`autoJoinRallies` in `server.ts`, Auswahl in `server/rallyAuto.ts`, Werte in `shared/rallyAuto.ts`) und tritt auf demselben Weg bei wie `/rallies/join`. Der Spieler muss nicht online sein. Bedingungen: Rallye mindestens 20 Sekunden alt, Ankunft vor dem Ende der Sammelzeit, freier Marschplatz (mit VIP-Platz), höchstens `maxSquads` automatische Trupps zugleich, `keepPct` Prozent jeder Truppenart bleiben im Dorf. Gegen Bosse nur, wenn die Rallye mit allen automatischen Trupps zusammen mindestens 105 % der Boss-Stärke hat und der Spieler nicht schon gegen denselben Boss läuft. Dodo-Jagd nach den üblichen Regeln (`dodoJoinCheck`). Vulkan, Nester und Höhlen nie. Solche Teilnehmer tragen `auto: true`; der Browser bindet ihre Soldaten dann auch in seiner Anzeige (`bindAutoRally`).
+
 ### Marschzeit (Jagd, Sammeln, Expedition)
 
 Der Server bestimmt die Dauer selbst: Entfernung vom Dorfplatz zum Ziel, Heldenbonus (Mira), VIP, Forschung „Netze“ und Vulkan-Tempo, alles aus seinen eigenen Daten (`src/server/marchTime.ts`, Formel in `src/shared/marchRules.ts`). `travelSec`, `heroMarchPct` und `volcanoMarchPct` aus der Anfrage werden ignoriert. Die Vulkan-Schlacht-Märsche sind noch nicht umgestellt.
@@ -696,6 +702,7 @@ Alles läuft über `POST /api/v1/economy/command`. Der Server würfelt, zahlt au
 | `companion_star` | nächstes Stern-Teil: Wie bei den Helden besteht ein Stern aus fünf Teilen (`starTier` 0 bis 4, Kosten `STAR_PART_FRAGMENTS`), neue Begleiter haben 0 Sterne; Stern 4 und 5 ab Stall-Stufe 5 |
 | `companion_skin` | Fell: Aschefell ab 3, Glutfell ab 5 Sternen |
 | `profile_hero` | Held im Profil wählen (`heroId`, nur freigeschaltete). Ohne Wahl zeigt das Profil den stärksten |
+| `rally_auto` | Autobeitritt zu Rallyes, siehe „Autobeitritt zu Rallyes“ |
 | `companion_active` | Begleiter wählen; Wechseln kostet nichts. Der erste freigeschaltete ist von selbst gewählt |
 | `companion_skill` | Spezialfähigkeit des gewählten Begleiters einsetzen (seit 0.18.0 ein kleiner Zuschlag auf Zeit, `skill`; die besondere Stärke `trait` wirkt dauerhaft) |
 | `companion_gear_craft`, `companion_gear_improve`, `companion_gear_reroll` | Ausrüstung herstellen und aufwerten, verbessern, Zusatzwert neu würfeln |

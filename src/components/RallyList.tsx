@@ -50,10 +50,10 @@ export const RallyList: React.FC<{
       {rallies.map((rally) => {
         const { target } = rally;
         const left = rally.gatherEndsAt - nowMs;
-        const joined = rally.participants.some((p) => p.playerId === playerId);
+        const mine = rally.participants.find((p) => p.playerId === playerId);
         const full = rally.currentTroopCount >= rally.maxTroopCapacity;
         const way = travelMs(rally);
-        const late = !joined && way !== undefined && way > left;
+        const late = !mine && way !== undefined && way > left;
         const details = shown === rally.rallyId;
         return (
           <article key={rally.rallyId} className="ra-card">
@@ -74,7 +74,7 @@ export const RallyList: React.FC<{
               <div><dt>{tm('Soldaten')}</dt><dd>{num(rally.currentTroopCount)} / {num(rally.maxTroopCapacity)}</dd></div>
               {target.type !== 'dodo' && <div><dt>{tm('Kampfkraft')}</dt><dd>{num(rallyPowerNow(rally))} / {num(target.power)}</dd></div>}
               <div><dt>{tm('Teilnehmer')}</dt><dd>{rally.participants.length}</dd></div>
-              {!joined && way !== undefined && <div><dt>{tm('Dein Weg zum Starter')}</dt><dd>{formatRallyCountdown(way)}</dd></div>}
+              {!mine && way !== undefined && <div><dt>{tm('Dein Weg zum Starter')}</dt><dd>{formatRallyCountdown(way)}</dd></div>}
             </dl>
             {details && <ul>{rally.participants.map((p) => <Member key={p.playerId} rally={rally} p={p} nowMs={nowMs} />)}</ul>}
             {late && <p className="ra-late">{tm('Du würdest erst nach der Sammelzeit ankommen.')}</p>}
@@ -82,8 +82,8 @@ export const RallyList: React.FC<{
               <button type="button" className="ra-btn" aria-expanded={details} onClick={() => setShown(details ? null : rally.rallyId)}>
                 {tm(details ? 'Einklappen' : 'Ansehen')}
               </button>
-              {joined ? (
-                <span className="ra-in">✓ {tm('Du bist dabei')}</span>
+              {mine ? (
+                <span className="ra-in">✓ {tm(mine.auto ? 'Automatisch dabei' : 'Du bist dabei')}</span>
               ) : (
                 <button type="button" className="ra-btn is-main" disabled={late || full} onClick={() => onJoin(rally)}>
                   {tm(full ? 'Rallye ist voll' : 'Beitreten')}

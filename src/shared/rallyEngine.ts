@@ -71,6 +71,8 @@ export interface RallyParticipantDTO {
   power: number;
   joinedAt: number;
   claimed: boolean;
+  /** Vom Server gesetzt: über den Autobeitritt dazugekommen. */
+  auto?: boolean;
 }
 
 export interface RallyParticipantOutcomeDTO {

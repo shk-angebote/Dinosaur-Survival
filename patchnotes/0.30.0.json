@@ -1,0 +1,13 @@
+{
+  "version": "0.30.0",
+  "kind": "patch",
+  "date": "2026-12-31",
+  "title": "Rallye-Knopf und Autobeitritt",
+  "points": [
+    "Sammelt deine Allianz für eine Rallye, erscheint im Dorf und auf der Weltkarte ein roter Knopf mit Countdown. Dort siehst du alle Rallyes, die Teilnehmer und deine Marschzeit und kannst gleich beitreten.",
+    "Neu ist der Autobeitritt: Deine Trupps gehen 8 Stunden lang von allein zu Rallyes deiner Allianz, auch wenn das Spiel geschlossen ist. Du findest ihn in der Rallye-Liste und im Allianz-Fenster unter „Rallies“.",
+    "Du wählst selbst: Boss-Dinos, Dodo-Jagd oder beides, wie viele Trupps gleichzeitig gehen, ob Helden mitgehen und wie viele Soldaten zu Hause bleiben.",
+    "Gegen Boss-Dinos geht dein Trupp nur mit, wenn die Rallye stark genug ist. Verwundete und Gefallene gibt es auch bei einem Sieg. Vulkan, Dinonester und Dino-Höhlen bleiben immer deine Entscheidung.",
+    "Der zusätzliche Marschplatz ab VIP 8 zählt jetzt auch bei der Dodo-Jagd."
+  ]
+}

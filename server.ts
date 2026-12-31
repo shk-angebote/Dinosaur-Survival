@@ -175,6 +175,7 @@ import { INITIAL_SETTLEMENT_TILE_X, INITIAL_SETTLEMENT_TILE_Y } from './src/shar
 import { canSettleDodo, settleDodo, canStartDodo, dodoActive, dodoJoinCheck, dodoTarget, injuriesOnly, recordDodoDamage, registerDodoRally, startDodo } from './src/shared/dodoEvent.ts';
 import { SPEEDUP_KINDS } from './src/shared/speedupPlan.ts';
 import { getMaxMarchQueuesForBonfire } from './src/shared/gameEngine.ts';
+import { getVipRule } from './src/shared/vipRules.ts';
 import { checkTeleportTarget, relocateFromFog, settlementPosition } from './src/server/settlementPlacement.ts';
 import { bossRallyTarget, cancelLoneRallies, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
 import { describeEvent, EVENT_KINDS, plannedForCalendar, plannedWorldBoss } from './src/server/eventPlan.ts';
@@ -189,9 +190,11 @@ import type { NestDTO, ServerEventCategory } from './src/shared/apiTypes.ts';
 import { volcanoRallyTarget } from './src/server/volcanoRally.ts';
 import { assaultVolcano, refillVolcano } from './src/server/volcanoAssault.ts';
 import { nextBossUnlockAt } from './src/shared/bossRules.ts';
-import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
+import type { RallyTargetDTO, RallyTroopsDTO } from './src/shared/rallyEngine.ts';
 import { boundRallies, evaluateRallySquad, fortressOutcomes, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
 import { newRallyId } from './src/server/rallyStore.ts';
+import { alreadyAfterBoss, countAutoSquads, planAutoJoins } from './src/server/rallyAuto.ts';
+import { rallyAutoKind, rallyAutoOn } from './src/shared/rallyAuto.ts';
 import { cavePoint, isCaveId } from './src/shared/caveSpots.ts';
 import { caveGarrisonsOf, caveSwitches } from './src/server/caves.ts';
 import { caveArrivals, caveCheck, startCaveAttack, type CaveContext } from './src/server/caveAttacks.ts';
@@ -206,7 +209,8 @@ import { pvpOverview, pvpReservation, startPvpAttack, startPvpScout, tickPvp, ty
 import { removeDestroyedStructure } from './src/shared/structureSiege.ts';
 import { startStructureAttack, structureArrives, type StructureContext } from './src/server/structureAttacks.ts';
 import { villagePoint } from './src/shared/marchRules.ts';
-import type { EconomyLedgerDTO, PvpAttackDTO } from './src/shared/apiTypes.ts';
+import type { EconomyCommandRequest, EconomyLedgerDTO, PvpAttackDTO } from './src/shared/apiTypes.ts';
+import { HERO_NAMES } from './src/shared/heroRules.ts';
 import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/settlementActions.ts';
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
@@ -1258,6 +1262,7 @@ async function startServer() {
         'hero_convert_shards',
         'hero_skill_up',
         'profile_hero',
+        'rally_auto',
         'gear_open_chest',
         'gear_dismantle',
         'gear_equip',
@@ -1327,7 +1332,7 @@ async function startServer() {
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
-        { type, buildingId, itemId, companionId: typeof body.companionId === 'string' ? body.companionId.slice(0, 20) : undefined, tier: Number.isInteger(body.tier) ? Number(body.tier) : undefined, depth: Number.isInteger(body.depth) ? Number(body.depth) : undefined, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 120) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec, acceptShieldLoss: (req.body as { acceptShieldLoss?: unknown }).acceptShieldLoss === true, speedupKind: SPEEDUP_KINDS.find((k) => k === (req.body as { speedupKind?: unknown }).speedupKind), allowGeneral: (req.body as { allowGeneral?: unknown }).allowGeneral === true },
+        { type, buildingId, itemId, rallyAuto: (req.body as { rallyAuto?: EconomyCommandRequest['rallyAuto'] }).rallyAuto, companionId: typeof body.companionId === 'string' ? body.companionId.slice(0, 20) : undefined, tier: Number.isInteger(body.tier) ? Number(body.tier) : undefined, depth: Number.isInteger(body.depth) ? Number(body.depth) : undefined, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 120) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec, acceptShieldLoss: (req.body as { acceptShieldLoss?: unknown }).acceptShieldLoss === true, speedupKind: SPEEDUP_KINDS.find((k) => k === (req.body as { speedupKind?: unknown }).speedupKind), allowGeneral: (req.body as { allowGeneral?: unknown }).allowGeneral === true },
         {
           vipBuildSpeedPct: Number(body.vipBuildSpeedPct) || 0,
           freeFinishSec: Number(body.freeFinishSec) || 0,
@@ -5510,7 +5515,7 @@ async function startServer() {
   const dodoQueues = (uid: string) => {
     const ledger = worldStore.getEconomyLedger(uid);
     const inRallies = [...worldStore.rallies.values()].filter((r) => r.participants.some((p) => p.playerId === uid && !p.claimed && p.reserved)).length;
-    return { usedQueues: (ledger ? marchCount(ledger) : 0) + inRallies, maxQueues: getMaxMarchQueuesForBonfire(ledger?.buildings.bonfire?.level ?? 1) };
+    return { usedQueues: (ledger ? marchCount(ledger) : 0) + inRallies, maxQueues: getMaxMarchQueuesForBonfire(ledger?.buildings.bonfire?.level ?? 1) + getVipRule(ledger?.vip?.points ?? 0).extraMarchSlot };
   };
 
   /** Dodo-Rallye auswerten: Schaden je Teilnehmer ins Event, Truppen werden nur verletzt, keine Beute (Belohnung kommt später). */
@@ -5601,6 +5606,67 @@ async function startServer() {
       ? evaluateRallySquad(ledger, troops, troopReservation(uid), target, heroIds)
       : ({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.' } as const);
   };
+
+  /** Weg eines Mitstreiters zum Starter. Alte Rallyes ohne Sammelpunkt haben keinen. */
+  const rallyTravel = (rally: RallyDTO, uid: string): { from?: { tileX: number; tileY: number }; travelMs?: number } => {
+    if (!rally.gatherTile) return {};
+    const from = villageTile(uid);
+    return { from, travelMs: Math.round(bossMarchMs(from, { x: rally.gatherTile.tileX, y: rally.gatherTile.tileY }) / marchSpeedFactor(uid)) };
+  };
+
+  /** Ein geprüfter Trupp tritt bei, von Hand oder automatisch: speichern, melden, für das Wochenziel zählen. */
+  function addToRally(rally: RallyDTO, uid: string, squad: ReturnType<typeof checkRallySquad>, member: { name?: unknown; troops: RallyTroopsDTO; power: number; heroNames?: unknown; auto?: true }, nowMs: number): RallyDTO {
+    const totalTroops = sumRallyTroops(member.troops);
+    const participant: RallyParticipantDTO = {
+      playerId: uid,
+      name: String(worldStore.settlements.get(uid)?.tribeName || member.name || 'Stamm').trim().slice(0, 32) || 'Stamm',
+      troops: member.troops,
+      totalTroops,
+      power: member.power,
+      reserved: true,
+      ...rallyHeroFields(squad, member.heroNames),
+      joinedAt: nowMs,
+      claimed: false,
+      ...(member.auto ? { auto: true } : {}),
+      // Erst zum Starter laufen; wer nach Ablauf der Sammelzeit ankommt, wird heimgeschickt
+      ...rallyTravel(rally, uid),
+    };
+    const updated: RallyDTO = { ...rally, currentTroopCount: rally.currentTroopCount + totalTroops, participants: [...rally.participants, participant] };
+    publishRally(updated);
+    bumpWeeklyRally(uid, nowMs);
+    return updated;
+  }
+
+  /** Autobeitritt: Der Server schickt die Trupps aller Mitglieder, die ihn eingeschaltet haben (rallyAuto.ts). */
+  function autoJoinRallies(nowMs: number) {
+    if (!ECONOMY_AUTHORITY) return;
+    let joined = false;
+    for (const rally of [...worldStore.rallies.values()]) {
+      const kind = rallyAutoKind(rally.target);
+      const alliance = worldStore.alliances.get(rally.allianceId);
+      if (!kind || !alliance || rally.status !== 'gathering') continue;
+      if (kind === 'boss') {
+        // Hat eine andere Rallye den Boss schon besiegt, wäre der Weg umsonst
+        const boss = bossRallyTarget(worldStore.bossWorld, rally.target);
+        if (!boss.ok || boss.spawnVersion !== rally.bossSpawn) continue;
+      }
+      const candidates = alliance.members.flatMap(({ uid }) => {
+        const ledger = worldStore.getEconomyLedger(uid);
+        if (!ledger || !rallyAutoOn(ledger.rallyAuto, nowMs) || rally.participants.some((p) => p.playerId === uid)) return [];
+        if (kind === 'boss' && alreadyAfterBoss(worldStore.rallies.values(), rally, uid)) return [];
+        const queues = dodoQueues(uid);
+        if (kind === 'dodo' && !dodoJoinCheck(alliance.dodo, uid, nowMs, queues, false).ok) return [];
+        return [{ uid, ledger, reserved: troopReservation(uid), travelMs: rallyTravel(rally, uid).travelMs ?? 0, autoSquads: countAutoSquads(worldStore.rallies.values(), uid), ...queues }];
+      });
+      let current = rally;
+      for (const { uid, squad } of planAutoJoins(rally, candidates, nowMs)) {
+        current = addToRally(current, uid, squad, { troops: squad.troops, power: squad.power, heroNames: squad.heroIds.map((id) => HERO_NAMES[id]), auto: true }, nowMs);
+        joined = true;
+      }
+    }
+    if (joined) syncRallyMarches(nowMs);
+  }
+  setInterval(() => autoJoinRallies(Date.now()), 3000).unref?.();
 
   app.post('/api/v1/rallies/start', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);
@@ -5817,26 +5883,12 @@ async function startServer() {
       res.status(409).json({ ok: false, code: squad.code, error: squad.error });
       return;
     }
-    const nextParticipant: RallyParticipantDTO = {
-      playerId: identity.uid,
-      name: String(worldStore.settlements.get(identity.uid)?.tribeName || body.participant?.name || 'Stamm').trim().slice(0, 32) || 'Stamm',
+    const updated = addToRally(rally, identity.uid, squad, {
+      name: body.participant?.name,
       troops: cleanTroops,
-      totalTroops: joinCount,
       power: squad ? squad.power : Math.max(1, Math.round(Number(body.participant?.power || computeRallyTroopPower(cleanTroops)))),
-      reserved: true,
-      ...rallyHeroFields(squad, body.participant?.heroNames),
-      joinedAt: nowMs,
-      claimed: false,
-      // Erst zum Starter laufen; wer nach Ablauf der Sammelzeit ankommt, wird heimgeschickt
-      ...(rally.gatherTile ? { from: villageTile(identity.uid), travelMs: Math.round(bossMarchMs(villageTile(identity.uid), { x: rally.gatherTile.tileX, y: rally.gatherTile.tileY }) / marchSpeedFactor(identity.uid)) } : {}),
-    };
-    const updated: RallyDTO = {
-      ...rally,
-      currentTroopCount: rally.currentTroopCount + joinCount,
-      participants: [...rally.participants, nextParticipant],
-    };
-    publishRally(updated);
-    bumpWeeklyRally(identity.uid, nowMs);
+      heroNames: body.participant?.heroNames,
+    }, nowMs);
     syncRallyMarches(nowMs);
     res.json({ ok: true, rally: updated, serverTimeMs: nowMs });
   });

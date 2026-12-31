@@ -379,6 +379,7 @@ export interface GameRuntimeHandle {
   getRallyTroopSnapshot: () => RallyTroopSnapshot;
   reserveTroopsForRally: (rallyId: string, troops: RallyTroopsDTO, heroIds?: string[]) => RallyReservationResult;
   rollbackRallyReservation: (rallyId: string) => void;
+  bindAutoRally: (rallyId: string, troops: RallyTroopsDTO, heroIds?: string[]) => void;
   launchNestMarch: (nestId: string, heroIds: string[], heroNames: string[], troops: RallyTroopsDTO) => RallyReservationResult;
   launchCaveAttack: (caveId: string, heroIds: string[], troops: RallyTroopsDTO) => Promise<RallyReservationResult>;
   launchPvpScout: (targetUid: string) => Promise<RallyReservationResult>;

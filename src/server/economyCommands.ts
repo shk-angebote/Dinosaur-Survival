@@ -87,6 +87,7 @@ import { HERO_ROLE, heroResearchBonus } from '../shared/heroRules.ts';
 import { GEAR_MAX_LEVEL, AMETHYST_LARGE_XP, AMETHYST_SMALL_XP, MAX_FODDER_PER_ACTION, gearFodderXp, gearMasteryDodoRequired, gearMasteryGoldRequired, gearReforgeRefund, simulateEnhance, GEAR_SLOT_KEYS, isGearSlot, GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, MAX_CHESTS_PER_OPEN, MAX_GEAR_ITEMS, gearDismantleXp, rollGearItem, type GearItemDTO } from '../shared/gearRules.ts';
 import { MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL, applyAscend, generalShardItem, heroLevelCost, heroMaxSkillLevel, heroRequiredShards, planAscend, skillUpgradeCost, HERO_ROSTER, createInitialHeroState, isPaidOnlyHero } from '../shared/heroRules.ts';
 import { completeExpeditions, sanitizeExpeditionState, scoutsOut } from './economyExpeditions.ts';
+import { RALLY_AUTO_MS, sanitizeRallyAuto } from '../shared/rallyAuto.ts';
 import { WEEKLY_SUPPLY, activeCompanion, companionAttackPct } from '../shared/companionRules.ts';
 import { addItems, runCompanionCommand, stableSupply } from './economyCompanions.ts';
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
@@ -376,6 +377,7 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
     ...(ledger.heroes ? { heroes: structuredClone(ledger.heroes) } : {}),
     ...(ledger.gear ? { gear: structuredClone(ledger.gear) } : {}),
     ...(ledger.companions ? { companions: structuredClone(ledger.companions) } : {}),
+    ...(ledger.rallyAuto ? { rallyAuto: { ...ledger.rallyAuto } } : {}),
     ...(ledger.troops
       ? {
           troops: { tiers: structuredClone(ledger.troops.tiers), jobs: structuredClone(ledger.troops.jobs), heal: structuredClone(ledger.troops.heal ?? null) },
@@ -1125,6 +1127,14 @@ function runEconomyCommand(
     if (!Object.hasOwn(HERO_ROSTER, heroId)) return reject(ledger, completed, nowMs, 'unknown_hero', 'Unbekannter Held.');
     if (!ledger.heroes?.[heroId]?.unlocked) return reject(ledger, completed, nowMs, 'hero_locked', 'Held ist noch nicht freigeschaltet.');
     ledger.profileHero = heroId;
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
+  if (command.type === 'rally_auto') {
+    const on = command.rallyAuto?.on === true;
+    const next = sanitizeRallyAuto(command.rallyAuto);
+    if (on && !next.boss && !next.dodo) return reject(ledger, completed, nowMs, 'no_kind', 'Wähle mindestens eine Art von Rallye.');
+    ledger.rallyAuto = { ...next, until: on ? nowMs + RALLY_AUTO_MS : 0 };
     return { ledger, response: snapshot(ledger, completed, nowMs) };
   }
 

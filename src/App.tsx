@@ -475,6 +475,10 @@ export default function App() {
     runtimeRef.current?.rollbackRallyReservation(rallyId);
   }, []);
 
+  const handleBindAutoRally = useCallback((rallyId: string, troops: RallyTroopsDTO, heroIds?: string[]) => {
+    runtimeRef.current?.bindAutoRally(rallyId, troops, heroIds);
+  }, []);
+
   const handleReleaseRally = useCallback((rallyId: string) => runtimeRef.current?.releaseRally(rallyId) ?? false, []);
 
   const handleApplyRallyReturn = useCallback((rally: RallyDTO, me: RallyParticipantDTO, outcome: RallyParticipantOutcomeDTO) => {
@@ -498,6 +502,7 @@ export default function App() {
     reserveTroops: handleReserveTroopsForRally,
     rollbackReservation: handleRollbackRallyReservation,
     releaseReturned: handleReleaseRally,
+    bindAuto: handleBindAutoRally,
     applyReturnOutcome: handleApplyRallyReturn,
   });
 

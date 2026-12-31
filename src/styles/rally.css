@@ -49,3 +49,25 @@
 .ra-btn.is-main { border-color: #ffd27a; background: linear-gradient(180deg, #f8b13c, #dd7a17); color: #22130a; }
 .ra-btn.is-wide { width: 100%; }
 .ra-btn:disabled { opacity: 0.45; cursor: default; }
+
+/* Autobeitritt: Knopf mit Stand und Einstellungen */
+.ra-auto { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 4px 14px; }
+.ra-auto span { font-size: 13px; font-weight: 400; color: var(--text-secondary); }
+.ra-auto.is-on { border-color: #6fcf86; }
+.ra-auto.is-on span, .ra-status.is-on { color: #8fe0a2; }
+.ra-form { gap: 14px; }
+.ra-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ra-form legend { margin-bottom: 8px; padding: 0; font-size: 15px; font-weight: 700; color: #ffe2b0; }
+.ra-text { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.ra-status { margin: 0; font-size: 15px; font-weight: 700; color: #f5e9d6; }
+.ra-check { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 6px 0; cursor: pointer; }
+.ra-check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: #f59e0b; }
+.ra-check b, .ra-check small { display: block; }
+.ra-check b { font-size: 15px; }
+.ra-check small { font-size: 13px; line-height: 1.4; color: var(--text-secondary); }
+.ra-choice { display: flex; gap: 8px; }
+.ra-choice button { flex: 1; min-width: 0; min-height: 44px; border: 1px solid rgba(217, 160, 102, 0.45); border-radius: 10px; background: #20160f; color: #fde9c8; font-size: 15px; font-weight: 700; cursor: pointer; }
+.ra-choice button[aria-pressed="true"] { border-color: #ffd27a; background: #6b3d12; color: #fff4e0; }
+.ra-choice + .ra-text { margin-top: 8px; }
+.ra-foot .ra-late { margin: 0 0 8px; }
+.ra-two { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }

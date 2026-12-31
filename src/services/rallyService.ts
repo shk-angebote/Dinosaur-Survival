@@ -93,6 +93,7 @@ function parseParticipant(raw: Record<string, unknown>): RallyParticipantDTO {
     ...(Number(raw.leadAuraPct) > 0 ? { leadAuraPct: Number(raw.leadAuraPct) } : {}),
     ...(Number(raw.vipPct) > 0 ? { vipPct: Number(raw.vipPct) } : {}),
     ...(raw.reserved === true ? { reserved: true } : {}),
+    ...(raw.auto === true ? { auto: true } : {}),
     ...(Number(raw.travelMs) > 0 ? { travelMs: Math.floor(Number(raw.travelMs)) } : {}),
     ...(Number(raw.outCutMs) > 0 ? { outCutMs: Math.floor(Number(raw.outCutMs)) } : {}),
     ...(Number(raw.backCutMs) > 0 ? { backCutMs: Math.floor(Number(raw.backCutMs)) } : {}),

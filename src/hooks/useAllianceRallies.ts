@@ -35,6 +35,8 @@ export interface UseAllianceRalliesOptions {
   rollbackReservation: (rallyId: string) => void;
   /** Soldaten freigeben, die der Server schon heimgeholt hat. `false`: Es war nichts mehr gebunden. */
   releaseReturned: (rallyId: string) => boolean;
+  /** Der Server hat einen eigenen Trupp per Autobeitritt losgeschickt. */
+  bindAuto: (rallyId: string, troops: RallyTroopsDTO, heroIds?: string[]) => void;
   applyReturnOutcome: (rally: RallyDTO, me: RallyParticipantDTO, outcome: RallyParticipantOutcomeDTO) => void;
 }
 
@@ -49,6 +51,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
     reserveTroops,
     rollbackReservation,
     releaseReturned,
+    bindAuto,
     applyReturnOutcome,
   } = opts;
 
@@ -191,6 +194,15 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
       }
     })();
   }, [autoClaimEnabled, allianceId, playerId, rallies, nowMs, claimRally]);
+
+  // Autobeitritt: Der Server hat losgeschickt, ohne dass hier jemand etwas gedrückt hat
+  useEffect(() => {
+    if (!autoClaimEnabled) return;
+    for (const r of rallies) {
+      const me = r.participants.find((p) => p.playerId === playerId);
+      if (me?.auto && me.reserved && !me.claimed) bindAuto(r.rallyId, me.troops, me.heroIds);
+    }
+  }, [rallies, playerId, autoClaimEnabled, bindAuto]);
 
   // Der Server hat den Trupp heimgeholt: Soldaten freigeben, Verluste und Beute gleich abgleichen
   useEffect(() => {
