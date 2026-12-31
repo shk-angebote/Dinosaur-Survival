@@ -1,6 +1,7 @@
 import { labelUnderBar, pickTapped, placeActionBar, placeLabel } from './game/buildingActions';
 import { isDrag } from './game/tapGuard';
 import * as THREE from 'three';
+import { releaseSceneTextures } from './services/gpuMemory';
 import { buildGrassTufts, createGroundTexture, type GroundSpot } from './villageGround';
 import { createFireEffects } from './villageFire';
 import { applyVillageOverride, mountVillageTestPanel, villageOverride, villageTestModeRequested } from './villageTestMode';
@@ -3968,6 +3969,8 @@ class Village3DController implements Village3DAPI {
       this.resize();
       this.lastTime = performance.now();
       this.scheduleNextFrame();
+    } else if (!visible && wasVisible && this.scene) {
+      releaseSceneTextures(this.scene);
     }
   }
 

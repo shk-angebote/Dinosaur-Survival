@@ -2,15 +2,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
+/** Die Nummer hinten hochzählen, wenn sich die Datei ändert: Handys behalten sonst die alte Fassung. */
 export const ICY_DRAGON_CANDIDATE_SOURCES: readonly { url: string; resourcePath: string }[] = [
-  { url: './assets/models/textures/icy_dragon_2.glb', resourcePath: './assets/models/textures/' },
-  { url: './assets/models/icy_dragon_2.glb', resourcePath: './assets/models/' },
-  { url: './assets/models/textures/icy_dragon.glb', resourcePath: './assets/models/textures/' },
-  { url: './assets/models/icy_dragon.glb', resourcePath: './assets/models/' },
-  { url: '/assets/models/textures/icy_dragon_2.glb', resourcePath: '/assets/models/textures/' },
-  { url: '/assets/models/icy_dragon_2.glb', resourcePath: '/assets/models/' },
-  { url: '/assets/models/textures/icy_dragon.glb', resourcePath: '/assets/models/textures/' },
-  { url: '/assets/models/icy_dragon.glb', resourcePath: '/assets/models/' },
+  { url: './assets/models/textures/icy_dragon.glb?v=2', resourcePath: './assets/models/textures/' },
+  { url: '/assets/models/textures/icy_dragon.glb?v=2', resourcePath: '/assets/models/textures/' },
 ] as const;
 
 export const ICY_DRAGON_TARGET_LOCAL_SIZE = 2.15;
@@ -355,7 +350,7 @@ function normalizeIcyDragonScene(
 
 async function fetchValidGlbBuffer(url: string): Promise<ArrayBuffer | null> {
   try {
-    const response = await fetch(url, { cache: 'force-cache' });
+    const response = await fetch(url);
     if (!response.ok) return null;
     const contentType = (response.headers.get('content-type') || '').toLowerCase();
     if (contentType.includes('text/html')) return null;

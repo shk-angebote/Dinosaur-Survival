@@ -18,6 +18,7 @@ import { VILLAGE_OVERRIDE_EVENT, villageOverride } from './villageTestMode';
 import { gameNow } from './game/gameClock';
 import { SETTLEMENT_FOOTPRINT_SIZE } from './shared/gameConfig';
 import * as THREE from 'three';
+import { closeRenderer, halveCanvas, releaseSceneTextures } from './services/gpuMemory';
 import { biomeAt, groundColorAt, hiddenPlants, scatterWorldPlants, type Biome, type WorldPlant } from './worldBiomes';
 import { buildLandscape, createGroundGeometry, createVolcanoSmoke, isWater, paintWater } from './worldLandscape';
 import { createZoneOverlay } from './worldZonesOverlay';
@@ -424,7 +425,7 @@ function createContinentGroundTextures(maxAniso: number): {
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = maxAniso;
 
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  const bumpMap = new THREE.CanvasTexture(halveCanvas(bumpCanvas));
   bumpMap.anisotropy = maxAniso;
 
   return { map, bumpMap };
@@ -2011,6 +2012,7 @@ class WorldMap3DController implements WorldMap3DAPI {
   private clearingKey = '';
   private settlementSkinTextures = new Map<string, THREE.Texture>();
   private skinTextureLoader = new THREE.TextureLoader();
+  private surfaceReleased = false;
   private maxAniso = 4;
   private nodeEntries = new Map<string, NodeEntry>();
   private dinoEntries = new Map<string, DinoEntry>();
@@ -3644,6 +3646,10 @@ class WorldMap3DController implements WorldMap3DAPI {
     const wasVisible = this.visible;
     this.visible = visible;
     if (visible && !wasVisible && this.initialized) {
+      if (this.surfaceReleased) {
+        this.surfaceReleased = false;
+        this.renderer?.setSize(this.width, this.height, false);
+      }
       this.resize();
       this.lastTime = performance.now();
       this.scheduleNextFrame();
@@ -3655,6 +3661,11 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
       // Release transient march 3D instances & AnimationMixers when leaving worldmap view
       this.clearMarchEntries();
+      if (wasVisible && this.scene && this.renderer) {
+        releaseSceneTextures(this.scene);
+        this.renderer.setSize(1, 1, false); // die Zeichenfläche selbst belegt auch Speicher
+        this.surfaceReleased = true;
+      }
     }
   }
 
@@ -3906,8 +3917,7 @@ export function cleanupBattleDino3dPreview(): void {
       releaseTrexModelInstance(activeBattlePreview.mixer);
     }
     if (activeBattlePreview.renderer) {
-      activeBattlePreview.renderer.dispose();
-      activeBattlePreview.renderer.domElement?.remove();
+      closeRenderer(activeBattlePreview.renderer);
     }
     activeBattlePreview = null;
   }
@@ -3990,6 +4000,7 @@ export function mountBattleDino3dPreview(containerEl: HTMLElement, speciesId: st
       loadTriceratopsModelTemplate;
 
     void loaderFn().then((loadedTpl) => {
+      closeRenderer(renderer); // war nur Platzhalter, die Vorschau legt sich neu an
       if (loadedTpl && containerEl.isConnected && (!activeBattlePreview || activeBattlePreview.renderer === renderer)) {
         mountBattleDino3dPreview(containerEl, speciesId);
       }
@@ -4014,14 +4025,19 @@ export function cleanupTrexPreviews(): void {
   for (const prev of activeTrexPreviews) {
     if (prev.animId) cancelAnimationFrame(prev.animId);
     if (prev.mixer) releaseTrexModelInstance(prev.mixer);
-    prev.renderer.dispose();
-    prev.renderer.domElement?.remove();
+    closeRenderer(prev.renderer);
   }
   activeTrexPreviews.clear();
 }
 
 export function mountTrex3dPreview(containerEl: HTMLElement): void {
   if (!containerEl || !containerEl.isConnected) return;
+  for (const old of [...activeTrexPreviews]) {
+    if (old.container !== containerEl) continue;
+    activeTrexPreviews.delete(old);
+    if (old.mixer) releaseTrexModelInstance(old.mixer);
+    closeRenderer(old.renderer);
+  }
   const width = Math.max(48, containerEl.clientWidth || 54);
   const height = Math.max(48, containerEl.clientHeight || 54);
 
@@ -4067,8 +4083,18 @@ export function mountTrex3dPreview(containerEl: HTMLElement): void {
     instancePreview.mixer = instance.mixer;
 
     let lastT = performance.now();
+    let wasShown = false;
     const animate = () => {
-      if (!containerEl.isConnected || !activeTrexPreviews.has(instancePreview)) return;
+      if (!activeTrexPreviews.has(instancePreview)) return;
+      const shown = containerEl.getClientRects().length > 0;
+      if (!containerEl.isConnected || (wasShown && !shown)) {
+        // Fenster zu: Vorschau beenden, beim nächsten Öffnen entsteht sie neu
+        activeTrexPreviews.delete(instancePreview);
+        if (instance.mixer) releaseTrexModelInstance(instance.mixer);
+        closeRenderer(renderer);
+        return;
+      }
+      wasShown ||= shown;
       const now = performance.now();
       const dt = Math.min(0.05, (now - lastT) / 1000);
       lastT = now;
@@ -4121,14 +4147,19 @@ export function cleanupSpinosaurusPreviews(): void {
   for (const prev of activeSpinosaurusPreviews) {
     if (prev.animId) cancelAnimationFrame(prev.animId);
     if (prev.mixer) releaseSpinosaurusModelInstance(prev.mixer);
-    prev.renderer.dispose();
-    prev.renderer.domElement?.remove();
+    closeRenderer(prev.renderer);
   }
   activeSpinosaurusPreviews.clear();
 }
 
 export function mountSpinosaurus3dPreview(containerEl: HTMLElement): void {
   if (!containerEl || !containerEl.isConnected) return;
+  for (const old of [...activeSpinosaurusPreviews]) {
+    if (old.container !== containerEl) continue;
+    activeSpinosaurusPreviews.delete(old);
+    if (old.mixer) releaseSpinosaurusModelInstance(old.mixer);
+    closeRenderer(old.renderer);
+  }
   const width = Math.max(48, containerEl.clientWidth || 54);
   const height = Math.max(48, containerEl.clientHeight || 54);
 
@@ -4174,8 +4205,18 @@ export function mountSpinosaurus3dPreview(containerEl: HTMLElement): void {
     instancePreview.mixer = instance.mixer;
 
     let lastT = performance.now();
+    let wasShown = false;
     const animate = () => {
-      if (!containerEl.isConnected || !activeSpinosaurusPreviews.has(instancePreview)) return;
+      if (!activeSpinosaurusPreviews.has(instancePreview)) return;
+      const shown = containerEl.getClientRects().length > 0;
+      if (!containerEl.isConnected || (wasShown && !shown)) {
+        // Fenster zu: Vorschau beenden, beim nächsten Öffnen entsteht sie neu
+        activeSpinosaurusPreviews.delete(instancePreview);
+        if (instance.mixer) releaseSpinosaurusModelInstance(instance.mixer);
+        closeRenderer(renderer);
+        return;
+      }
+      wasShown ||= shown;
       const now = performance.now();
       const dt = Math.min(0.05, (now - lastT) / 1000);
       lastT = now;
@@ -4228,14 +4269,19 @@ export function cleanupTriceratopsPreviews(): void {
   for (const prev of activeTriceratopsPreviews) {
     if (prev.animId) cancelAnimationFrame(prev.animId);
     if (prev.mixer) releaseTriceratopsModelInstance(prev.mixer);
-    prev.renderer.dispose();
-    prev.renderer.domElement?.remove();
+    closeRenderer(prev.renderer);
   }
   activeTriceratopsPreviews.clear();
 }
 
 export function mountTriceratops3dPreview(containerEl: HTMLElement): void {
   if (!containerEl || !containerEl.isConnected) return;
+  for (const old of [...activeTriceratopsPreviews]) {
+    if (old.container !== containerEl) continue;
+    activeTriceratopsPreviews.delete(old);
+    if (old.mixer) releaseTriceratopsModelInstance(old.mixer);
+    closeRenderer(old.renderer);
+  }
   const width = Math.max(48, containerEl.clientWidth || 54);
   const height = Math.max(48, containerEl.clientHeight || 54);
 
@@ -4281,8 +4327,18 @@ export function mountTriceratops3dPreview(containerEl: HTMLElement): void {
     instancePreview.mixer = instance.mixer;
 
     let lastT = performance.now();
+    let wasShown = false;
     const animate = () => {
-      if (!containerEl.isConnected || !activeTriceratopsPreviews.has(instancePreview)) return;
+      if (!activeTriceratopsPreviews.has(instancePreview)) return;
+      const shown = containerEl.getClientRects().length > 0;
+      if (!containerEl.isConnected || (wasShown && !shown)) {
+        // Fenster zu: Vorschau beenden, beim nächsten Öffnen entsteht sie neu
+        activeTriceratopsPreviews.delete(instancePreview);
+        if (instance.mixer) releaseTriceratopsModelInstance(instance.mixer);
+        closeRenderer(renderer);
+        return;
+      }
+      wasShown ||= shown;
       const now = performance.now();
       const dt = Math.min(0.05, (now - lastT) / 1000);
       lastT = now;

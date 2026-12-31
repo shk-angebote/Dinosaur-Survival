@@ -1,0 +1,10 @@
+{
+  "version": "0.29.3",
+  "kind": "hotfix",
+  "date": "2026-12-31",
+  "title": "Weniger Speicher auf dem Handy",
+  "points": [
+    "Das Spiel braucht auf dem Handy deutlich weniger Speicher. Dadurch sollte es seltener beim Startbild landen, besonders mit dem Marsch-Skin „Eisdrache“.",
+    "Handys, die noch die alte, große Fassung des Eisdrachen gespeichert hatten, laden jetzt die kleine."
+  ]
+}

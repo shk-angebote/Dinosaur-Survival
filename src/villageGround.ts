@@ -3,6 +3,7 @@
  * ohne Bilddateien. Gleicher Startwert = bei jedem Start derselbe Boden. Farben HIER ANPASSEN.
  */
 import * as THREE from 'three';
+import { halveCanvas } from './services/gpuMemory';
 
 export interface GroundSpot {
   id: string;
@@ -225,7 +226,7 @@ export function createGroundTexture(spots: GroundSpot[], maxAniso: number): { ma
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = maxAniso;
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  const bumpMap = new THREE.CanvasTexture(halveCanvas(bumpCanvas));
   bumpMap.anisotropy = maxAniso;
   return { map, bumpMap };
 }

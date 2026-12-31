@@ -54,3 +54,16 @@ Safari, Dorf mit Signalfeuer Stufe 8 und mehreren Gebäuden auf Stufe 5 bis 7, S
 | Pixeldichte des Handys | 3 (das Spiel begrenzt auf 2) |
 
 **Einschätzung:** Auf einem iPhone 13 läuft das Dorf flüssig. Das Gerät gehört aber zu den schnelleren. Rund 640.000 Dreiecke und 375 Zeichenaufrufe sind für ältere iPhones und günstige Android-Handys viel. Nicht gemessen: Bildrate nach längerer Spielzeit (Wärme), Speicherverbrauch, Weltkarte mit vielen Objekten, schwächere Geräte. Entscheidung über Optimierungen (Texturen verkleinern, Dreiecke senken) erst nach einer Messung auf einem mittleren oder älteren Android-Handy.
+
+## Grafikspeicher (31.12.2026, Patch 0.29.3)
+
+Anlass: Ein iPhone lud das Spiel mehrmals neu (Startbild), meist beim Losschicken eines Trupps mit dem Eisdrachen. iOS beendet eine Seite, die zu viel Speicher belegt. Gemessen am PC im Handyformat (390 × 800, Pixeldichte 1), nur die Bilder im Grafikspeicher:
+
+| Lage | vorher | nachher |
+|---|---|---|
+| Weltkarte offen, Dorf unsichtbar, ein Eisdrache unterwegs | 195 MB | 74 MB |
+| Dorf offen, Weltkarte vorher besucht | 195 MB | 115 MB |
+
+- Die unsichtbare Ansicht gibt ihre Bilder frei und lädt sie beim Zurückwechseln neu (`src/services/gpuMemory.ts`).
+- Dino-Vorschauen (Kampf, Jagdfenster, Bestiarium) wurden nie ganz beendet, jede ließ eine 3D-Fläche zurück. Immer `closeRenderer()` benutzen.
+- Modelldateien, die sich ändern, brauchen eine neue Nummer in der Adresse (`?v=2`).
