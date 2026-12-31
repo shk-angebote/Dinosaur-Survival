@@ -243,6 +243,7 @@ Feuerringe|Fire Rings|Ateş Halkaları|Anneaux de feu|Pierścienie ognia|Vuurrin
 Profil-Bereiche|Profile sections|Profil bölümleri|Sections du profil|Sekcje profilu|Profielonderdelen|프로필 항목|个人资料分区
 Skin-Kategorien|Skin categories|Görünüm kategorileri|Catégories d’apparences|Kategorie wyglądów|Skincategorieën|외형 분류|外观分类
 Zu {name} springen|Go to {name}|Şuraya git: {name}|Aller à : {name}|Przejdź do: {name}|Ga naar {name}|{name}(으)로 이동|前往{name}
+Dein Gerät zeigt die 3D-Ansicht gerade nicht mehr an. Lade das Spiel neu, dein Dorf ist gespeichert.|Your device has stopped showing the 3D view. Reload the game, your village is saved.|Cihazın 3D görünümü artık göstermiyor. Oyunu yeniden yükle, köyün kayıtlı.|Ton appareil n’affiche plus la vue 3D. Recharge le jeu, ton village est sauvegardé.|Twoje urządzenie przestało wyświetlać widok 3D. Wczytaj grę ponownie, twoja wioska jest zapisana.|Je apparaat toont de 3D-weergave niet meer. Laad het spel opnieuw, je dorp is opgeslagen.|기기에서 3D 화면을 더 이상 표시하지 못합니다. 게임을 새로 고침하세요. 마을은 저장되어 있습니다.|你的设备已无法显示 3D 画面。请重新加载游戏，你的村庄已保存。
 Neu laden|Reload|Yeniden yükle|Recharger|Wczytaj ponownie|Opnieuw laden|새로 고침|重新加载
 Lager-Ansicht neu laden|Reload the camp view|Kamp görünümünü yeniden yükle|Recharger la vue du camp|Wczytaj ponownie widok obozu|Kampweergave opnieuw laden|거점 화면 새로 고침|重新加载营地画面
 Reset {time}|Reset {time}|Sıfırlama {time}|Réinit. {time}|Reset {time}|Reset {time}|초기화 {time}|重置 {time}

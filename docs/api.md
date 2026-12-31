@@ -733,7 +733,7 @@ Die Spezialfähigkeit wirkt nach `companion_skill` eine Stunde und ist 8 Stunden
 
 ## Meldungen vom Gerät (`POST /api/v1/client/report`)
 
-Nur mit Anmeldung, höchstens 10 je Minute. Körper: `kind` (`crash` = die Seite ist abgestürzt, `lost` = der Server war länger als 30 Sekunden weg), `trail` (bis zu 40 letzte Schritte: angetippte Knöpfe ohne Beschriftung, Sichtbarkeit, Fehler), `note`, `durationMs`. Der Server kürzt alles und schreibt eine Zeile je Meldung in `data/client-reports.log` (ab 1 MB nach `.1` verschoben).
+Nur mit Anmeldung, höchstens 10 je Minute. Körper: `kind` (`crash` = die Seite ist abgestürzt, `lost` = der Server war länger als 30 Sekunden weg, `gpu` = das Gerät hatte einer 3D-Ansicht die Grafik entzogen, `note` sagt welcher und wie sie zurückkam), `trail` (bis zu 40 letzte Schritte: angetippte Knöpfe ohne Beschriftung, Sichtbarkeit, Fehler), `note`, `durationMs`. Der Server kürzt alles und schreibt eine Zeile je Meldung in `data/client-reports.log` (ab 1 MB nach `.1` verschoben).
 
 ## Zufallsfunde und Quellen aller Gegenstände (seit 0.22.0)
 

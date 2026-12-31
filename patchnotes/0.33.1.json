@@ -1,0 +1,10 @@
+{
+  "version": "0.33.1",
+  "kind": "hotfix",
+  "date": "2026-12-31",
+  "title": "Schwarzes Dorf und schwarze Weltkarte",
+  "points": [
+    "Wurden Dorf oder Weltkarte auf dem Handy plötzlich schwarz, blieb das bisher so. Jetzt baut das Spiel das Bild nach wenigen Sekunden von selbst wieder auf.",
+    "Klappt das auf einem Gerät nicht, erscheint ein Hinweis mit einem Knopf zum Neuladen."
+  ]
+}

@@ -1,7 +1,9 @@
 /** Meldungen vom Gerät an den Server, wenn die Seite abgestürzt oder die Verbindung weg war. */
 export const TRAIL_MAX = 40;
 
-export type ClientReportKind = 'crash' | 'lost';
+/** Absturz der Seite, Verbindung weg, 3D-Grafik vom Gerät entzogen (schwarzes Bild). */
+export const CLIENT_REPORT_KINDS = ['crash', 'lost', 'gpu'] as const;
+export type ClientReportKind = (typeof CLIENT_REPORT_KINDS)[number];
 
 export interface ClientReport {
   kind: ClientReportKind;

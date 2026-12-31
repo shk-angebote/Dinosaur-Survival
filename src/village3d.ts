@@ -2,6 +2,8 @@ import { labelUnderBar, pickTapped, placeActionBar, placeLabel } from './game/bu
 import { isDrag } from './game/tapGuard';
 import * as THREE from 'three';
 import { releaseSceneTextures, texturesToUpload, uploadNext } from './services/gpuMemory';
+import { guardView, roomEnvironment } from './services/contextGuard';
+import { reportContext } from './services/clientDiag';
 import { buildGrassTufts, createGroundTexture, type GroundSpot } from './villageGround';
 import { createFireEffects } from './villageFire';
 import { applyVillageOverride, mountVillageTestPanel, villageOverride, villageTestModeRequested } from './villageTestMode';
@@ -19,7 +21,6 @@ import {
   type SiteModelId
 } from './villageModels';
 import { VOLCANO, buildVillageScenery } from './villageScenery';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
 import { createPaintedEffects, showPaintedColors, skinEffects } from './paintedEffects';
 import { registerPerfRenderer } from './perfOverlay';
@@ -3292,6 +3293,7 @@ class Village3DController implements Village3DAPI {
   private actionBarBox: { x: number; y: number; w: number; h: number } | null = null;
 
   private renderer: THREE.WebGLRenderer | null = null;
+  private checkContext: () => void = () => {};
   private scene: THREE.Scene | null = null;
   private camera: THREE.PerspectiveCamera | null = null;
   private resizeObserver: ResizeObserver | null = null;
@@ -3389,23 +3391,8 @@ class Village3DController implements Village3DAPI {
     const width = Math.max(1, mountEl.clientWidth || 380);
     const height = Math.max(1, mountEl.clientHeight || 620);
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftGl,
-      powerPreference: 'high-performance',
-      alpha: false
-    });
-    renderer.setPixelRatio(this.isSoftGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    const renderer = this.createRenderer();
     renderer.setSize(width, height, false);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    registerPerfRenderer('Dorf', renderer);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
-    renderer.shadowMap.enabled = !this.isSoftGl;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-    renderer.domElement.style.display = 'block';
-    renderer.domElement.style.touchAction = 'none';
     mountEl.innerHTML = '';
     mountEl.appendChild(renderer.domElement);
     this.renderer = renderer;
@@ -3417,10 +3404,8 @@ class Village3DController implements Village3DAPI {
     this.scene = scene;
 
     // Mandatory PMREM RoomEnvironment for rich PBR specular response on all devices
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = roomEnvironment(renderer);
     scene.environmentIntensity = 0.62;
-    pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.5, 160);
     camera.layers.enable(0);
@@ -3484,6 +3469,20 @@ class Village3DController implements Village3DAPI {
     this.applyCameraTransform();
 
     this.bindInputEvents(renderer.domElement);
+    this.checkContext = guardView({
+      name: 'Dorf',
+      mount: mountEl,
+      scene,
+      renderer: () => this.renderer,
+      visible: () => this.visible,
+      create: () => this.createRenderer(),
+      adopt: (fresh) => {
+        this.renderer = fresh;
+        this.uploadQueue = texturesToUpload(scene);
+        this.resize();
+      },
+      report: reportContext
+    });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(mountEl);
@@ -3493,6 +3492,26 @@ class Village3DController implements Village3DAPI {
     this.lastTime = performance.now();
     this.syncState(this.rawSnapshot ?? this.lastSnapshot);
     this.scheduleNextFrame();
+  }
+
+  private createRenderer(): THREE.WebGLRenderer {
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !this.isSoftGl,
+      powerPreference: 'high-performance',
+      alpha: false
+    });
+    renderer.setPixelRatio(this.isSoftGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    registerPerfRenderer('Dorf', renderer);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = !this.isSoftGl;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
+    renderer.domElement.style.touchAction = 'none';
+    return renderer;
   }
 
   private getTierMaterials(epicTier: number): SharedMaterials {
@@ -4123,6 +4142,7 @@ class Village3DController implements Village3DAPI {
       this.resize();
       this.lastTime = performance.now();
       this.uploadQueue = this.scene ? texturesToUpload(this.scene) : [];
+      this.checkContext();
       this.scheduleNextFrame();
     } else if (!visible && wasVisible && this.scene) {
       this.uploadQueue = [];
@@ -4245,7 +4265,7 @@ class Village3DController implements Village3DAPI {
       if (e.pointerType === 'mouse' && !this.dragging && !isHudTarget(e.target)) {
         const hit = this.pickBuilding(e.clientX, e.clientY);
         this.hoveredId = hit;
-        canvas.style.cursor = hit ? 'pointer' : 'grab';
+        (this.renderer?.domElement ?? canvas).style.cursor = hit ? 'pointer' : 'grab';
       }
     });
 

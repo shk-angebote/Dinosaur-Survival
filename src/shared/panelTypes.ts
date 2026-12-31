@@ -2,7 +2,7 @@
 export interface PanelReport {
   atMs: number;
   /** crash = Seite abgestürzt, lost = Verbindung länger weg. */
-  kind: 'crash' | 'lost';
+  kind: 'crash' | 'lost' | 'gpu';
   player: string;
   device: string;
   note: string;

@@ -157,9 +157,9 @@ async function reportsPage(auto) {
     all.length === 0
       ? h('p', { class: 'sub' }, 'Bisher keine Meldungen.')
       : h('ul', { class: 'list' }, all.map((r) => h('li', {},
-        h('div', { class: 'line' }, h('strong', { class: r.kind === 'crash' ? 'bad' : '' }, r.kind === 'crash' ? 'Absturz' : `Verbindung weg${r.durationMs ? ` für ${r.durationMs < 60_000 ? `${Math.round(r.durationMs / 1000)} Sek.` : span(r.durationMs)}` : ''}`), h('time', { class: 'quiet' }, when(r.atMs))),
+        h('div', { class: 'line' }, h('strong', { class: r.kind === 'crash' ? 'bad' : '' }, r.kind === 'crash' ? 'Absturz' : `${r.kind === 'gpu' ? 'Schwarzes Bild' : 'Verbindung weg'}${r.durationMs ? ` für ${r.durationMs < 60_000 ? `${Math.round(r.durationMs / 1000)} Sek.` : span(r.durationMs)}` : ''}`), h('time', { class: 'quiet' }, when(r.atMs))),
         h('p', {}, `${r.player} auf ${r.world}, ${r.device}`),
-        r.note && h('p', { class: 'quiet' }, r.note),
+        r.note && h('p', { class: 'quiet' }, r.kind === 'gpu' ? r.note.replace('restored', 'kam vom Gerät zurück').replace('rebuilt', 'vom Spiel neu aufgebaut').replace('failed', 'nicht zurückgeholt, Hinweis zum Neuladen gezeigt') : r.note),
         r.trail.length > 0 && h('details', {}, h('summary', {}, 'Was vorher geschah'), h('ul', { class: 'trail' }, r.trail.map((t) => h('li', {}, t)))),
       ))),
   ];

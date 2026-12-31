@@ -19,12 +19,13 @@ import { gameNow } from './game/gameClock';
 import { SETTLEMENT_FOOTPRINT_SIZE } from './shared/gameConfig';
 import * as THREE from 'three';
 import { closeRenderer, halveCanvas, releaseSceneTextures } from './services/gpuMemory';
+import { guardView, roomEnvironment } from './services/contextGuard';
+import { reportContext } from './services/clientDiag';
 import { biomeAt, groundColorAt, hiddenPlants, scatterWorldPlants, type Biome, type WorldPlant } from './worldBiomes';
 import { buildLandscape, createGroundGeometry, createVolcanoSmoke, isWater, paintWater } from './worldLandscape';
 import { createZoneOverlay } from './worldZonesOverlay';
 import { createFireChunkLayer } from './fireChunk3d';
 import { ZONE_HALF_SIZE, type ZoneId } from './shared/worldZones';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   getMarchSkinById,
   getSettlementSkinById,
@@ -1972,6 +1973,7 @@ function buildAllianceNodeModel(
 class WorldMap3DController implements WorldMap3DAPI {
   private mountEl: HTMLElement | null = null;
   private renderer: THREE.WebGLRenderer | null = null;
+  private checkContext: () => void = () => {};
   private scene: THREE.Scene | null = null;
   private camera: THREE.PerspectiveCamera | null = null;
   private nestArts: NestArt[] = [];
@@ -2041,22 +2043,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       this.width = Math.max(1, mountEl.clientWidth || 380);
       this.height = Math.max(1, mountEl.clientHeight || 600);
 
-      const renderer = new THREE.WebGLRenderer({
-        antialias: !this.isSoftGl,
-        powerPreference: 'high-performance',
-        alpha: false
-      });
-      renderer.setPixelRatio(this.isSoftGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(this.width, this.height, false);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      registerPerfRenderer('Weltkarte', renderer);
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.12;
-      renderer.shadowMap.enabled = false;
-      renderer.domElement.style.width = '100%';
-      renderer.domElement.style.height = '100%';
-      renderer.domElement.style.display = 'block';
-      renderer.domElement.style.pointerEvents = 'none';
+      const renderer = this.createRenderer();
       mountEl.innerHTML = '';
       mountEl.appendChild(renderer.domElement);
       this.renderer = renderer;
@@ -2067,10 +2054,8 @@ class WorldMap3DController implements WorldMap3DAPI {
       this.scene = scene;
 
       // Mandatory PMREM RoomEnvironment (matching village3d.ts)
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environment = roomEnvironment(renderer);
       scene.environmentIntensity = 0.72;
-      pmrem.dispose();
 
       const camera = new THREE.PerspectiveCamera(CAM_FOV_DEG, this.width / this.height, 2, 4200);
       camera.layers.enable(0);
@@ -2113,8 +2098,17 @@ class WorldMap3DController implements WorldMap3DAPI {
       this.buildAllianceGhost3D(scene);
       this.initCalderaEmbers(scene);
 
-      renderer.domElement.addEventListener('webglcontextlost', (e) => {
-        e.preventDefault();
+      this.checkContext = guardView({
+        name: 'Weltkarte',
+        mount: mountEl,
+        scene,
+        renderer: () => this.renderer,
+        visible: () => this.visible,
+        create: () => this.createRenderer(),
+        adopt: (fresh) => {
+          this.renderer = fresh;
+        },
+        report: reportContext
       });
 
       this.initialized = true;
@@ -2138,6 +2132,26 @@ class WorldMap3DController implements WorldMap3DAPI {
   }
 
 
+
+  private createRenderer(): THREE.WebGLRenderer {
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !this.isSoftGl,
+      powerPreference: 'high-performance',
+      alpha: false
+    });
+    renderer.setPixelRatio(this.isSoftGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(this.width, this.height, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    registerPerfRenderer('Weltkarte', renderer);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = false;
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
+    renderer.domElement.style.pointerEvents = 'none';
+    return renderer;
+  }
 
   private buildDinoVisual(
     speciesId: string,
@@ -3651,6 +3665,7 @@ class WorldMap3DController implements WorldMap3DAPI {
         this.renderer?.setSize(this.width, this.height, false);
       }
       this.resize();
+      this.checkContext();
       this.lastTime = performance.now();
       this.scheduleNextFrame();
     } else if (!visible) {

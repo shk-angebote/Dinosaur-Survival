@@ -82,3 +82,11 @@ Anlass: Nach 0.29.3 startete das Spiel auf einem iPhone noch einmal neu, zuletzt
 - Alte Ausbaustufen eines Gebäudes werden freigegeben, sobald die neue steht (`dropOtherSiteTiers`). Vorher blieben sie bis zum Neuladen liegen.
 - Beim Zurückwechseln ins Dorf wird erst die Karte freigegeben, dann kommen die Bilder zu je vier hoch, statt alle auf einmal (`uploadNext`).
 - Nicht geprüft: ein echtes iPhone. Dass der Speicher die Ursache der Neustarts ist, ist wahrscheinlich, aber nicht bewiesen.
+
+## Schwarzes Dorf, schwarze Karte (31.12.2026, Patch 0.33.1)
+
+Handys können einer Seite die 3D-Grafik entziehen, bei knappem Speicher oder im Hintergrund. Das Spiel hat darauf nicht reagiert: Dorf und Karte blieben schwarz, und wenn das Gerät die Grafik zurückgab, fehlte das Umgebungslicht.
+
+- `src/services/contextGuard.ts` sieht alle 1,5 Sekunden nach und baut die Zeichenfläche neu auf, wenn das Gerät sie nicht selbst zurückgibt. Nach drei Fehlversuchen kommt ein Hinweis mit „Neu laden“.
+- Jeder Fall geht als Meldung `gpu` an den Server, mit den letzten Schritten.
+- Geprüft am PC mit absichtlich entzogener Grafik. Nicht geprüft: ein echtes iPhone, und warum es die Grafik entzieht.

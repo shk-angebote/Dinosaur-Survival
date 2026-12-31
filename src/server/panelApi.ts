@@ -11,6 +11,7 @@ import { listResetBackups } from './villageReset.ts';
 import { announce, createCode, listCodes, penalize, resetVillage, searchPlayers, sendGift, sendGiftToAll, stopCode, type PanelPlayerSource, type PanelResult } from './panelPlayers.ts';
 import { BACKUP_NAME } from './worldPersistence.ts';
 import { EVENT_KINDS } from './eventPlan.ts';
+import { CLIENT_REPORT_KINDS } from '../shared/clientReport.ts';
 import type { PanelEvent, PanelEventKind, PanelOverviewDTO, PanelReport } from '../shared/panelTypes.ts';
 
 export const MIN_PANEL_TOKEN_LENGTH = 32;
@@ -61,7 +62,7 @@ export function readReports(dataDir: string, nameOf: (uid: string) => string): (
     try {
       const r = JSON.parse(line);
       const atMs = Date.parse(r.at);
-      if (!Number.isFinite(atMs) || (r.kind !== 'crash' && r.kind !== 'lost')) continue;
+      if (!Number.isFinite(atMs) || !CLIENT_REPORT_KINDS.includes(r.kind)) continue;
       out.push({
         atMs, kind: r.kind, player: nameOf(String(r.uid ?? '')), device: deviceName(text(r.agent, 200)), note: text(r.note, 200),
         durationMs: Number(r.durationMs) || 0, trail: Array.isArray(r.trail) ? r.trail.slice(-40).map((s: unknown) => text(s, 120)) : [],

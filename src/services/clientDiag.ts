@@ -40,6 +40,12 @@ export function diagTrail(): string[] {
   return [...run.trail];
 }
 
+/** Eine 3D-Ansicht hatte ihre Grafik verloren: geht mit den letzten Schritten an den Server. */
+export function reportContext(view: string, result: string, lostMs: number): void {
+  diagStep(`webgl ${view} ${result}`);
+  queueReport({ kind: 'gpu', note: `${view} ${result}`, durationMs: Math.round(lostMs), trail: diagTrail() });
+}
+
 let sending = false;
 /** Schickt liegengebliebene Meldungen; was nicht ankommt, bleibt für den nächsten Versuch. */
 export async function flushReports(send: (report: ClientReport) => Promise<boolean>): Promise<void> {
@@ -90,6 +96,6 @@ export function startClientDiag(): void {
   }, true);
   window.addEventListener('error', (e) => diagStep(`Fehler: ${e.message} (${e.lineno}:${e.colno})`));
   window.addEventListener('unhandledrejection', (e) => diagStep(`Fehler: ${String((e.reason as Error)?.message ?? e.reason)}`));
-  // Grafikspeicher verloren: auf dem iPhone oft die Vorstufe eines Absturzes
+  // Grafik verloren: auf dem iPhone oft die Vorstufe eines Absturzes. Das Zurückholen meldet `reportContext`.
   document.addEventListener('webglcontextlost', () => diagStep('webglcontextlost'), true);
 }

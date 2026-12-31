@@ -22,7 +22,7 @@ Live seit 30.12.2026 unter https://admin.dinosurvival.dpdns.org, Einrichtung und
 | Geschenke | an einen Spieler (Spieler-ID eintragen), an alle oder als Geschenkcode: Rohstoffe, Saphire und Gegenstände auswählen |
 | Events | Glutregen, Höhlenkampf, Vulkankampf und Weltboss je Welt starten, beenden, verschieben, absagen oder zusätzlich ansetzen |
 | Ankündigung | kurze Nachricht an alle, die gerade spielen |
-| Meldungen | Abstürze und lange Verbindungsabbrüche der Geräte (`client-reports.log`), höchstens 50 je Welt |
+| Meldungen | Abstürze, lange Verbindungsabbrüche und schwarze 3D-Bilder der Geräte (`client-reports.log`), höchstens 50 je Welt |
 | Protokoll | die letzten 100 Anmeldungen und Aktionen |
 | Zurücksetzen | eine ganze Welt neu beginnen lassen oder eine Sicherung zurückholen |
 
