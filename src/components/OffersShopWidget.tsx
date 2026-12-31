@@ -36,6 +36,8 @@ export interface ShopState {
 }
 
 interface OffersShopWidgetProps {
+  /** Im Laden öffnet ein Reiter das Fenster, der Knopf am Rand entfällt. */
+  hideHudButton?: boolean;
   getShopState?: () => ShopState | undefined;
   onBuyOffer?: (offerId: string) => Promise<{ ok: boolean; code?: string; error?: string } | undefined>;
   visible?: boolean;
@@ -57,6 +59,7 @@ function formatNumDe(n: number): string {
 }
 
 export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
+  hideHudButton = false,
   visible = true,
   playerId,
   externalOpenRequest = null,
@@ -257,7 +260,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
 
   const content = (
     <>
-      <button
+      {!hideHudButton && <button
         type="button"
         className={`events-hud-btn offers-hud-btn${open ? ' is-open' : ''}${showHudBadge ? ' has-badge' : ''}`}
         aria-expanded={open}
@@ -278,7 +281,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
           )}
         </span>
         <span className="events-hud-label">{t('hud.offers')}</span>
-      </button>
+      </button>}
 
       {open && (
         <div

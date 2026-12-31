@@ -459,6 +459,16 @@ Befehl `march_boost` (`itemId`: `march_boost_25` oder `march_boost_50`, `expedit
 
 Befehl `shop_buy` (`targetId`: Angebots-Kennung aus `src/shared/offersCatalog.ts`). Der Server kennt Inhalt und Kaufgrenze selbst, schreibt Saphire, Rohstoffe und Gegenstände gut und zählt die Käufe je Spieler (`shopPurchases`). Es gibt noch keine Bezahlung. Solange `SHOP_FREE` in `offersCatalog.ts` auf `true` steht, ist alles gratis, auch auf den Live-Welten (Entscheidung vom 17.12.2026). Steht es auf `false`, geht der Kauf nur noch im Testbetrieb (nicht produktiv oder `ENABLE_TEST_SHOP=true`), sonst antwortet der Server mit `shop_unavailable` (Regel `isShopOpen`). Was vor echten Zahlungen zu tun ist: `docs/shop-bezahlung.md`. `build_activate_permanent_queue` vergibt nichts mehr; die dauerhafte zweite Bauschleife kommt nur noch über den Kauf. Das Shop-Fenster benutzt diesen Befehl, sobald der Server das Konto führt; der Abgleich liefert dafür `shopPurchases` und `shopEnabled`. Die früher im Browser gezählten Käufe gelten auf dem Server nicht.
 
+### Wanderhändler
+
+Reiter „Wanderhändler“ im Laden. Waren, Preise und Rabatte stehen in `src/shared/traderRules.ts` (`TRADER`), die Befehle in `src/server/economyTrader.ts`, das Fenster in `src/game/shopView.js`. Die Auslage liegt je Spieler im Buch (`trader`: `roll`, `until`, `day`, `refreshes`, `offers`) und kommt mit jeder Antwort und jedem Abgleich zum Browser.
+
+- `trader_open`: würfelt sechs neue Waren, aber nur, wenn die alten abgelaufen sind (0 und 12 Uhr Weltzeit). Neuladen bringt nichts Neues.
+- `trader_refresh` (`points`: Preis, der auf dem Knopf stand): vier je Tag (Weltzeit) sind gratis, danach kosten sie 20, 40, 60, 80, 100 Saphire und dann immer 100. Codes: `price_changed`, `sapphires`. Die Antwort nennt `sapphiresSpent`.
+- `trader_buy` (`idx`: 0–5, `targetId`: `roll` der Auslage): jede Ware einmal. Codes: `stale`, `invalid_offer`, `sold_out`, `sapphires`, `cost`. Die Antwort nennt `traderBought`.
+
+Der Reiter „Saphir-Laden“ benutzt die vorhandenen Befehle `shield_buy` und `vip_buy_points`, „Angebote“ öffnet das Angebote-Fenster (`shop_buy`).
+
 ### Beitrittsanfragen und Mindestvoraussetzungen
 
 Zahlen in `src/shared/joinRules.ts`, Logik in `src/server/joinRequests.ts`. Die Anfragen liegen in der Weltdatei neben den Allianzen (`joinRequests`), weil die Allianzdaten an alle Mitglieder gehen.

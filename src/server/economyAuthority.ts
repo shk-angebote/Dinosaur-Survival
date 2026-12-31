@@ -34,6 +34,7 @@ import { ensureEquipped, adoptLateEquipment, extractHeroesReport, sanitizeHeroes
 import { adoptGearStats, extractGearReport, sanitizeGearRegistry } from './economyGear.ts';
 import { extractExpeditionReport, sanitizeExpeditionState } from './economyExpeditions.ts';
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
+import { sanitizeTrader } from '../shared/traderRules.ts';
 import { NAME_TOKEN_GIFT, sanitizeDropTally } from '../shared/playDrops.ts';
 import { sanitizeCompanions } from '../shared/companionRules.ts';
 import { sanitizeRallyAuto } from '../shared/rallyAuto.ts';
@@ -244,6 +245,8 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   if (r.ashDaily && Number(r.ashDaily.day) > 0 && Number(r.ashDaily.count) >= 0) ledger.ashDaily = { day: Math.floor(Number(r.ashDaily.day)), count: Math.floor(Number(r.ashDaily.count)) };
   const drops = sanitizeDropTally(r.playDrops);
   if (drops) ledger.playDrops = drops;
+  const trader = sanitizeTrader(r.trader);
+  if (trader) ledger.trader = trader;
   if (r.heroCave && typeof r.heroCave === 'object') ledger.heroCave = sanitizeHeroCave(r.heroCave, Date.now());
   if (r.world && typeof r.world === 'object') ledger.world = sanitizeWorld(r.world, Date.now());
   if (r.heroes && typeof r.heroes === 'object') ledger.heroes = sanitizeHeroes(r.heroes);
@@ -822,6 +825,7 @@ export function reconcileEconomy(
     ...(finalExpl ? { exploration: { ...finalExpl } } : {}),
     ...(prev.ashDaily ? { ashDaily: { ...prev.ashDaily } } : {}),
     ...(prev.playDrops ? { playDrops: { ...prev.playDrops } } : {}),
+    ...(prev.trader ? { trader: structuredClone(prev.trader) } : {}),
     ...(finalCave ? { heroCave: { ...finalCave } } : {}),
     ...(finalWorld ? { world: structuredClone(finalWorld) } : {}),
     ...(finalHeroes ? { heroes: structuredClone(finalHeroes) } : {}),
@@ -874,6 +878,7 @@ export function reconcileEconomy(
             ...(ledger.gear ? { gear: structuredClone(ledger.gear) } : {}),
             ...(ledger.companions ? { companions: structuredClone(ledger.companions) } : {}),
             ...(ledger.rallyAuto ? { rallyAuto: { ...ledger.rallyAuto } } : {}),
+            ...(ledger.trader ? { trader: structuredClone(ledger.trader) } : {}),
             ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
             ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
             ...(ledger.research

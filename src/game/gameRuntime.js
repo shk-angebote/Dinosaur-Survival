@@ -29,6 +29,9 @@ import { isSettlementActionAvailable } from '../shared/settlementActions';
 import { isStreamTile } from '../shared/worldWater';
 import { advancePvpMarch, pvpBattleJustEnded, syncPvpMarches } from '../shared/pvpMarches.ts';
 import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
+import { VIP_SAPPHIRE_PACKAGES } from '../shared/vipRules';
+import { isTraderFresh, traderFreeLeft } from '../shared/traderRules';
+import { buildShopHTML, shopClock } from './shopView';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { rallyReturnMail } from '../shared/rallyReport.ts';
 import { staleRallies } from './rallyView.ts';
@@ -174,6 +177,7 @@ import { MARCH_LINE_COLORS, marchLineSide } from '../shared/marchLineColors';
 import {
   hasPurchasedPermanentSecondBuildQueue,
   OFFER_PACKAGES,
+  SECOND_BUILD_QUEUE_OFFER_ID,
   SHOP_FREE,
 } from '../shared/offersCatalog';
 import {
@@ -3443,6 +3447,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (typeof resp.shieldUntil === 'number') state.shieldUntil = resp.shieldUntil;
           if (typeof resp.shieldLockUntil === 'number') state.shieldLockUntil = resp.shieldLockUntil;
           // Shop: Käufe und Freigabe gehören dem Server
+          if (resp.trader) state.trader = resp.trader;
           if (resp.shopPurchases) state.shopPurchases = { ...resp.shopPurchases };
           if (typeof resp.shopEnabled === 'boolean') state.shopEnabled = resp.shopEnabled;
           mirrorVipDaily(resp);
@@ -9827,6 +9832,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const dtSec = Math.min(5, Math.max(0.5, (now - state.lastTick) / 1000));
           state.lastTick = now;
           updateExplorationIdleLive();
+          updateShopLive();
 
           // Wetter weiterführen
           advanceWeather(now);
@@ -10400,6 +10406,140 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         // Aktualisiert nur die Idle-Beute-Box (jede Sekunde), ohne den Reiter neu zu zeichnen
+        function updateShopLive() {
+          if (activeTab !== 'shop' || shopTab !== 'trader' || !isServerManaged()) return;
+          const now = gameNow();
+          if (isTraderFresh(state.trader, now)) {
+            const clock = document.getElementById('shopTraderClock');
+            if (clock) clock.textContent = shopClock(state.trader.until - now);
+          } else if (!buildCommandBusy && now - shopOpenTriedAt > 4000) {
+            shopOpenTriedAt = now;
+            void runShopCommand({ type: 'trader_open' });
+          }
+        }
+
+        /* Laden (HTML in shopView.js): Der Server würfelt die Waren, prüft und bucht; hier wird nur nachgezogen. */
+        let shopTab = 'trader';
+        let shopNotice = null;
+        let shopOpenTriedAt = 0;
+        let shopHtml = '';
+
+        function renderShopTab() {
+          const container = document.getElementById('shopContainer');
+          if (!container) return;
+          const accentOf = (id) => INVENTORY_ITEMS.find((i) => i.id === id)?.accent || '#f59e0b';
+          const html = buildShopHTML({
+            tab: shopTab,
+            now: gameNow(),
+            busy: buildCommandBusy,
+            notice: shopNotice,
+            trader: state.trader,
+            sapphires: getSapphireBalance(),
+            resources: state.resources,
+            inventory: state.inventory || {},
+            purchases: { ...(state.shopPurchases || {}), ...(state.isSecondBuildQueuePermanent ? { [SECOND_BUILD_QUEUE_OFFER_ID]: 1 } : {}) },
+            resourceLabels: RESOURCE_LABELS,
+            itemName: (id) => (SHIELD_ITEMS[id] ? t('shield.name', { d: SHIELD_ITEMS[id].label }) : getInventoryItemDisplayName(id)),
+            itemAccent: accentOf,
+            itemIcon: (id) => getInventoryIconSVG(id, accentOf(id)),
+            fmtNum,
+            fmtInt
+          });
+          // Die Uhr zählt für sich weiter (updateShopLive), sonst nur bei Änderungen neu zeichnen
+          const key = html.replace(/id="shopTraderClock">[^<]*/, '');
+          if (key === shopHtml && container.firstChild) return;
+          shopHtml = key;
+          container.innerHTML = html;
+        }
+
+        function runShopCommand(command) {
+          if (buildCommandBusy) return Promise.resolve(null);
+          buildCommandBusy = true;
+          return runServerCommand(command, (resp) => {
+            if (resp.ok) {
+              const got = resp.traderBought;
+              // Genau dieselbe Buchung wie im Server-Buch, damit der nächste Abgleich nichts zu berichtigen hat
+              if (resp.sapphiresSpent) state.sapphires = Math.max(0, getSapphireBalance() - Number(resp.sapphiresSpent));
+              if (got) {
+                if (got.pay === 'sapphires') state.sapphires = Math.max(0, getSapphireBalance() - got.price);
+                else state.resources[got.pay] = Math.max(0, state.resources[got.pay] - got.price);
+                if (got.res) state.resources[got.res] += got.n;
+                else addInventoryItem(got.item, got.n, false);
+              }
+              if (resp.vipGain) mirrorVipDaily(resp);
+              if (command.type === 'shield_buy') state.inventory[command.itemId] = (resp.inventory && resp.inventory[command.itemId]) || 0;
+            }
+            applyServerEconomy(resp);
+          })
+            .then((resp) => {
+              if (!resp.ok) shopNotice = { ok: false, text: describeCommandError(resp) };
+              else if (command.type !== 'trader_open') shopNotice = { ok: true, text: command.type === 'trader_refresh' ? 'Der Händler hat neue Waren.' : 'Gekauft! Die Ware gehört dir.' };
+              if (command.type !== 'trader_open') SoundFX.play(resp.ok ? 'complete' : 'error');
+              return resp;
+            })
+            .finally(() => {
+              buildCommandBusy = false;
+              saveState({ localOnly: true });
+              renderAll();
+            });
+        }
+
+        const confirmSapphires = (cost) =>
+          showRingDialog(`Möchtest du dafür ${fmtInt(cost)} Saphire ausgeben?`, [
+            { label: t('shield.cancel'), value: false },
+            { label: 'Kaufen', value: true, primary: true }
+          ]);
+
+        async function handleShopClick(e) {
+          const btn = e.target.closest('button');
+          if (!btn || btn.disabled) return;
+          const d = btn.dataset;
+          if (d.shopTab) {
+            shopTab = d.shopTab;
+            shopNotice = null;
+            SoundFX.play('tap');
+            renderShopTab();
+            updateShopLive();
+            return;
+          }
+          if (d.shopOffers) {
+            window.dispatchEvent(new CustomEvent('ashvale:open-offers', { detail: { tab: d.shopOffers } }));
+            return;
+          }
+          let command = null;
+          let cost = 0;
+          if (d.traderRefresh !== undefined) {
+            cost = Number(d.traderRefresh);
+            command = { type: 'trader_refresh', points: cost };
+          } else if (d.traderBuy !== undefined) {
+            const offer = state.trader?.offers[Number(d.traderBuy)];
+            if (!offer) return;
+            if (offer.pay === 'sapphires') cost = offer.price;
+            else if ((state.resources[offer.pay] || 0) < offer.price) {
+              shopNotice = { ok: false, text: 'Nicht genügend Rohstoffe.' };
+              SoundFX.play('error');
+              renderShopTab();
+              return;
+            }
+            command = { type: 'trader_buy', idx: Number(d.traderBuy), targetId: String(state.trader.roll) };
+          } else if (d.shopRing) {
+            cost = SHIELD_ITEMS[d.shopRing].sapphires;
+            command = { type: 'shield_buy', itemId: d.shopRing };
+          } else if (d.shopVip) {
+            cost = VIP_SAPPHIRE_PACKAGES[d.shopVip];
+            command = { type: 'vip_buy_points', points: Number(d.shopVip) };
+          }
+          if (!command) return;
+          if (cost > getSapphireBalance()) {
+            shopNotice = { ok: false, text: 'Nicht genügend Saphire.' };
+            SoundFX.play('error');
+            renderShopTab();
+            return;
+          }
+          if (cost > 0 && !(await confirmSapphires(cost))) return;
+          void runShopCommand(command);
+        }
+
         function updateExplorationIdleLive() {
           if (activeTab !== 'wilderness' || wildernessSubTab !== 'exploration') return;
           const box = document.getElementById('explIdleBody');
@@ -11042,6 +11182,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             inv.vipToken500,
           ].filter((n) => (n || 0) > 0).length;
           setTabDot('navInvHint', usableInvCount);
+
+          setTabDot('navShopHint', isServerManaged() ? traderFreeLeft(state.trader, gameNow()) : 0);
 
           const readyExps = state.activeExpeditions.filter((e) => e.completed).length;
           const explorationIdleReady =
@@ -21717,6 +21859,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (navInvSpan) navInvSpan.textContent = t('nav.inventory');
           const navWildSpan = document.querySelector('#nav-wilderness span:not(.tab-dot):not(.tab-lock-badge)');
           if (navWildSpan) navWildSpan.textContent = t('nav.wilderness');
+          const navShopSpan = document.querySelector('#nav-shop span:not(.tab-dot)');
+          if (navShopSpan) navShopSpan.textContent = t('nav.shop');
           const navAliSpan = document.querySelector('#nav-alliance span:not(.tab-dot):not(.tab-lock-badge)');
           if (navAliSpan) navAliSpan.textContent = t('nav.alliance');
           updateVillageWorldNavButton(activeTab);
@@ -21735,6 +21879,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           else if (activeTab === 'heroes') renderHeroesTab();
           else if (activeTab === 'inventory') renderInventoryTab();
           else if (activeTab === 'wilderness') renderWildernessTab();
+          else if (activeTab === 'shop') renderShopTab();
 
           if (openSheet) renderSheet();
           if (activeSpeedupModal) updateActiveSpeedupModalLive();
@@ -21822,7 +21967,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (typeof window.cleanupTrexPreviews === 'function') {
             window.cleanupTrexPreviews();
           }
-          const valid = ['village', 'worldmap', 'heroes', 'inventory', 'wilderness', 'alliance'];
+          const valid = ['village', 'worldmap', 'heroes', 'inventory', 'shop', 'wilderness', 'alliance'];
           if (!valid.includes(tabName)) tabName = 'village';
           if (previewWorld && tabName !== 'worldmap') exitWorldPreview();
           const lockInfo = getFeatureLockInfo(tabName);
@@ -21844,6 +21989,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             selectedGearHeroId = null;
           }
           activeTab = tabName;
+          if (tabName === 'shop') {
+            shopTab = 'trader';
+            shopNotice = null;
+          }
           document.querySelectorAll('.tab-view').forEach((v) => v.classList.remove('active'));
           const nextTabEl = document.getElementById(`tab-${tabName}`);
           if (nextTabEl) nextTabEl.classList.add('active');
@@ -24640,6 +24789,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             btn.addEventListener('click', () => switchTab(btn.dataset.tab));
           });
           updateVillageWorldNavButton(activeTab);
+          document.getElementById('shopContainer')?.addEventListener('click', (e) => void handleShopClick(e));
 
           // Signalfeuer-Modus wird jetzt ausschließlich über das Signalfeuer-Menü umgestellt
           document.getElementById('btnSettings')?.addEventListener('click', () => {

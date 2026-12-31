@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AllianceDashboard } from './components/AllianceDashboard';
 import { GameShell } from './components/GameShell';
 import { LeftQueueDrawer } from './components/LeftQueueDrawer';
@@ -55,7 +55,7 @@ import {
   type RallyTroopsDTO,
 } from './shared/rallyEngine';
 import { isCaveId } from './shared/caveSpots';
-import { SECOND_BUILD_QUEUE_OFFER_ID } from './shared/offersCatalog';
+import { SECOND_BUILD_QUEUE_OFFER_ID, type OfferTabId } from './shared/offersCatalog';
 import type { MarchSkinId, SettlementSkinId } from './shared/settlementSkins';
 
 const DEFAULT_RESOURCES: ResourceStock = { meat: 0, wood: 0, stone: 0, fur: 0 };
@@ -346,6 +346,13 @@ export default function App() {
     return runtimeRef.current.unlockSecondBuildQueueWithSapphires();
   }, []);
 
+  // Der Laden (gameRuntime.js) öffnet hier das Angebote-Fenster
+  useEffect(() => {
+    const open = (e: Event) => setOffersExternalOpen({ tab: (e as CustomEvent<{ tab: OfferTabId }>).detail.tab, nonce: Date.now() });
+    window.addEventListener('ashvale:open-offers', open);
+    return () => window.removeEventListener('ashvale:open-offers', open);
+  }, []);
+
   const handleOpenPermanentSecondQueueOffer = useCallback(() => {
     setSecondQueueModalOpen(false);
     setOffersExternalOpen({
@@ -607,9 +614,10 @@ export default function App() {
         }
       />
       <OffersShopWidget
+        hideHudButton={activeTab === 'shop'}
         visible={
           started &&
-          (activeTab === 'village' || activeTab === 'worldmap') &&
+          (activeTab === 'village' || activeTab === 'worldmap' || activeTab === 'shop') &&
           !profileModalOpen &&
           !powerStatsModalOpen &&
           !secondQueueModalOpen
@@ -712,6 +720,7 @@ export default function App() {
           activeTab !== 'heroes' &&
           activeTab !== 'inventory' &&
           activeTab !== 'wilderness' &&
+          activeTab !== 'shop' &&
           activeTab !== 'alliance'
         }
       />
@@ -726,6 +735,7 @@ export default function App() {
           activeTab !== 'heroes' &&
           activeTab !== 'inventory' &&
           activeTab !== 'wilderness' &&
+          activeTab !== 'shop' &&
           activeTab !== 'alliance'
         }
       />

@@ -93,6 +93,7 @@ import { addItems, runCompanionCommand, stableSupply } from './economyCompanions
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
 import { calcHealing, graveyardRevivePerTotem } from '../shared/healRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
+import { runTraderCommand } from './economyTrader.ts';
 import { addPlayDrop, expeditionDrop } from '../shared/playDrops.ts';
 import { weekIndex, weeklyBump, weeklyClaim, weeklyReward } from '../shared/weeklyRules.ts';
 import { hourlyProduction, projectEconomy, type ShadowInputs, type ShadowState } from './economyShadow.ts';
@@ -378,6 +379,7 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
     ...(ledger.gear ? { gear: structuredClone(ledger.gear) } : {}),
     ...(ledger.companions ? { companions: structuredClone(ledger.companions) } : {}),
     ...(ledger.rallyAuto ? { rallyAuto: { ...ledger.rallyAuto } } : {}),
+    ...(ledger.trader ? { trader: structuredClone(ledger.trader) } : {}),
     ...(ledger.troops
       ? {
           troops: { tiers: structuredClone(ledger.troops.tiers), jobs: structuredClone(ledger.troops.jobs), heal: structuredClone(ledger.troops.heal ?? null) },
@@ -1285,6 +1287,12 @@ function runEconomyCommand(
   if (command.type.startsWith('companion_')) {
     const { ok, ...r } = runCompanionCommand(ledger, command, nowMs, Math.random);
     if (!ok) return reject(ledger, completed, nowMs, (r as { code: string }).code, (r as { error: string }).error);
+    return { ledger, response: { ...snapshot(ledger, completed, nowMs), ...r } };
+  }
+
+  if (command.type === 'trader_open' || command.type === 'trader_refresh' || command.type === 'trader_buy') {
+    const r = runTraderCommand(ledger, command, nowMs, Math.random);
+    if (r.ok === false) return reject(ledger, completed, nowMs, r.code, r.error);
     return { ledger, response: { ...snapshot(ledger, completed, nowMs), ...r } };
   }
 

@@ -1,0 +1,13 @@
+{
+  "version": "0.34.0",
+  "kind": "patch",
+  "date": "2026-12-31",
+  "title": "Neu: Der Laden mit Wanderhändler",
+  "points": [
+    "Unten in der Leiste gibt es jetzt den Knopf „Laden“.",
+    "Der Wanderhändler bringt zweimal am Tag sechs zufällige Waren, manche davon günstiger. Du zahlst mit Saphiren oder Rohstoffen, jede Ware gibt es einmal.",
+    "Viermal am Tag darfst du seine Waren gratis aktualisieren. Danach kostet es Saphire: erst 20, dann bei jedem Mal mehr, höchstens 100.",
+    "Im Saphir-Laden bekommst du Feuerringe und VIP-Punkte an einer Stelle, zu den gleichen Preisen wie bisher.",
+    "Auch die Angebote erreichst du jetzt über den Laden."
+  ]
+}

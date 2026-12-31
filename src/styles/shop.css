@@ -1,0 +1,304 @@
+/* Laden: Wanderhändler, Saphir-Laden, Angebote (src/game/shopView.js) */
+.bottom-tabs {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.shop-tabs {
+  display: flex;
+  gap: 6px;
+}
+.shop-tabs button {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 1px solid rgba(245, 170, 60, 0.35);
+  border-radius: 10px 10px 4px 4px;
+  background: #241812;
+  color: #cdb79a;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.shop-tabs button.is-active {
+  background: linear-gradient(180deg, #8a4a20, #5c2f16);
+  border-color: #f5aa3c;
+  color: #fff3dc;
+}
+.shop-tab-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4423;
+}
+.shop-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* Platz für die Online-Anzeige, die über dem Rand schwebt */
+  padding-bottom: 52px;
+}
+.shop-notice {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #1d3a24;
+  color: #c9f5cf;
+  font-size: 13px;
+  font-weight: 700;
+}
+.shop-notice.is-err {
+  background: #4a1c16;
+  color: #ffd6cc;
+}
+.shop-note {
+  margin: 0;
+  color: #cdb79a;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.shop-banner {
+  position: relative;
+  height: 168px;
+  overflow: hidden;
+  border: 1px solid rgba(245, 170, 60, 0.45);
+  border-radius: 14px 14px 0 0;
+  background: #3a1d14;
+}
+/* Markise aus Leder über der Auslage */
+.shop-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 14px;
+  background: radial-gradient(circle at 50% 0, #b4501f 13px, transparent 14px) 0 0 / 28px 14px repeat-x;
+}
+.shop-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.shop-banner-side {
+  position: absolute;
+  top: 22px;
+  right: 10px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  width: 46%;
+  color: #ffe9c9;
+  text-align: right;
+  text-shadow: 0 1px 3px #000;
+}
+.shop-banner-side strong {
+  font-size: 19px;
+}
+.shop-banner-label,
+.shop-banner-note {
+  font-size: 12px;
+}
+.shop-refresh {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 158px;
+  min-height: 46px;
+  margin-top: auto;
+  padding: 5px 8px;
+  border: 1px solid #ffcf7a;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #f08a2c, #c4530f);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.shop-refresh.is-paid {
+  border-color: #7cc7f5;
+  background: linear-gradient(180deg, #2f7fb8, #1c5480);
+}
+.shop-refresh b {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.shop-refresh .gi,
+.shop-price .gi {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.shop-wares {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 8px;
+  margin-top: 6px;
+}
+.shop-ware {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px 6px;
+  border: 1px solid rgba(214, 150, 84, 0.55);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #55331f, #2b1b12);
+  color: #ffeeda;
+}
+.shop-ware:not(:disabled):active {
+  scale: 0.97;
+}
+.shop-ware.is-sold {
+  opacity: 0.5;
+}
+.shop-ware-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border: 2px solid var(--ware);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ware) 26%, #1a110c);
+}
+.shop-ware-icon svg {
+  width: 38px;
+  height: 38px;
+}
+.shop-ware-icon b {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font-size: 12px;
+  text-shadow: 0 0 3px #000, 0 1px 2px #000;
+}
+.shop-ware-name {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 30px;
+  max-width: 100%;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.shop-price {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 84px;
+  min-height: 32px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: #f0dfbd;
+  color: #3a2212;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+.shop-ware .shop-price {
+  width: 100%;
+  min-width: 0;
+}
+.shop-price.is-short {
+  color: #b3200c;
+}
+.shop-price.is-sold {
+  background: #4a3a2c;
+  color: #e4d3b8;
+  font-size: 12.5px;
+}
+.shop-off {
+  position: absolute;
+  top: -8px;
+  left: -5px;
+  z-index: 1;
+  padding: 4px 6px;
+  border-radius: 9px;
+  background: #2f8f3f;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  rotate: -8deg;
+}
+
+.shop-head {
+  margin: 8px 0 0;
+  color: #ffdfae;
+  font-size: 15px;
+}
+.shop-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid rgba(214, 150, 84, 0.35);
+  border-radius: 10px;
+  background: #2b1b12;
+}
+.shop-row-icon {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+.shop-vip {
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #d99a1c;
+  color: #2a1608;
+  font-size: 11px;
+  font-weight: 800;
+}
+.shop-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  color: #ffeeda;
+  font-size: 13.5px;
+}
+.shop-row-text span {
+  color: #cdb79a;
+  font-size: 12px;
+}
+.shop-row .shop-price {
+  min-height: 40px;
+}
+.shop-open {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 44px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #f08a2c, #c4530f);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+.shop-open b {
+  font-size: 11px;
+}
+
+@media (max-width: 350px) {
+  .shop-ware-name {
+    font-size: 10.5px;
+  }
+}

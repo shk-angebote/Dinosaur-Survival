@@ -99,6 +99,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'nav.heroes': 'Helden',
     'nav.inventory': 'Inventar',
     'nav.wilderness': 'Wildnis',
+    'nav.shop': 'Laden',
     'nav.alliance': 'Allianz',
 
     'res.meat': 'Fleisch',
@@ -340,6 +341,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'nav.heroes': 'Heroes',
     'nav.inventory': 'Inventory',
     'nav.wilderness': 'Wilderness',
+    'nav.shop': 'Shop',
     'nav.alliance': 'Alliance',
 
     'res.meat': 'Meat',
@@ -581,6 +583,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'nav.heroes': 'Kahramanlar',
     'nav.inventory': 'Çanta',
     'nav.wilderness': 'Vahşi Doğa',
+    'nav.shop': 'Dükkân',
     'nav.alliance': 'İttifak',
 
     'res.meat': 'Et',
@@ -822,6 +825,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'nav.heroes': 'Héros',
     'nav.inventory': 'Inventaire',
     'nav.wilderness': 'Nature',
+    'nav.shop': 'Boutique',
     'nav.alliance': 'Alliance',
 
     'res.meat': 'Viande',
@@ -1063,6 +1067,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'nav.heroes': 'Bohaterowie',
     'nav.inventory': 'Plecak',
     'nav.wilderness': 'Dzicz',
+    'nav.shop': 'Sklep',
     'nav.alliance': 'Sojusz',
 
     'res.meat': 'Mięso',
@@ -1304,6 +1309,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'nav.heroes': 'Helden',
     'nav.inventory': 'Inventaris',
     'nav.wilderness': 'Wildernis',
+    'nav.shop': 'Winkel',
     'nav.alliance': 'Alliantie',
 
     'res.meat': 'Vlees',
@@ -1545,6 +1551,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'nav.heroes': '영웅',
     'nav.inventory': '가방',
     'nav.wilderness': '야생',
+    'nav.shop': '상점',
     'nav.alliance': '연맹',
 
     'res.meat': '고기',
@@ -1786,6 +1793,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'nav.heroes': '英雄',
     'nav.inventory': '背包',
     'nav.wilderness': '荒野',
+    'nav.shop': '商店',
     'nav.alliance': '联盟',
 
     'res.meat': '肉食',

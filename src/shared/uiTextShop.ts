@@ -3,6 +3,29 @@
  * Spalten: de | en | tr | fr | pl | nl | ko | zh. Muster mit {platzhalter}. Benutzt von mailI18n.ts (tm).
  */
 const ROWS = `
+Angebote|Offers|Teklifler|Offres|Oferty|Aanbiedingen|특가|优惠
+Wanderhändler|Travelling trader|Gezgin tüccar|Marchand ambulant|Wędrowny kupiec|Rondreizende handelaar|떠돌이 상인|流浪商人
+Saphir-Laden|Sapphire shop|Safir dükkânı|Boutique de saphirs|Sklep szafirowy|Saffierwinkel|사파이어 상점|蓝宝石商店
+Neue Waren in|New goods in|Yeni ürünlere|Nouveautés dans|Nowe towary za|Nieuwe waren over|새 상품까지|新货倒计时
+Gratis aktualisieren|Refresh for free|Ücretsiz yenile|Actualiser gratuitement|Odśwież za darmo|Gratis vernieuwen|무료 새로고침|免费刷新
+Heute noch {num}× gratis|{num}× free left today|Bugün {num}× ücretsiz|Encore {num}× gratuit aujourd’hui|Dziś jeszcze {num}× gratis|Vandaag nog {num}× gratis|오늘 무료 {num}회 남음|今日还可免费{num}次
+Morgen wieder gratis|Free again tomorrow|Yarın yine ücretsiz|De nouveau gratuit demain|Jutro znów gratis|Morgen weer gratis|내일 다시 무료|明天恢复免费
+Gekauft|Bought|Satın alındı|Acheté|Kupione|Gekocht|구매 완료|已购买
+Jede Ware gibt es nur einmal. Beim Aktualisieren bringt der Händler sechs neue.|Each item can be bought only once. A refresh brings six new ones.|Her ürün yalnızca bir kez alınabilir. Yenileyince tüccar altı yeni ürün getirir.|Chaque article ne s’achète qu’une fois. En actualisant, le marchand en apporte six nouveaux.|Każdy towar można kupić tylko raz. Po odświeżeniu kupiec przynosi sześć nowych.|Elk artikel is maar één keer te koop. Bij vernieuwen brengt de handelaar zes nieuwe.|각 상품은 한 번만 살 수 있습니다. 새로고침하면 새 상품 6개가 나옵니다.|每件商品只能购买一次。刷新后商人会带来六件新货。
+Der Händler packt gerade seine Waren aus.|The trader is unpacking the goods.|Tüccar ürünlerini açıyor.|Le marchand déballe ses articles.|Kupiec właśnie rozpakowuje towary.|De handelaar pakt zijn waren uit.|상인이 상품을 꺼내는 중입니다.|商人正在摆货。
+Der Händler hat neue Waren.|The trader has new goods.|Tüccarın yeni ürünleri var.|Le marchand a de nouveaux articles.|Kupiec ma nowe towary.|De handelaar heeft nieuwe waren.|상인이 새 상품을 가져왔습니다.|商人有新货了。
+Gekauft! Die Ware gehört dir.|Bought! The item is yours.|Satın alındı! Ürün senin.|Acheté ! L’article est à toi.|Kupione! Towar jest twój.|Gekocht! Het artikel is van jou.|구매했습니다! 이제 당신의 것입니다.|购买成功！商品归你了。
+Möchtest du dafür {num} Saphire ausgeben?|Do you want to spend {num} sapphires on this?|Bunun için {num} safir harcamak ister misin?|Veux-tu dépenser {num} saphirs pour cela ?|Czy chcesz wydać na to {num} szafirów?|Wil je hier {num} saffieren aan uitgeven?|사파이어 {num}개를 사용하시겠습니까?|要为此花费{num}颗蓝宝石吗？
+Kaufen|Buy|Satın al|Acheter|Kup|Kopen|구매|购买
+Nicht genügend Rohstoffe.|Not enough resources.|Yeterli kaynak yok.|Pas assez de ressources.|Za mało surowców.|Niet genoeg grondstoffen.|자원이 부족합니다.|资源不足。
+Der Preis hat sich geändert. Bitte noch einmal versuchen.|The price has changed. Please try again.|Fiyat değişti. Lütfen tekrar dene.|Le prix a changé. Réessaie.|Cena się zmieniła. Spróbuj ponownie.|De prijs is veranderd. Probeer het opnieuw.|가격이 변경되었습니다. 다시 시도해 주세요.|价格已变化，请重试。
+Diese Ware hast du schon gekauft.|You have already bought this item.|Bu ürünü zaten aldın.|Tu as déjà acheté cet article.|Ten towar już kupiłeś.|Dit artikel heb je al gekocht.|이미 구매한 상품입니다.|你已经买过这件商品。
+Ein Feuerring schützt deine Siedlung vor Angriffen. Du benutzt ihn über den Pfeil unter deinem Profilbild.|A fire ring protects your settlement from attacks. Use it via the arrow below your profile picture.|Ateş halkası yerleşimini saldırılardan korur. Profil resminin altındaki okla kullanırsın.|Un anneau de feu protège ton village des attaques. Utilise-le avec la flèche sous ton portrait.|Pierścień ognia chroni twoją osadę przed atakami. Użyjesz go strzałką pod zdjęciem profilowym.|Een vuurring beschermt je nederzetting tegen aanvallen. Gebruik hem via de pijl onder je profielfoto.|불의 고리는 공격으로부터 정착지를 보호합니다. 프로필 사진 아래 화살표로 사용하세요.|火环可保护你的定居点免受攻击。点击头像下方的箭头使用。
+Im Rucksack: {num}|In your bag: {num}|Çantanda: {num}|Dans le sac : {num}|W plecaku: {num}|In je rugzak: {num}|가방에 있음: {num}|背包中：{num}
+VIP-Punkte|VIP points|VIP puanları|Points VIP|Punkty VIP|VIP-punten|VIP 포인트|VIP点数
+{num} VIP-Punkte|{num} VIP points|{num} VIP puanı|{num} points VIP|{num} punktów VIP|{num} VIP-punten|VIP 포인트 {num}|{num} VIP点数
+Zählen sofort für deine VIP-Stufe|Count towards your VIP level at once|Hemen VIP seviyene sayılır|Comptent aussitôt pour ton niveau VIP|Od razu liczą się do poziomu VIP|Tellen meteen mee voor je VIP-niveau|VIP 등급에 즉시 반영됩니다|立即计入你的VIP等级
+Laden|Shop|Dükkân|Boutique|Sklep|Winkel|상점|商店
 Glut-Starterpaket|Ember Starter Pack|Kor Başlangıç Paketi|Pack de départ Braise|Pakiet startowy Żar|Gloed-startpakket|잉걸불 스타터 패키지|余烬新手礼包
 Idealer Einstieg für Signalfeuer, erste Helden und zügigen Ausbau|The ideal start for your signal fire, first heroes and fast building|İşaret ateşi, ilk kahramanlar ve hızlı gelişim için ideal başlangıç|Le départ idéal : feu de signal, premiers héros et construction rapide|Idealny start: ognisko, pierwsi bohaterowie i szybka rozbudowa|Ideale start voor signaalvuur, eerste helden en snel bouwen|봉화대, 첫 영웅, 빠른 건설을 위한 최고의 출발|烽火台、首批英雄与快速建设的理想开局
 Bestseller|Bestseller|Çok satan|Meilleure vente|Bestseller|Bestseller|베스트셀러|热销

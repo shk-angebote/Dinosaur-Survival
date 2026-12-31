@@ -1,4 +1,5 @@
 import type { BuilderReturn, ConstructionBuilder, ConstructionDTO } from './allianceConstruction.ts';
+import type { TraderOffer, TraderState } from './traderRules.ts';
 import type { HeroCaveState } from './heroCaveRules.ts';
 import type { VolcanoContribution } from './volcanoGarrison.ts';
 import type { PlannedEvents } from './eventCalendar.ts';
@@ -229,6 +230,8 @@ export interface EconomyLedgerDTO {
   ashDaily?: { day: number; count: number };
   /** Heutige Zufallsfunde aus Jagd, Sammeln und Expeditionen (Tageslimit, siehe playDrops.ts). */
   playDrops?: { day: number; speedups: number; teleports: number; goldenBones?: number };
+  /** Auslage des Wanderhändlers (siehe traderRules.ts). */
+  trader?: TraderState;
   /** Wochenziele: Zähler der laufenden Woche (siehe weeklyRules.ts). */
   weekly?: { week: number; counts: Record<string, number>; claimed?: number[] };
   /** Heldenhöhle (M5 Teil 3a): Zeitpunkt, ab dem der Gratis-Knochen wieder bereit ist. */
@@ -484,6 +487,9 @@ export type EconomyCommandType =
   | 'shield_spy'
   | 'march_boost'
   | 'shop_buy'
+  | 'trader_open'
+  | 'trader_refresh'
+  | 'trader_buy'
   | 'support_bonfire'
   | 'gift_redeem'
   | 'expedition_start'
@@ -610,6 +616,9 @@ export interface CompletedBuildDTO {
 export interface RecruitResultDTO { id: CompanionId; fragments: number; /** Er hat schon alle Sterne: Es gab allgemeine Fragmente. */ common?: boolean }
 
 export interface EconomyCommandResponse {
+  trader?: TraderState;
+  /** Nur trader_buy: die gekaufte Ware. */
+  traderBought?: TraderOffer;
   rallyAuto?: RallyAutoDTO;
   /** Stand des Stalls. */
   companions?: CompanionsDTO;
@@ -722,6 +731,7 @@ export interface EconomySyncRequest {
 export type EconomyClaimStatus = 'approved' | 'partial' | 'duplicate' | 'rejected';
 
 export interface EconomySyncResponse {
+  trader?: TraderState;
   rallyAuto?: RallyAutoDTO;
   companions?: CompanionsDTO;
   shopPurchases?: Record<string, number>;
