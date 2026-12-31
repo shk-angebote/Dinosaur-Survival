@@ -1,0 +1,14 @@
+{
+  "version": "0.35.0",
+  "kind": "patch",
+  "date": "2026-12-31",
+  "title": "VIP-Laden und neuer Saphir-Laden",
+  "points": [
+    "Im Laden gibt es jetzt den VIP-Laden: Rohstoffe, Beschleuniger, Helden-Items und mehr, vieles 40 bis 50 % günstiger als im Saphir-Laden.",
+    "Jede Ware gibt es dort nur begrenzt oft. Jeden Montag um 1 Uhr deutscher Winterzeit ist alles wieder da.",
+    "Je höher deine VIP-Stufe, desto mehr Waren sind frei. Goldene Knochen und goldene Heldensplitter gibt es ab VIP 9.",
+    "Der Saphir-Laden ist größer: Beschleuniger, Helden-XP, Malerei, Knochen, Splitter, Kisten, Teleport, Feuerringe und VIP-Punkte zu festen Preisen.",
+    "Du kannst mehrere Stück auf einmal kaufen.",
+    "Die Angebote findest du wieder nur über ihren eigenen Knopf im Dorf und auf der Weltkarte."
+  ]
+}

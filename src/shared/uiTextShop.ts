@@ -3,7 +3,15 @@
  * Spalten: de | en | tr | fr | pl | nl | ko | zh. Muster mit {platzhalter}. Benutzt von mailI18n.ts (tm).
  */
 const ROWS = `
-Angebote|Offers|Teklifler|Offres|Oferty|Aanbiedingen|특가|优惠
+VIP-Laden|VIP shop|VIP dükkânı|Boutique VIP|Sklep VIP|VIP-winkel|VIP 상점|VIP商店
+Übrig: {num}|Left: {num}|Kalan: {num}|Reste : {num}|Zostało: {num}|Over: {num}|남음: {num}|剩余：{num}
+Ausverkauft|Sold out|Tükendi|Épuisé|Wyprzedane|Uitverkocht|품절|已售罄
+Ab VIP {num}|From VIP {num}|VIP {num} ve üstü|Dès VIP {num}|Od VIP {num}|Vanaf VIP {num}|VIP {num}부터|VIP {num}起
+Der Rabatt gilt gegenüber dem Saphir-Laden. Rohstoffpakete werden mit deinem Signalfeuer größer.|Discounts are compared with the sapphire shop. Resource packs grow with your signal fire.|İndirimler safir dükkânına göredir. Kaynak paketleri işaret ateşinle büyür.|Les réductions sont calculées par rapport à la boutique de saphirs. Les lots de ressources grandissent avec ton feu de signal.|Rabaty liczone są względem sklepu szafirowego. Paczki surowców rosną z twoim ogniskiem.|Kortingen gelden ten opzichte van de saffierwinkel. Grondstofpakketten groeien mee met je signaalvuur.|할인은 사파이어 상점 가격 기준입니다. 자원 묶음은 봉화대에 따라 커집니다.|折扣以蓝宝石商店价格为准。资源包会随烽火台等级增大。
+Wie viele möchtest du für Saphire kaufen?|How many do you want to buy with sapphires?|Safirle kaç tane almak istersin?|Combien veux-tu en acheter avec des saphirs ?|Ile chcesz kupić za szafiry?|Hoeveel wil je er met saffieren kopen?|사파이어로 몇 개를 구매하시겠습니까?|要用蓝宝石购买多少？
+{num}× für {num2}|{num}× for {num2}|{num2} safire {num}×|{num}× pour {num2}|{num}× za {num2}|{num}× voor {num2}|{num}개 {num2}|{num}个 {num2}
+So viele gibt es diese Woche nicht mehr.|There aren’t that many left this week.|Bu hafta o kadar kalmadı.|Il n’en reste pas autant cette semaine.|W tym tygodniu nie ma już tylu sztuk.|Zoveel zijn er deze week niet meer.|이번 주에는 그만큼 남아 있지 않습니다.|本周已没有这么多了。
+Deine VIP-Stufe reicht dafür noch nicht.|Your VIP level isn’t high enough yet.|VIP seviyen bunun için henüz yeterli değil.|Ton niveau VIP est encore trop bas.|Twój poziom VIP jest jeszcze za niski.|Je VIP-niveau is nog te laag.|VIP 등급이 아직 부족합니다.|你的VIP等级还不够。
 Wanderhändler|Travelling trader|Gezgin tüccar|Marchand ambulant|Wędrowny kupiec|Rondreizende handelaar|떠돌이 상인|流浪商人
 Saphir-Laden|Sapphire shop|Safir dükkânı|Boutique de saphirs|Sklep szafirowy|Saffierwinkel|사파이어 상점|蓝宝石商店
 Neue Waren in|New goods in|Yeni ürünlere|Nouveautés dans|Nowe towary za|Nieuwe waren over|새 상품까지|新货倒计时
@@ -20,11 +28,7 @@ Kaufen|Buy|Satın al|Acheter|Kup|Kopen|구매|购买
 Nicht genügend Rohstoffe.|Not enough resources.|Yeterli kaynak yok.|Pas assez de ressources.|Za mało surowców.|Niet genoeg grondstoffen.|자원이 부족합니다.|资源不足。
 Der Preis hat sich geändert. Bitte noch einmal versuchen.|The price has changed. Please try again.|Fiyat değişti. Lütfen tekrar dene.|Le prix a changé. Réessaie.|Cena się zmieniła. Spróbuj ponownie.|De prijs is veranderd. Probeer het opnieuw.|가격이 변경되었습니다. 다시 시도해 주세요.|价格已变化，请重试。
 Diese Ware hast du schon gekauft.|You have already bought this item.|Bu ürünü zaten aldın.|Tu as déjà acheté cet article.|Ten towar już kupiłeś.|Dit artikel heb je al gekocht.|이미 구매한 상품입니다.|你已经买过这件商品。
-Ein Feuerring schützt deine Siedlung vor Angriffen. Du benutzt ihn über den Pfeil unter deinem Profilbild.|A fire ring protects your settlement from attacks. Use it via the arrow below your profile picture.|Ateş halkası yerleşimini saldırılardan korur. Profil resminin altındaki okla kullanırsın.|Un anneau de feu protège ton village des attaques. Utilise-le avec la flèche sous ton portrait.|Pierścień ognia chroni twoją osadę przed atakami. Użyjesz go strzałką pod zdjęciem profilowym.|Een vuurring beschermt je nederzetting tegen aanvallen. Gebruik hem via de pijl onder je profielfoto.|불의 고리는 공격으로부터 정착지를 보호합니다. 프로필 사진 아래 화살표로 사용하세요.|火环可保护你的定居点免受攻击。点击头像下方的箭头使用。
-Im Rucksack: {num}|In your bag: {num}|Çantanda: {num}|Dans le sac : {num}|W plecaku: {num}|In je rugzak: {num}|가방에 있음: {num}|背包中：{num}
 VIP-Punkte|VIP points|VIP puanları|Points VIP|Punkty VIP|VIP-punten|VIP 포인트|VIP点数
-{num} VIP-Punkte|{num} VIP points|{num} VIP puanı|{num} points VIP|{num} punktów VIP|{num} VIP-punten|VIP 포인트 {num}|{num} VIP点数
-Zählen sofort für deine VIP-Stufe|Count towards your VIP level at once|Hemen VIP seviyene sayılır|Comptent aussitôt pour ton niveau VIP|Od razu liczą się do poziomu VIP|Tellen meteen mee voor je VIP-niveau|VIP 등급에 즉시 반영됩니다|立即计入你的VIP等级
 Laden|Shop|Dükkân|Boutique|Sklep|Winkel|상점|商店
 Glut-Starterpaket|Ember Starter Pack|Kor Başlangıç Paketi|Pack de départ Braise|Pakiet startowy Żar|Gloed-startpakket|잉걸불 스타터 패키지|余烬新手礼包
 Idealer Einstieg für Signalfeuer, erste Helden und zügigen Ausbau|The ideal start for your signal fire, first heroes and fast building|İşaret ateşi, ilk kahramanlar ve hızlı gelişim için ideal başlangıç|Le départ idéal : feu de signal, premiers héros et construction rapide|Idealny start: ognisko, pierwsi bohaterowie i szybka rozbudowa|Ideale start voor signaalvuur, eerste helden en snel bouwen|봉화대, 첫 영웅, 빠른 건설을 위한 최고의 출발|烽火台、首批英雄与快速建设的理想开局

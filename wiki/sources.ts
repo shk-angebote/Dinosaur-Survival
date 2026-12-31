@@ -11,6 +11,7 @@ import { rollSummon } from '../src/shared/heroCaveRules.ts';
 import { getExpeditionDisplayMeta } from '../src/shared/i18nBuildingsAndUnits.ts';
 import { getDinoSpeciesDisplayMeta } from '../src/shared/i18nWorldAndCombat.ts';
 import { OFFER_PACKAGES } from '../src/shared/offersCatalog.ts';
+import { SAPPHIRE_GOODS, VIP_GOODS } from '../src/shared/shopGoods.ts';
 import { TRADER_ITEMS } from '../src/shared/traderRules.ts';
 import { expeditionDrop, gatherDrop, huntDrop, NAME_TOKEN_GIFT, PLAY_DROPS, SPEEDUP_TARGETS, TELEPORT_ITEM, type DropChance } from '../src/shared/playDrops.ts';
 import { RESEARCH_COMPLETION_REWARD } from '../src/shared/researchRules.ts';
@@ -143,6 +144,8 @@ export function itemSources(): Map<string, Source[]> {
 
   for (const [id, s] of Object.entries(SHIELD_ITEMS)) add(id, 'Saphire', T`Für ${num(s.sapphires)} Saphire`);
   for (const id of TRADER_ITEMS) add(id, 'Saphire', T`Wanderhändler im Laden, wechselnde Waren`);
+  for (const g of SAPPHIRE_GOODS) add(g.item, 'Saphire', T`Saphir-Laden: ${num(g.n)} für ${num(g.price)} Saphire`);
+  for (const g of VIP_GOODS) if (g.item) add(g.item, 'Saphire', T`VIP-Laden ab VIP ${g.minVip}: ${num(g.n!)} für ${num(g.price)} Saphire, ${g.limit}× je Woche`);
   for (const pkg of OFFER_PACKAGES) for (const it of pkg.items ?? []) add(it.id, 'Shop', T`Angebote: „${pkg.title}“`);
   return out;
 }

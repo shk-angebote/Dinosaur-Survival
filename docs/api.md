@@ -467,7 +467,13 @@ Reiter „Wanderhändler“ im Laden. Waren, Preise und Rabatte stehen in `src/s
 - `trader_refresh` (`points`: Preis, der auf dem Knopf stand): vier je Tag (Weltzeit) sind gratis, danach kosten sie 20, 40, 60, 80, 100 Saphire und dann immer 100. Codes: `price_changed`, `sapphires`. Die Antwort nennt `sapphiresSpent`.
 - `trader_buy` (`idx`: 0–5, `targetId`: `roll` der Auslage): jede Ware einmal. Codes: `stale`, `invalid_offer`, `sold_out`, `sapphires`, `cost`. Die Antwort nennt `traderBought`.
 
-Der Reiter „Saphir-Laden“ benutzt die vorhandenen Befehle `shield_buy` und `vip_buy_points`, „Angebote“ öffnet das Angebote-Fenster (`shop_buy`).
+### Saphir-Laden und VIP-Laden
+
+Waren, Preise, Wochengrenzen und VIP-Stufen stehen in `src/shared/shopGoods.ts`, die Befehle in `src/server/economyShop.ts`. Beide nehmen `targetId` (Ware) und `count` (1–10) und antworten mit `shopBought` und `sapphiresSpent`.
+
+- `sapphire_shop_buy`: feste Preise, keine Kaufgrenze. Codes: `invalid_count`, `invalid_offer`, `sapphires`. Feuerringe und VIP-Punkte im selben Reiter laufen weiter über `shield_buy` und `vip_buy_points`.
+- `vip_shop_buy`: je Woche begrenzt (neu am Montag, 0 Uhr Weltzeit), manche Waren erst ab einer VIP-Stufe. Codes zusätzlich: `vip_level`, `sold_out`. Die Käufe der Woche stehen im Buch (`vipShop`: `week`, `bought`).
+- Der angezeigte Rabatt ist der Unterschied zum Saphir-Laden (`vipDiscount`). Waren, die es dort nicht gibt (Rohstoffpakete, Goldene Knochen, goldene Splitter), zeigen keinen.
 
 ### Beitrittsanfragen und Mindestvoraussetzungen
 

@@ -1,5 +1,6 @@
 import type { BuilderReturn, ConstructionBuilder, ConstructionDTO } from './allianceConstruction.ts';
-import type { TraderOffer, TraderState } from './traderRules.ts';
+import type { TraderOffer, TraderResource, TraderState } from './traderRules.ts';
+import type { VipShopState } from './shopGoods.ts';
 import type { HeroCaveState } from './heroCaveRules.ts';
 import type { VolcanoContribution } from './volcanoGarrison.ts';
 import type { PlannedEvents } from './eventCalendar.ts';
@@ -232,6 +233,8 @@ export interface EconomyLedgerDTO {
   playDrops?: { day: number; speedups: number; teleports: number; goldenBones?: number };
   /** Auslage des Wanderhändlers (siehe traderRules.ts). */
   trader?: TraderState;
+  /** Käufe dieser Woche im VIP-Laden (siehe shopGoods.ts). */
+  vipShop?: VipShopState;
   /** Wochenziele: Zähler der laufenden Woche (siehe weeklyRules.ts). */
   weekly?: { week: number; counts: Record<string, number>; claimed?: number[] };
   /** Heldenhöhle (M5 Teil 3a): Zeitpunkt, ab dem der Gratis-Knochen wieder bereit ist. */
@@ -490,6 +493,8 @@ export type EconomyCommandType =
   | 'trader_open'
   | 'trader_refresh'
   | 'trader_buy'
+  | 'sapphire_shop_buy'
+  | 'vip_shop_buy'
   | 'support_bonfire'
   | 'gift_redeem'
   | 'expedition_start'
@@ -617,8 +622,12 @@ export interface RecruitResultDTO { id: CompanionId; fragments: number; /** Er h
 
 export interface EconomyCommandResponse {
   trader?: TraderState;
+  /** Käufe dieser Woche im VIP-Laden (siehe shopGoods.ts). */
+  vipShop?: VipShopState;
   /** Nur trader_buy: die gekaufte Ware. */
   traderBought?: TraderOffer;
+  /** Nur sapphire_shop_buy und vip_shop_buy: was gutgeschrieben wurde. */
+  shopBought?: { item?: string; res?: TraderResource; n: number };
   rallyAuto?: RallyAutoDTO;
   /** Stand des Stalls. */
   companions?: CompanionsDTO;
@@ -732,6 +741,8 @@ export type EconomyClaimStatus = 'approved' | 'partial' | 'duplicate' | 'rejecte
 
 export interface EconomySyncResponse {
   trader?: TraderState;
+  /** Käufe dieser Woche im VIP-Laden (siehe shopGoods.ts). */
+  vipShop?: VipShopState;
   rallyAuto?: RallyAutoDTO;
   companions?: CompanionsDTO;
   shopPurchases?: Record<string, number>;

@@ -1,26 +1,27 @@
 /* eslint-disable */
 /**
- * Laden: HTML für den Reiter „Laden“ (Wanderhändler, Saphir-Laden, Angebote).
+ * Laden: HTML für den Reiter „Laden“ (Wanderhändler, VIP-Laden, Saphir-Laden).
  * Reine Funktionen; Befehle an den Server und Klicks stehen in gameRuntime.js.
  */
 import { gameIcon } from './hudIcons';
-import { OFFER_TABS, OFFER_PACKAGES, isOfferPackageSoldOut } from '../shared/offersCatalog';
 import { SHIELD_ITEMS } from '../shared/shieldRules';
 import { VIP_SAPPHIRE_PACKAGES } from '../shared/vipRules';
-import { traderFreeLeft, traderRefreshCost } from '../shared/traderRules';
+import { SAPPHIRE_GOODS, VIP_GOODS, vipDiscount, vipGoodLeft, vipShopEndsAt } from '../shared/shopGoods';
+import { traderFreeLeft, traderRefreshCost, traderUnit } from '../shared/traderRules';
 
 export const SHOP_TABS = [
   { id: 'trader', label: 'Wanderhändler' },
+  { id: 'vip', label: 'VIP-Laden' },
   { id: 'sapphires', label: 'Saphir-Laden' },
-  { id: 'offers', label: 'Angebote' },
 ];
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-/** Restzeit als 09:58:26. */
+/** Restzeit als 09:58:26, ab einem Tag als 3d 09:58:26. */
 export function shopClock(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000));
-  return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
+  const days = Math.floor(s / 86_400);
+  return (days ? `${days}d ` : '') + [Math.floor((s % 86_400) / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
 }
 
 /** Der Wanderhändler: Kapuze aus einem Saurierschädel, Fellkragen, Laterne mit Glut. */
@@ -55,17 +56,26 @@ const TRADER_ART = `<svg class="shop-art" viewBox="0 0 360 170" preserveAspectRa
 
 const goodsIcon = (key) => gameIcon(key === 'sapphires' ? 'sapphire' : key === 'fur' ? 'pelt' : key);
 
-const offerTile = (o, i, ctx) => {
-  const name = o.res ? ctx.resourceLabels[o.res] : ctx.itemName(o.item);
-  const short = o.pay === 'sapphires' ? ctx.sapphires < o.price : (ctx.resources[o.pay] || 0) < o.price;
-  const icon = o.res ? goodsIcon(o.res) : ctx.itemIcon(o.item);
-  return `<button type="button" class="shop-ware${o.sold ? ' is-sold' : ''}" data-trader-buy="${i}" ${o.sold || ctx.busy ? 'disabled' : ''}>
-    ${o.off && !o.sold ? `<span class="shop-off mono">-${o.off}%</span>` : ''}
-    <span class="shop-ware-icon" style="--ware:${o.res ? '#a8794a' : ctx.itemAccent(o.item)}">${icon}<b class="mono">${ctx.fmtInt(o.n)}</b></span>
+/**
+ * Eine Kachel. `left` ist die Zeile „Übrig“, `off` der Rabatt, `closed` steht statt des Preises
+ * (gekauft, ausverkauft, VIP-Stufe fehlt) und sperrt den Knopf.
+ */
+const tile = ({ attr, icon, accent, n, name, left, off, price, pay = 'sapphires', short, closed, locked }, ctx) => `<button type="button" class="shop-ware${closed ? (locked ? ' is-locked' : ' is-sold') : ''}" ${attr} ${closed || ctx.busy ? 'disabled' : ''}>
+    ${off ? `<span class="shop-off mono">-${off}%</span>` : ''}
+    <span class="shop-ware-icon" style="--ware:${accent}">${icon}${n ? `<b class="mono">${ctx.fmtInt(n)}</b>` : ''}</span>
     <span class="shop-ware-name">${esc(name)}</span>
-    ${o.sold ? '<span class="shop-price is-sold">Gekauft</span>' : `<span class="shop-price mono${short ? ' is-short' : ''}">${goodsIcon(o.pay)}${ctx.fmtNum(o.price)}</span>`}
+    ${left ? `<span class="shop-left">${left}</span>` : ''}
+    ${closed ? `<span class="shop-price is-sold">${closed}</span>` : `<span class="shop-price mono${short ? ' is-short' : ''}">${goodsIcon(pay)}${ctx.fmtNum(price)}</span>`}
   </button>`;
-};
+
+const goodsLook = (g, ctx) => (g.res
+  ? { icon: goodsIcon(g.res), accent: '#a8794a', name: ctx.resourceLabels[g.res] }
+  : { icon: ctx.itemIcon(g.item), accent: ctx.itemAccent(g.item), name: ctx.itemName(g.item) });
+
+const offerTile = (o, i, ctx) => tile({
+  ...goodsLook(o, ctx), attr: `data-trader-buy="${i}"`, n: o.n, off: o.sold ? 0 : o.off, price: o.price, pay: o.pay,
+  short: o.pay === 'sapphires' ? ctx.sapphires < o.price : (ctx.resources[o.pay] || 0) < o.price, closed: o.sold ? 'Gekauft' : ''
+}, ctx);
 
 function traderHTML(ctx) {
   const s = ctx.trader;
@@ -84,28 +94,32 @@ function traderHTML(ctx) {
     <p class="shop-note">Jede Ware gibt es nur einmal. Beim Aktualisieren bringt der Händler sechs neue.</p>` : '<p class="shop-note">Der Händler packt gerade seine Waren aus.</p>'}`;
 }
 
-const row = (icon, title, sub, button) => `<div class="shop-row">${icon}<div class="shop-row-text"><strong>${title}</strong><span>${sub}</span></div>${button}</div>`;
-const sapphireButton = (attr, price, ctx) => `<button type="button" class="shop-price mono${ctx.sapphires < price ? ' is-short' : ''}" ${attr} ${ctx.busy ? 'disabled' : ''}>${gameIcon('sapphire')}${ctx.fmtInt(price)}</button>`;
-
-function sapphiresHTML(ctx) {
-  return `<h3 class="shop-head">Feuerringe</h3>
-    <p class="shop-note">Ein Feuerring schützt deine Siedlung vor Angriffen. Du benutzt ihn über den Pfeil unter deinem Profilbild.</p>
-    ${Object.entries(SHIELD_ITEMS).map(([id, s]) => row(gameIcon('fire', 'shop-row-icon'), esc(ctx.itemName(id)), `Im Rucksack: ${ctx.fmtInt(ctx.inventory[id] || 0)}`, sapphireButton(`data-shop-ring="${id}"`, s.sapphires, ctx))).join('')}
-    <h3 class="shop-head">VIP-Punkte</h3>
-    ${Object.entries(VIP_SAPPHIRE_PACKAGES).map(([pts, price]) => row('<span class="shop-row-icon shop-vip mono">VIP</span>', `${ctx.fmtInt(Number(pts))} VIP-Punkte`, 'Zählen sofort für deine VIP-Stufe', sapphireButton(`data-shop-vip="${pts}"`, price, ctx))).join('')}`;
+function vipHTML(ctx) {
+  const tiles = VIP_GOODS.map((g) => {
+    const left = vipGoodLeft(g, ctx.vipShop, ctx.now);
+    const locked = ctx.vipLevel < g.minVip;
+    return tile({
+      ...goodsLook(g, ctx), attr: `data-shop-vipgood="${g.id}"`, n: g.res ? traderUnit(ctx.bonfire) : g.n, off: vipDiscount(g), price: g.price,
+      short: ctx.sapphires < g.price, left: locked || !left ? '' : `Übrig: ${left}`, locked, closed: locked ? `Ab VIP ${g.minVip}` : left ? '' : 'Ausverkauft'
+    }, ctx);
+  });
+  return `<div class="shop-week"><span>Neue Waren in</span><strong class="mono" id="shopVipClock">${shopClock(vipShopEndsAt(ctx.now) - ctx.now)}</strong></div>
+    <div class="shop-wares">${tiles.join('')}</div>
+    <p class="shop-note">Der Rabatt gilt gegenüber dem Saphir-Laden. Rohstoffpakete werden mit deinem Signalfeuer größer.</p>`;
 }
 
-function offersHTML(ctx) {
-  return OFFER_TABS.map((tab) => {
-    const all = OFFER_PACKAGES.filter((p) => p.tab === tab.id);
-    const left = all.filter((p) => !isOfferPackageSoldOut(p, ctx.purchases)).length;
-    return row(gameIcon('offers', 'shop-row-icon'), esc(tab.label), esc(tab.subtitle), `<button type="button" class="shop-open" data-shop-offers="${tab.id}"><span>Ansehen</span><b class="mono">${left}/${all.length}</b></button>`);
-  }).join('');
+function sapphiresHTML(ctx) {
+  const tiles = [
+    ...SAPPHIRE_GOODS.map((g) => ({ ...goodsLook(g, ctx), attr: `data-shop-good="${g.item}"`, n: g.n, price: g.price })),
+    ...Object.entries(SHIELD_ITEMS).map(([id, s]) => ({ icon: gameIcon('fire'), accent: '#ea7a1f', name: ctx.itemName(id), attr: `data-shop-ring="${id}"`, n: 1, price: s.sapphires })),
+    ...Object.entries(VIP_SAPPHIRE_PACKAGES).map(([pts, price]) => ({ icon: gameIcon('vip'), accent: '#d99a1c', name: 'VIP-Punkte', attr: `data-shop-vip="${pts}"`, n: Number(pts), price })),
+  ];
+  return `<div class="shop-wares">${tiles.map((x) => tile({ ...x, short: ctx.sapphires < x.price }, ctx)).join('')}</div>`;
 }
 
 export function buildShopHTML(ctx) {
   const free = traderFreeLeft(ctx.trader, ctx.now);
-  const body = ctx.tab === 'sapphires' ? sapphiresHTML(ctx) : ctx.tab === 'offers' ? offersHTML(ctx) : traderHTML(ctx);
+  const body = ctx.tab === 'sapphires' ? sapphiresHTML(ctx) : ctx.tab === 'vip' ? vipHTML(ctx) : traderHTML(ctx);
   return `<div class="shop-tabs" role="tablist" aria-label="Laden">${SHOP_TABS.map((t) => `<button type="button" role="tab" aria-selected="${t.id === ctx.tab}" class="${t.id === ctx.tab ? 'is-active' : ''}" data-shop-tab="${t.id}">${t.label}${t.id === 'trader' && free ? '<i class="shop-tab-dot"></i>' : ''}</button>`).join('')}</div>
     ${ctx.notice ? `<p class="shop-notice${ctx.notice.ok ? '' : ' is-err'}" role="status">${esc(ctx.notice.text)}</p>` : ''}
     <div class="shop-body">${body}</div>`;

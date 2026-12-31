@@ -7,7 +7,9 @@ import { runTraderCommand } from '../src/server/economyTrader.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import { GIFT_ITEMS } from '../src/shared/giftItems.ts';
 import { TRADER, TRADER_ITEMS, rollTrader, traderFreeLeft, traderRefreshCost, traderUnit } from '../src/shared/traderRules.ts';
-import { buildShopHTML } from '../src/game/shopView.js';
+import { buildShopHTML, shopClock } from '../src/game/shopView.js';
+import { SAPPHIRE_GOODS } from '../src/shared/shopGoods.ts';
+import { weekIndex } from '../src/shared/weeklyRules.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
 
 const T0 = Date.UTC(2027, 0, 10, 13, 0, 0);
@@ -156,5 +158,22 @@ test('Fenster: Preise, Gratis-Zähler und bezahlte Aktualisierung stehen auf dem
   assert.doesNotMatch(html({ now: l.trader!.until }), /data-trader-buy=/);
   assert.equal(html({ sapphires: 0, resources: {} }).match(/is-short/g)!.length, 6);
   assert.equal(html({ tab: 'sapphires' }).match(/data-shop-(ring|vip)=/g)!.length, 10);
-  assert.equal(html({ tab: 'offers' }).match(/data-shop-offers=/g)!.length, 3);
+  assert.equal(html({ tab: 'sapphires' }).match(/data-shop-good=/g)!.length, SAPPHIRE_GOODS.length);
+  for (const tab of ['trader', 'vip', 'sapphires']) assert.doesNotMatch(html({ tab, vipLevel: 1, bonfire: 10 }), /undefined|NaN|data-shop-offers/, tab);
+});
+
+test('Fenster VIP-Laden: übrig, ausverkauft, gesperrt und Rohstoffmenge', () => {
+  const html = (over: object) => (buildShopHTML as any)({
+    tab: 'vip', now: T0, busy: false, notice: null, sapphires: 1000, resources: {}, resourceLabels: { meat: 'Fleisch', wood: 'Holz', stone: 'Stein', fur: 'Fell' },
+    itemName: String, itemAccent: () => '#fff', itemIcon: () => '', fmtNum: String, fmtInt: String, vipLevel: 3, bonfire: 10, ...over,
+  });
+  const at = (h: string, id: string) => h.split('<button').find((x) => x.includes(`data-shop-vipgood="${id}"`))!;
+  const h = html({ vipShop: { week: weekIndex(T0), bought: { bones: 10, heroXp: 4 } } });
+  assert.match(at(h, 'bones'), /disabled[\s\S]*Ausverkauft/);
+  assert.match(at(h, 'heroXp'), /-50%[\s\S]*Übrig: 6/);
+  assert.match(at(h, 'goldenBones'), /disabled[\s\S]*Ab VIP 9/);
+  assert.match(at(h, 'wood'), new RegExp(`<b class="mono">${traderUnit(10)}</b>`));
+  // Neue Woche: alles wieder da
+  assert.match(at(html({ vipShop: { week: weekIndex(T0) - 1, bought: { bones: 10 } } }), 'bones'), /Übrig: 10/);
+  assert.equal(shopClock(3 * DAY + 9 * 3_600_000 + 22 * 60_000 + 25_000), '3d 09:22:25');
 });

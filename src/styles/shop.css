@@ -39,10 +39,12 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  /* Platz für die Online-Anzeige, die über dem Rand schwebt */
-  padding-bottom: 52px;
 }
 .shop-notice {
+  /* bleibt beim Scrollen oben sichtbar */
+  position: sticky;
+  top: 0;
+  z-index: 3;
   margin: 0;
   padding: 8px 10px;
   border-radius: 8px;
@@ -238,63 +240,25 @@
   rotate: -8deg;
 }
 
-.shop-head {
-  margin: 8px 0 0;
-  color: #ffdfae;
-  font-size: 15px;
+.shop-left {
+  color: #ffd9a0;
+  font-size: 11.5px;
+  font-weight: 700;
 }
-.shop-row {
+.shop-ware.is-locked .shop-ware-icon {
+  opacity: 0.55;
+}
+.shop-week {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 8px;
   padding: 9px 10px;
-  border: 1px solid rgba(214, 150, 84, 0.35);
+  border: 1px solid rgba(245, 170, 60, 0.45);
   border-radius: 10px;
-  background: #2b1b12;
-}
-.shop-row-icon {
-  width: 30px;
-  height: 30px;
-  flex-shrink: 0;
-}
-.shop-vip {
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  background: #d99a1c;
-  color: #2a1608;
-  font-size: 11px;
-  font-weight: 800;
-}
-.shop-row-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  color: #ffeeda;
+  background: linear-gradient(180deg, #7c3f1c, #4c2612);
+  color: #fff3dc;
   font-size: 13.5px;
-}
-.shop-row-text span {
-  color: #cdb79a;
-  font-size: 12px;
-}
-.shop-row .shop-price {
-  min-height: 40px;
-}
-.shop-open {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-height: 44px;
-  padding: 5px 12px;
-  border-radius: 9px;
-  background: linear-gradient(180deg, #f08a2c, #c4530f);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 800;
-}
-.shop-open b {
-  font-size: 11px;
 }
 
 @media (max-width: 350px) {
