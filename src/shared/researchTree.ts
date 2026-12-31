@@ -46,8 +46,10 @@ export const RESEARCH_LINES: ResearchLine[] = [
   { key: 'set_heal_speed', tree: 'settlement', icon: 'heal', gate: [], effect: 'healSpeed', perLevel: 0.08 },
   { key: 'set_beds', tree: 'settlement', icon: 'shield', gate: [], effect: 'beds', perLevel: 0.1 },
   { key: 'set_march', tree: 'settlement', icon: 'map', gate: [], effect: 'march', perLevel: 0.05 },
-  // Rallye: perLevel sind zusätzliche Plätze (20.000 → 150.000), siehe marchSize.ts
-  { key: 'set_rally', tree: 'settlement', icon: 'alliance', gate: [], effect: 'rally', perLevel: 26000 },
+  // Rallye: perLevel sind zusätzliche Plätze (zusammen mit „Kriegstrommeln“ +750.000), siehe marchSize.ts
+  { key: 'set_rally', tree: 'settlement', icon: 'alliance', gate: [], effect: 'rally', perLevel: 50_000 },
+  { key: 'set_warband', tree: 'settlement', icon: 'map', gate: ['set_march_5'], effect: 'march', perLevel: 0.06 },
+  { key: 'set_drums', tree: 'settlement', icon: 'alliance', gate: ['set_rally_5'], effect: 'rally', perLevel: 100_000 },
   { key: 'set_build', tree: 'settlement', icon: 'wood', gate: [], effect: 'buildSpeed', perLevel: 0.05 },
   { key: 'set_totem', tree: 'settlement', icon: 'heal', gate: [], effect: 'revive', perLevel: 0.1 },
   { key: 'eco_scouts', tree: 'economy', icon: 'bag', gate: [], effect: 'expeditionLoot', perLevel: 0.06 },

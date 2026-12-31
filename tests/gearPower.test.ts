@@ -76,12 +76,12 @@ test('Das Ausrüstungsfenster zeigt nur Werte aus dieser Rechnung, in 8 Sprachen
 test('Das Heldenfenster nennt die Soldaten, die der Held wirklich führt', () => {
   for (const id of Object.keys(HERO_ROSTER)) {
     const state = { unlocked: true, level: 30, stars: 5 };
-    const led = marchCapacity([id], { [id]: state }, none) - marchCapacity([], {}, none);
+    const led = marchCapacity([id], { [id]: state }, none, 0) - marchCapacity([], {}, none, 0);
     assert.equal(runtime.computeHeroTroopCap({ id }, state), led, id);
     // Noch nicht rekrutiert: das, was er am Anfang führt
     assert.equal(runtime.computeHeroTroopCap({ id }, { unlocked: false, level: 1 }), heroMarchCapacity(id, { unlocked: true, level: 1, stars: 1 }), id);
   }
-  assert.equal(runtime.computeHeroTroopCap({ id: 'aurelia' }, { unlocked: true, level: 30, stars: 5 }), 1770);
+  assert.equal(runtime.computeHeroTroopCap({ id: 'aurelia' }, { unlocked: true, level: 30, stars: 5 }), 8736);
 });
 
 test('Die drei Felder darunter ergeben zusammen die Kampfkraft des Helden', () => {

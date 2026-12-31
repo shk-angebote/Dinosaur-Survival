@@ -9,9 +9,9 @@ const { buildingPower, buildingsPower, playerPower } = rules;
 const ids = Object.keys(BUILDING_RULES);
 const village = (levelOf: (id: string) => number) => Object.fromEntries(ids.map((id) => [id, { level: levelOf(id) }]));
 
-test('Alles auf der letzten Stufe bringt rund 8 Mio.', () => {
+test('Alles auf der letzten Stufe bringt rund 8 bis 8,5 Mio.', () => {
   const total = buildingsPower(village(maxLevelOf));
-  assert.ok(total > 7_900_000 && total < 8_200_000, String(total));
+  assert.ok(total > 7_900_000 && total < 8_600_000, String(total));
 });
 
 test('Kein Gebäude zählt weniger als vor der Umstellung', () => {

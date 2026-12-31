@@ -799,5 +799,9 @@
  "„Ab Tag“ zählt ab dem Start der Welt. Ein besiegter Boss taucht nach {0} an einer anderen Stelle wieder auf.": "‘등장일’은 세계 시작일부터 셉니다. 쓰러진 보스는 {0} 후 다른 곳에 다시 나타납니다.",
  "„Bauen“, „Forschen“ und „Marsch“ zeigen, um wie viel das Tempo steigt.": "‘건설’, ‘연구’, ‘행군’은 얼마나 빨라지는지를 나타냅니다.",
  "„Bonus für alle“ heißt: mehr Rohstoffe, schnellere Ausbildung und schnellere Heilung für jedes Mitglied. „Verteidigung“ gilt für die Besatzungen eurer Bauwerke.": "‘전원 보너스’는 모든 연맹원의 자원 증가, 훈련과 치료 속도 증가를 뜻합니다. ‘방어’는 건축물의 주둔군에게 적용됩니다.",
- "„Gratis ab“: Ist höchstens so viel Zeit übrig, stellst du Bauten, Forschungen und Heilungen kostenlos fertig.": "‘무료 완료’: 남은 시간이 이 값 이하이면 건설, 연구, 치료를 무료로 끝낼 수 있습니다."
+ "„Gratis ab“: Ist höchstens so viel Zeit übrig, stellst du Bauten, Forschungen und Heilungen kostenlos fertig.": "‘무료 완료’: 남은 시간이 이 값 이하이면 건설, 연구, 치료를 무료로 끝낼 수 있습니다.",
+ "Vergrößert deine Märsche und die Rallyes, die du startest.": "행군과 직접 시작한 집결의 규모를 키웁니다.",
+ "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "행군에는 연구와 동료 효과가 백분율로 더해집니다.",
+ "Soldaten je Marsch": "행군당 병사",
+ "Plätze je Rallye": "집결당 정원"
 }

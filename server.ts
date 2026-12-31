@@ -9,7 +9,6 @@ import { SHOP_FREE, isShopOpen } from './src/shared/offersCatalog';
 import { skillMarchCut } from './src/shared/heroSkills.ts';
 import { researchBonus } from './src/shared/researchTree.ts';
 import { weeklyBump, weeklyView } from './src/shared/weeklyRules.ts';
-import { rallyCapacity } from './src/shared/marchSize.ts';
 import http from 'http';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import path from 'path';
@@ -154,7 +153,7 @@ import { fortressLossFactor, garrisonContribution } from './src/server/economyCo
 import { computeVolcanoAllianceBuffs } from './src/shared/volcanoBuffs.ts';
 import { chooseLord, setLordSkin } from './src/shared/volcanoLord.ts';
 import { applyGarrison } from './src/server/volcanoApply.ts';
-import { marchCapacity, marchSizeError } from './src/shared/marchSize.ts';
+import { ledgerMarchCapacity, ledgerRallyCapacity, marchSizeError } from './src/shared/marchSize.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
 import { hqMinMembers } from './src/server/allianceTest.ts';
@@ -2242,8 +2241,7 @@ async function startServer() {
   const withCompanion = (ledger: EconomyLedgerDTO | undefined, limit: number) => withCompanionCapacity(limit, activeCompanion(ledger?.companions, Date.now())?.bonus);
   const squadCapacity = (leaderUid: string, heroIds: string[]) => {
     const ledger = worldStore.getEconomyLedger(leaderUid);
-    const has = (id: string) => Boolean(ledger?.inputs?.completedTechs?.includes(id));
-    return worldStore.getAllianceByUid(leaderUid) ? rallyCapacity(has) : withCompanion(ledger, marchCapacity(heroIds, ledger?.heroes ?? {}, has));
+    return worldStore.getAllianceByUid(leaderUid) ? ledgerRallyCapacity(ledger) : withCompanion(ledger, ledgerMarchCapacity(ledger, heroIds));
   };
 
   /** Allianz-Rally am Vulkan oder an einem Nest. Der Starter ist der Eroberer. */
@@ -2258,9 +2256,8 @@ async function startServer() {
       const heroIds = p.heroIds ?? [];
       return contributionOf(p.playerId, nameOf(p.playerId, p.name), heroIds, p.heroNames ?? heroIds, troops, p.power);
     });
-    const leaderTechs = worldStore.getEconomyLedger(rally.leaderId)?.inputs.completedTechs ?? [];
     const settled = open
-      ? settleFortress(nest, attackers, rally.leaderId, nameOf(rally.leaderId, rally.leaderName), rallyCapacity((id) => leaderTechs.includes(id)), nowMs)
+      ? settleFortress(nest, attackers, rally.leaderId, nameOf(rally.leaderId, rally.leaderName), ledgerRallyCapacity(worldStore.getEconomyLedger(rally.leaderId)), nowMs)
       : null;
     const fight = settled?.fight ?? null;
 
@@ -2595,8 +2592,8 @@ async function startServer() {
       takeHold(v, volcanoSide(identity.uid, tribeName, worldStore.getAllianceByUid(identity.uid)), nowMs);
       const survivors = { ...mine, troops: attackerSurvivingTroops, troopBase: mine.troopBase * (1 - attackerLossRate * 0.45) };
       v.garrisonCapacity = attackerAlliance
-        ? rallyCapacity((id) => Boolean(attackerLedger?.inputs?.completedTechs?.includes(id)))
-        : withCompanion(attackerLedger, marchCapacity(heroIds, attackerLedger?.heroes ?? {}, (id) => Boolean(attackerLedger?.inputs?.completedTechs?.includes(id))));
+        ? ledgerRallyCapacity(attackerLedger)
+        : withCompanion(attackerLedger, ledgerMarchCapacity(attackerLedger, heroIds));
       applyGarrison(v, [survivors]);
     } else if (defenderUid) {
       applyGarrison(v, defence.next);
@@ -4087,7 +4084,7 @@ async function startServer() {
         return;
       }
     }
-    const squadLimit = withCompanion(ledger, marchCapacity(heroIds, ledger.heroes ?? {}, (id) => ledger.inputs.completedTechs.includes(id)));
+    const squadLimit = withCompanion(ledger, ledgerMarchCapacity(ledger, heroIds));
     if (soldierCount(wanted) > squadLimit) {
       res.status(409).json({ ok: false, error: marchSizeError(squadLimit) });
       return;
@@ -4099,7 +4096,7 @@ async function startServer() {
       heroIds,
       sentAt: nowMs,
       arriveAt: nowMs + constructionTravelMs(identity.uid, 'site' in sendTarget ? sendTarget.site : sendTarget.owner),
-      capacity: rallyCapacity((id) => ledger.inputs.completedTechs.includes(id)),
+      capacity: ledgerRallyCapacity(ledger),
     };
     const result = 'site' in sendTarget ? sendBuilders(sendTarget.site, squadInfo) : sendToGarrison(sendTarget.owner, squadInfo);
     if (!result.ok) {
@@ -5750,9 +5747,8 @@ async function startServer() {
       target = boss.target;
       bossSpawn = boss.spawnVersion;
     }
-    // Größe der Rallye aus der Forschung des Anführers (Siedlungsbaum "Stammesruf")
-    const leaderTechs = worldStore.getEconomyLedger(identity.uid)?.inputs.completedTechs ?? [];
-    const maxCap = ECONOMY_AUTHORITY ? rallyCapacity((id) => leaderTechs.includes(id)) : DEFAULT_RALLY_MAX_CAPACITY;
+    // Größe der Rallye aus Taverne und Forschung des Anführers
+    const maxCap = ECONOMY_AUTHORITY ? ledgerRallyCapacity(worldStore.getEconomyLedger(identity.uid)) : DEFAULT_RALLY_MAX_CAPACITY;
     if (totalTroops > maxCap) {
       res.status(400).json({ ok: false, error: 'Truppenanzahl überschreitet Rally-Kapazität.' });
       return;

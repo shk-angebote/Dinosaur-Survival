@@ -257,7 +257,7 @@ test('Ablehnungen: jede mit eigenem Grund, und keine kostet etwas', () => {
   refuse('invalid_troops', { troops: men(1001) });
   refuse('invalid_troops', {}, () => reserved({ troops: men(701) }));
   refuse('invalid_troops', {}, (x) => void (x.book.troops.pending = [{ id: 'p', mode: 'infirmary', troops: men(701) }]));
-  refuse('march_size', { troops: men(301) });
+  refuse('march_size', { troops: men(1001) }, (x) => void (x.book.troops.tiers.slinger = { 1: 1500 }));
   refuse('invalid_heroes', { heroIds: ['rexar'] }, () => reserved({ heroIds: ['rexar'] }));
   refuse('invalid_heroes', { heroIds: ['rexar', 'rexar'] });
   refuse('invalid_heroes', { heroIds: ['rexar', 'valkor'] });

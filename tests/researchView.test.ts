@@ -43,7 +43,7 @@ test('Meine Boni: Summe je Wirkung, nur was größer als null ist', () => {
   assert.deepEqual(activeBonuses([]), []);
   assert.deepEqual(activeBonuses(['eco_wood_1', 'eco_wood_2', 'set_rally_1']), [
     { effect: 'wood', value: 8, percent: true, sign: '+' },
-    { effect: 'rally', value: 26000, percent: false, sign: '+' },
+    { effect: 'rally', value: 50000, percent: false, sign: '+' },
   ]);
   assert.deepEqual(activeBonuses(['war_losses_1']), [{ effect: 'lossCut', value: 4, percent: true, sign: '−' }]);
 });

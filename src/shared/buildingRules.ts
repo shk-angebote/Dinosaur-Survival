@@ -171,6 +171,11 @@ export const BUILDING_RULES: Record<string, BuildingRule> = {
     timeMult: 0.5,
     baseCost: { meat: 30, wood: 48, stone: 30, fur: 24 },
   },
+  tavern: {
+    hasWorkers: false,
+    timeMult: 1.0,
+    baseCost: { meat: 36, wood: 44, stone: 26, fur: 16 },
+  },
 };
 
 /** Baukosten für den Ausbau auf die Zielstufe. Das erste Signalfeuer ist kostenlos. */

@@ -798,5 +798,9 @@
  "„Ab Tag“ zählt ab dem Start der Welt. Ein besiegter Boss taucht nach {0} an einer anderen Stelle wieder auf.": "« À partir du jour » compte depuis le début du monde. Un boss vaincu réapparaît ailleurs après {0}.",
  "„Bauen“, „Forschen“ und „Marsch“ zeigen, um wie viel das Tempo steigt.": "« Construction », « Recherche » et « Marche » indiquent de combien cela va plus vite.",
  "„Bonus für alle“ heißt: mehr Rohstoffe, schnellere Ausbildung und schnellere Heilung für jedes Mitglied. „Verteidigung“ gilt für die Besatzungen eurer Bauwerke.": "« Bonus pour tous » signifie plus de ressources, un entraînement et des soins plus rapides pour chaque membre. « Défense » vaut pour les garnisons de vos structures.",
- "„Gratis ab“: Ist höchstens so viel Zeit übrig, stellst du Bauten, Forschungen und Heilungen kostenlos fertig.": "« Gratuit à partir de » : s’il reste ce temps ou moins, tu termines gratuitement constructions, recherches et soins."
+ "„Gratis ab“: Ist höchstens so viel Zeit übrig, stellst du Bauten, Forschungen und Heilungen kostenlos fertig.": "« Gratuit à partir de » : s’il reste ce temps ou moins, tu termines gratuitement constructions, recherches et soins.",
+ "Vergrößert deine Märsche und die Rallyes, die du startest.": "Agrandit tes marches et les ralliements que tu lances.",
+ "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "Pour les marches, la recherche et les compagnons ajoutent encore un pourcentage.",
+ "Soldaten je Marsch": "Soldats par marche",
+ "Plätze je Rallye": "Places par ralliement"
 }

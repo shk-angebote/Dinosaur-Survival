@@ -23,6 +23,7 @@ export const BUILDING_UNLOCK_BONFIRE_LEVEL: Readonly<Record<string, number>> = O
   scout: 4,
   slinger: 5,
   clubman: 5,
+  tavern: 5,
   stable: STABLE_BONFIRE[0],
 });
 

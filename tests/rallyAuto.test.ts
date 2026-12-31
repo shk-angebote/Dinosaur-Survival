@@ -65,7 +65,7 @@ test('Trupp: die drei stärksten freien Helden gehen mit und bestimmen die Grö�
   const squad = autoSquad(l, NONE, rally(), 99_999, NOW)!;
   assert.equal(squad.heroIds.length, 3);
   assert.equal(squad.heroIds.includes('zara'), false, 'nicht freigeschaltet');
-  assert.equal(total(squad.troops), marchCapacity(squad.heroIds, l.heroes, () => false));
+  assert.equal(total(squad.troops), marchCapacity(squad.heroIds, l.heroes, () => false, 0));
   const without = autoSquad(l, { ...NONE, heroIds: [squad.heroIds[0]] }, rally(), 99_999, NOW)!;
   assert.equal(without.heroIds.includes(squad.heroIds[0]), false, 'schon unterwegs');
   assert.deepEqual(autoSquad(ledger({}, { troops: l.troops }), NONE, rally(), 99_999, NOW)!.heroIds, []);

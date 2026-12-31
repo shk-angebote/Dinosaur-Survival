@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { RALLY_BASE } from '../src/shared/marchSize.ts';
 import { awayHeroes } from '../src/server/economyGather.ts';
 import { END, MIN, NOW, caveFight } from './fixtures/caveFight.ts';
 
@@ -21,7 +22,7 @@ test('Sieg: Gemeinsam stark genug, alle sitzen in der Höhle, jeder Verlust ist 
   assert.deepEqual(w.tick(ARRIVES - 1).rallies, []);
   assert.equal(w.tick(ARRIVES + 2500).rallies.length, 1);
   const c = w.cave();
-  assert.deepEqual([c.holderUid, c.holderSide, c.holderSince, c.garrisonCapacity], ['a1', 'a:A', ARRIVES, 20_000]);
+  assert.deepEqual([c.holderUid, c.holderSide, c.holderSince, c.garrisonCapacity], ['a1', 'a:A', ARRIVES, RALLY_BASE]);
   const done = w.rallies.get(rallyId)!;
   const result = done.battleResult!;
   assert.deepEqual([done.status, done.volcanoBooked, result.victory, result.missed], ['resolved', true, true, undefined]);

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { RALLY_BASE } from '../src/shared/marchSize.ts';
 import { evictFromCaves } from '../src/server/caves.ts';
 import { awayHeroes } from '../src/server/economyGather.ts';
 import { applyPendingCasualties } from '../src/server/economyTroops.ts';
@@ -41,7 +42,9 @@ test('Start abgelehnt: Jeder Grund hat seine Kennung, und nichts wird verändert
   assert.equal(w.code('solo', 'cave_west', 100), 'no_alliance');
   assert.equal(w.code('a1', 'cave_west', 0), 'no_squad');
   assert.equal(w.code('a1', 'cave_west', 1001), 'invalid_troops');
-  assert.equal(w.code('a1', 'cave_west', 301), 'march_size');
+  const big = caveFight();
+  big.ledgers.set('a1', ledger(1500));
+  assert.equal(big.code('a1', 'cave_west', 1001), 'march_size');
   assert.equal(w.code('a1', 'cave_west', 100, NOW, { heroIds: ['mira'] }), 'invalid_heroes');
   assert.deepEqual([...w.ledgers], before);
   w.ledgers.set('a1', ledger(1000, 5));
@@ -71,7 +74,7 @@ test('Sieg über die Wächter: Der Trupp bleibt gebunden in der Höhle, die Zeit
   assert.equal(w.cc.attacks.size, 0);
   const c = w.cave();
   assert.deepEqual([c.holderUid, c.holderTribeName, c.holderSide, c.holderSince], ['a1', 'Stamm a1', 'a:A', a.arrivesAt]);
-  assert.equal(c.garrisonCapacity, 20_000);
+  assert.equal(c.garrisonCapacity, RALLY_BASE);
   assert.deepEqual(w.inside(), { a1: 191 }, 'Rexar rettet ein Viertel der 12');
   assert.deepEqual(w.pendingOf('a1'), [['capacity', 9]]);
   assert.deepEqual(w.soldiers('a1'), { free: 800, bound: 191, pending: 9 });

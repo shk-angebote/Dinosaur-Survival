@@ -11,7 +11,7 @@ import { bestSquadHeroIds, huntSquadPower, type TroopCounts } from '../shared/co
 import { DINO_SPECIES } from '../shared/dinoRules.ts';
 import { GIFT_ITEMS } from '../shared/giftItems.ts';
 import { calcInfirmaryCapacity } from '../shared/healRules.ts';
-import { marchCapacity } from '../shared/marchSize.ts';
+import { ledgerMarchCapacity } from '../shared/marchSize.ts';
 import { troopBonusPct } from '../shared/powerRules.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { queueCasualties } from './economyTroops.ts';
@@ -89,7 +89,7 @@ export function squadStrength(ledger: EconomyLedgerDTO, heroIds: string[], troop
 /** Stärke für die Lebenspunkte: beste 3 Helden und die stärksten eigenen Soldaten bis zur Marschgröße, auch unterwegs. */
 export function fullStrength(ledger: EconomyLedgerDTO): number {
   const heroIds = bestSquadHeroIds(ledger.heroes ?? {}, ledger.gear);
-  let room = marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id)));
+  let room = ledgerMarchCapacity(ledger, heroIds);
   const owned = homeTroops(ledger);
   const troops = zero();
   for (const t of ['dinorider', 'clubman', 'slinger'] as const) {
@@ -103,7 +103,7 @@ export function fullStrength(ledger: EconomyLedgerDTO): number {
 export function autoSquad(ledger: EconomyLedgerDTO, reserved: ReturnType<PvpContext['reserved']>, companion?: CompanionBonus): { heroIds: string[]; troops: TroopCounts } {
   const heroIds = bestSquadHeroIds(ledger.heroes ?? {}, ledger.gear, awayHeroes(ledger, reserved));
   const free = freeTroops(ledger, reserved);
-  let room = withCompanionCapacity(marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id))), companion);
+  let room = withCompanionCapacity(ledgerMarchCapacity(ledger, heroIds), companion);
   const troops = zero();
   for (const t of ['dinorider', 'clubman', 'slinger'] as const) {
     troops[t] = Math.min(room, free[t]);

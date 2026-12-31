@@ -33,7 +33,7 @@ export const volcanoBonusPct = (ledger: EconomyLedgerDTO): number => troopBonusP
 
 /**
  * Kampfkraft der Gebäude: `perLevel` × Stufe + `cubic` × Stufe³, mal Gewicht. Hohe Stufen zählen also viel mehr.
- * Mit `cubic: 27` bringt ein voll ausgebautes Dorf rund 8 Mio. (Wunsch des Auftraggebers).
+ * Mit `cubic: 27` bringt ein voll ausgebautes Dorf rund 8,5 Mio. (Wunsch des Auftraggebers).
  * Zählt nur für Anzeige, Ranglisten, PvP-Punkte und Beitrittsgrenzen. Im Kampf ums Dorf zählt pvpBarricade (pvpRules.ts).
  */
 export const BUILDING_POWER = { perLevel: 65, cubic: 27, weight: { bonfire: 2.8, barricade: 1.5 } as Record<string, number> } as const;

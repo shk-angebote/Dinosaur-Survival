@@ -8,7 +8,7 @@ import { dropHint, expeditionDrop, gatherDrop, huntDrop } from '../shared/playDr
 import { SECOND_BUILD_QUEUE_DURATION_MS, SECOND_BUILD_QUEUE_SAPPHIRE_COST } from '../shared/buildingRules';
 import { caveTarget, nestTarget, volcanoTarget } from '../shared/volcanoRallyTarget';
 import { GEAR_MILESTONES, gearPower } from '../shared/gearRules';
-import { fitTroops, heroMarchCapacity, marchCapacity, maxMarchCapacity, rallyCapacity, troopSliderMax } from '../shared/marchSize';
+import { fitTroops, heroMarchCapacity, marchCapacity, maxMarchCapacity, rallyCapacity, tavernBonus, tavernLevel, troopSliderMax } from '../shared/marchSize';
 import { marchSpeedPct } from '../shared/marchRules';
 import { pvpBarricade } from '../shared/pvpRules';
 import { renderHeroStarSVG } from './heroStar';
@@ -1378,7 +1378,8 @@ export function initGameRuntime(hooks = {}) {
             marketplace: Object.freeze({ level: 0, workers: 0 }),
             warehouse: Object.freeze({ level: 0, workers: 0 }),
             barricade: Object.freeze({ level: 0, workers: 0 }),
-            stable: Object.freeze({ level: 0, workers: 0 })
+            stable: Object.freeze({ level: 0, workers: 0 }),
+            tavern: Object.freeze({ level: 0, workers: 0 })
           }),
           troops: Object.freeze({
             slinger: 0,
@@ -7127,7 +7128,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         /* --- MARSCHGRÖSSE (Forschung Siedlung): Grundwert + Helden, der Server prüft dasselbe --- */
         /** Marschtempo einer Rallye (1.3 = 30 % schneller): Forschung und gewählter Begleiter, wie auf dem Server. */
         const rallyMarchSpeed = () => (1 + researchBonus(hasTech).marchSpeed) * (1 + (currentBonus()?.march ?? 0) / 100);
-        const getDraftMarchLimit = (heroIds) => withCompanionCapacity(marchCapacity(heroIds || [], state.heroes || {}, hasTech), currentBonus());
+        const getDraftMarchLimit = (heroIds) => withCompanionCapacity(marchCapacity(heroIds || [], state.heroes || {}, hasTech, tavernLevel(state.buildings)), currentBonus());
 
         /** Wie viele dieser Art noch in den Entwurf passen (frei im Dorf und unter der Marschgröße). */
         function getDraftTroopRoom(draft, troopType) {
@@ -21617,6 +21618,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               stat1Val = `${owned} / ${Object.keys(v.companions.pets).length}`;
               stat2Label = 'Gewählt';
               stat2Val = v.companions.active ? COMPANION_NAMES[v.companions.active] : 'niemand';
+            } else if (buildingId === 'tavern') {
+              stat1Label = 'Marschgröße';
+              stat1Val = `+${fmtNum(tavernBonus('march', bState.level))} Soldaten`;
+              stat2Label = 'Rallye-Größe';
+              stat2Val = `+${fmtNum(tavernBonus('rally', bState.level))} Soldaten`;
             } else if (buildingId === 'graveyard') {
               stat1Label = 'Gefallene Einheiten';
               stat1Val = `${getTotalFallenTroops()} auf dem Friedhof`;
@@ -24230,8 +24236,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               nets: hasTech('nets'),
               research: researchBonus(hasTech).marchSpeed
             }),
-            maxRallySize: rallyCapacity(hasTech),
-            maxMarchSize: maxMarchCapacity(heroes, hasTech),
+            maxRallySize: rallyCapacity(hasTech, tavernLevel(buildings)),
+            maxMarchSize: maxMarchCapacity(heroes, hasTech, tavernLevel(buildings)),
             maxMarchCount: getMaxWorldMarches(),
             maxBuildQueues: isSecondBuildQueueActive() ? 2 : 1,
             healingSpeedPct: Math.round(100 * HealRules.healSpeedMult(infirmary.level, infirmary.workers, state.completedTechs, getAllianceEconomyBonus().healingPct))
@@ -28758,7 +28764,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           .sort((a, b) => b.power - a.power),
         heroState: state?.heroes || {},
         completedTechs: [...(state?.completedTechs || [])],
-        rallyCapacity: rallyCapacity(hasTech),
+        rallyCapacity: rallyCapacity(hasTech, tavernLevel(state?.buildings)),
+        tavernLevel: tavernLevel(state?.buildings),
         pvpMinBonfire,
         marchSpeed: rallyMarchSpeed(),
         infirmaryLevel: Number(state?.buildings?.infirmary?.level || 0),

@@ -200,9 +200,10 @@ test('Jagdbeute für den Stall gibt es nur mit Stall', () => {
 });
 
 test('Mammut: mehr Soldaten im Trupp als sonst erlaubt', () => {
-  const troops = { dinorider: 300, slinger: 10 };
-  assert.equal(cmd(book(), hunt({ huntTroops: troops })).response.code, 'march_size');
-  ok(withPet('mammoth'), hunt({ huntTroops: troops }));
+  const troops = { dinorider: 1000, slinger: 10 };
+  const army = { troopTiers: { slinger: { 1: 400 }, clubman: {}, dinorider: { 1: 1500 } } };
+  assert.equal(cmd(book(undefined, {}, army), hunt({ huntTroops: troops })).response.code, 'march_size');
+  ok(withPet('mammoth', army), hunt({ huntTroops: troops }));
 });
 
 test('Verteidigung: Der gewählte Begleiter schützt das Dorf, auch während seine Trupps unterwegs sind', () => {

@@ -53,7 +53,7 @@ test('Forschung: Kosten und Vorgänger jeder Stufe stehen auf ihrer Seite', () =
   for (const v of Object.values(RESEARCH_RULES.eco_meat_5.cost)) assert.ok(html.includes(`>${num(v)}<`), String(v));
   assert.match(html, /\+20 % Fleisch aus der Jagdhütte/);
   assert.match(html, /forschung\/feuerstein-schlag/);
-  assert.match(pageOf('Stammesruf'), /\+130\.000 Plätze/);
+  assert.match(pageOf('Stammesruf'), /\+250\.000 Plätze/);
   assert.match(pageOf('Reiche Ernte'), /Fleischwirtschaft 5/);
 });
 

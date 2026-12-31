@@ -8,7 +8,7 @@ import type { PvpAttackDTO, TroopCasualtyDTO } from '../shared/apiTypes.ts';
 import { caveRefusal } from '../shared/caveBattle.ts';
 import { isCaveId } from '../shared/caveSpots.ts';
 import { SETTLEMENT_FOOTPRINT_SIZE } from '../shared/gameConfig.ts';
-import { rallyCapacity } from '../shared/marchSize.ts';
+import { ledgerRallyCapacity } from '../shared/marchSize.ts';
 import { isRallyDueForResolution, rallyArrivesAt, type RallyDTO } from '../shared/rallyEngine.ts';
 import { onTimeParticipants } from '../shared/rallyJoin.ts';
 import { SHIELD_WARNING, dropShieldForAttack, shieldRemainingMs } from '../shared/shieldRules.ts';
@@ -168,12 +168,10 @@ export function enterCave(
   }
 
   for (const a of attackers) dropRing(cc, a.uid, atMs);
-  const techsOf = (uid: string) => cc.ledger(uid)?.inputs?.completedTechs ?? [];
-  const leaderTechs = techsOf(leaderUid);
   const fight = assaultCave(cc.caves, cave, attackers, {
     leaderUid,
     side,
-    capacity: rallyCapacity((id) => leaderTechs.includes(id)),
+    capacity: ledgerRallyCapacity(cc.ledger(leaderUid)),
     lossFactorOf: (uid, heroIds) => fortressLossFactor(cc.ledger(uid), heroIds, atMs),
     rand: () => cc.rand(),
     nowMs: atMs,

@@ -798,5 +798,9 @@
  "„Ab Tag“ zählt ab dem Start der Welt. Ein besiegter Boss taucht nach {0} an einer anderen Stelle wieder auf.": "“Başlangıç günü” dünyanın başlangıcından sayılır. Yenilen bir patron {0} sonra başka bir yerde yeniden belirir.",
  "„Bauen“, „Forschen“ und „Marsch“ zeigen, um wie viel das Tempo steigt.": "“İnşa et”, “Araştır” ve “Yürüyüş” hızın ne kadar arttığını gösterir.",
  "„Bonus für alle“ heißt: mehr Rohstoffe, schnellere Ausbildung und schnellere Heilung für jedes Mitglied. „Verteidigung“ gilt für die Besatzungen eurer Bauwerke.": "“Herkese bonus” her üye için daha çok kaynak, daha hızlı eğitim ve daha hızlı iyileştirme demektir. “Savunma” yapılarınızdaki garnizonlar içindir.",
- "„Gratis ab“: Ist höchstens so viel Zeit übrig, stellst du Bauten, Forschungen und Heilungen kostenlos fertig.": "“Bedava bitirme”: En fazla bu kadar süre kaldıysa inşaatı, araştırmayı ve iyileştirmeyi bedava bitirirsin."
+ "„Gratis ab“: Ist höchstens so viel Zeit übrig, stellst du Bauten, Forschungen und Heilungen kostenlos fertig.": "“Bedava bitirme”: En fazla bu kadar süre kaldıysa inşaatı, araştırmayı ve iyileştirmeyi bedava bitirirsin.",
+ "Vergrößert deine Märsche und die Rallyes, die du startest.": "Yürüyüşlerini ve başlattığın akınları büyütür.",
+ "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "Yürüyüşlerde araştırma ve yoldaşlar ayrıca yüzde olarak eklenir.",
+ "Soldaten je Marsch": "Yürüyüş başına asker",
+ "Plätze je Rallye": "Akın başına yer"
 }

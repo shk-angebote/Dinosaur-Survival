@@ -232,10 +232,10 @@ test('Speichern/Laden übersteht', () => {
 });
 
 test('Marschgröße: mehr Soldaten als die Helden führen können wird abgelehnt', () => {
-  const tooMany = cmd(first({ troopTiers: { slinger: { 1: 900 }, clubman: {}, dinorider: {} }, economyInputs: structuredClone(NEUTRAL_INPUTS) }), hunt({ huntTroops: { slinger: 301 } }));
+  const tooMany = cmd(first({ troopTiers: { slinger: { 1: 2500 }, clubman: {}, dinorider: {} }, economyInputs: structuredClone(NEUTRAL_INPUTS) }), hunt({ huntTroops: { slinger: 1001 } }));
   assert.equal(tooMany.response.ok, false);
   assert.equal(tooMany.response.code, 'march_size');
-  assert.match(tooMany.response.error, /höchstens 300/);
-  // Zara (episch) führt zusätzlich 500
-  assert.equal(cmd(first({ troopTiers: { slinger: { 1: 900 }, clubman: {}, dinorider: {} }, economyInputs: structuredClone(NEUTRAL_INPUTS) }), hunt({ huntTroops: { slinger: 800 }, itemIds: ['zara'] })).response.ok, true);
+  assert.match(tooMany.response.error, /höchstens 1000/);
+  // Zara (episch) führt zusätzlich 1.000
+  assert.equal(cmd(first({ troopTiers: { slinger: { 1: 2500 }, clubman: {}, dinorider: {} }, economyInputs: structuredClone(NEUTRAL_INPUTS) }), hunt({ huntTroops: { slinger: 2000 }, itemIds: ['zara'] })).response.ok, true);
 });

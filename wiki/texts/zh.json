@@ -798,5 +798,9 @@
  "„Ab Tag“ zählt ab dem Start der Welt. Ein besiegter Boss taucht nach {0} an einer anderen Stelle wieder auf.": "“起始天数”从世界开启之日算起。首领被击败后，会在{0}后出现在别处。",
  "„Bauen“, „Forschen“ und „Marsch“ zeigen, um wie viel das Tempo steigt.": "“建造”“研究”和“行军”表示加快的幅度。",
  "„Bonus für alle“ heißt: mehr Rohstoffe, schnellere Ausbildung und schnellere Heilung für jedes Mitglied. „Verteidigung“ gilt für die Besatzungen eurer Bauwerke.": "“全员加成”指所有成员资源更多、训练更快、治疗更快。“防御”适用于你们建筑中的驻军。",
- "„Gratis ab“: Ist höchstens so viel Zeit übrig, stellst du Bauten, Forschungen und Heilungen kostenlos fertig.": "“免费完成”：剩余时间不超过此值时，可免费完成建造、研究和治疗。"
+ "„Gratis ab“: Ist höchstens so viel Zeit übrig, stellst du Bauten, Forschungen und Heilungen kostenlos fertig.": "“免费完成”：剩余时间不超过此值时，可免费完成建造、研究和治疗。",
+ "Vergrößert deine Märsche und die Rallyes, die du startest.": "扩大你的行军规模和你发起的集结规模。",
+ "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "行军规模还会按百分比叠加研究和伙伴加成。",
+ "Soldaten je Marsch": "每次行军士兵",
+ "Plätze je Rallye": "每次集结名额"
 }

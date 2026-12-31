@@ -30,7 +30,7 @@ export const PERSONALITIES: Record<PersonalityId, Personality> = {
   peaceful: {
     id: 'peaceful',
     label: 'Friedlich',
-    buildWeights: { bonfire: 6, hut: 3, lumber: 3, hunter: 3, quarry: 2.5, warehouse: 1.5, infirmary: 1.2, marketplace: 0.6, hero_cave: 1, barricade: 1.5, workshop: 1.2, scout: 0.6, graveyard: 0.6, stable: 0.6, slinger: 1, clubman: 0.6, dinorider: 0.4 },
+    buildWeights: { bonfire: 6, hut: 3, lumber: 3, hunter: 3, quarry: 2.5, warehouse: 1.5, infirmary: 1.2, marketplace: 0.6, hero_cave: 1, barricade: 1.5, workshop: 1.2, scout: 0.6, graveyard: 0.6, stable: 0.6, tavern: 0.6, slinger: 1, clubman: 0.6, dinorider: 0.4 },
     resourceWeights: { meat: 1.1, wood: 1, stone: 0.8, fur: 0.5 },
     troopSpend: 0.25,
     troopWeights: { slinger: 1, clubman: 0.5, dinorider: 0.2 },
@@ -39,7 +39,7 @@ export const PERSONALITIES: Record<PersonalityId, Personality> = {
   gatherer: {
     id: 'gatherer',
     label: 'Sammler',
-    buildWeights: { bonfire: 5, hut: 3.5, lumber: 4, hunter: 4, quarry: 4, warehouse: 2.5, marketplace: 1.2, hero_cave: 1, infirmary: 0.8, workshop: 1.2, scout: 0.8, graveyard: 0.4, barricade: 0.6, stable: 0.8, slinger: 0.6, clubman: 0.4, dinorider: 0.3 },
+    buildWeights: { bonfire: 5, hut: 3.5, lumber: 4, hunter: 4, quarry: 4, warehouse: 2.5, marketplace: 1.2, hero_cave: 1, infirmary: 0.8, workshop: 1.2, scout: 0.8, graveyard: 0.4, barricade: 0.6, stable: 0.8, tavern: 0.8, slinger: 0.6, clubman: 0.4, dinorider: 0.3 },
     resourceWeights: { meat: 1, wood: 1.3, stone: 1.2, fur: 0.9 },
     troopSpend: 0.1,
     troopWeights: { slinger: 1, clubman: 0.3, dinorider: 0.1 },
@@ -48,7 +48,7 @@ export const PERSONALITIES: Record<PersonalityId, Personality> = {
   raider: {
     id: 'raider',
     label: 'Angreifer',
-    buildWeights: { bonfire: 6, hut: 3, lumber: 2.5, hunter: 3, quarry: 2.5, slinger: 3, clubman: 3, dinorider: 2.5, infirmary: 2, graveyard: 1.5, barricade: 1, warehouse: 1, workshop: 1.2, scout: 1.2, stable: 1, hero_cave: 1, marketplace: 0.5 },
+    buildWeights: { bonfire: 6, hut: 3, lumber: 2.5, hunter: 3, quarry: 2.5, slinger: 3, clubman: 3, dinorider: 2.5, infirmary: 2, graveyard: 1.5, barricade: 1, warehouse: 1, workshop: 1.2, scout: 1.2, stable: 1, tavern: 1, hero_cave: 1, marketplace: 0.5 },
     resourceWeights: { meat: 1.2, wood: 1, stone: 1, fur: 0.9 },
     troopSpend: 0.6,
     troopWeights: { slinger: 1, clubman: 1, dinorider: 0.8 },

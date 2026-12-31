@@ -318,3 +318,9 @@ test('build_start: Baumeister verkürzt die Bauzeit auf dem Server', () => {
   assert.equal(r.ledger.build!.slot1!.endsAt, T0 + 1000 + calcBuildingDuration('quarry', 1, 10) * 1000);
   assert.ok(calcBuildingDuration('quarry', 1, 10) < calcBuildingDuration('quarry', 1, 0));
 });
+
+test('Taverne: der Server baut sie erst ab Signalfeuer 5', () => {
+  const at = (level: number) => start(ledgerWith({ buildings: { bonfire: { level, workers: 0 } } }), 'tavern').response;
+  assert.equal(at(4).ok, false);
+  assert.equal(at(5).ok, true, JSON.stringify(at(5).error));
+});

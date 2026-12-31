@@ -8,6 +8,7 @@ import { getMaxExpeditions } from '../src/shared/expeditionRules.ts';
 import { calcInfirmaryCapacity, graveyardRevivePerTotem, healSpeedMult } from '../src/shared/healRules.ts';
 import { calcFreeBoneCooldownMs } from '../src/shared/heroCaveRules.ts';
 import { calcStaminaRegenIntervalMs, MARKET_STAMINA_REWARD, STAMINA_REGEN_CAP } from '../src/shared/huntRules.ts';
+import { tavernBonus } from '../src/shared/marchSize.ts';
 import { pvpBarricade } from '../src/shared/pvpRules.ts';
 import { getMaxUnlockedTroopTier, getTroopMaxBatchSize, type TroopType } from '../src/shared/troopRules.ts';
 import { calcWarehouseSafeCaps } from '../src/shared/warehouseRules.ts';
@@ -100,6 +101,11 @@ export const buildingFacts = (): Record<string, BuildingFacts> => ({
       { head: T`Weniger Beute`, at: (l) => `${num(pvpBarricade(l).lootCutPct)} %` },
       { head: T`Weniger Verluste`, at: (l) => `${num(pvpBarricade(l).lossCutPct)} %` },
     ],
+  },
+  tavern: {
+    does: T`Vergrößert deine Märsche und die Rallyes, die du startest.`,
+    notes: [T`Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.`],
+    columns: [{ head: T`Soldaten je Marsch`, at: (l) => `+${num(tavernBonus('march', l))}` }, { head: T`Plätze je Rallye`, at: (l) => `+${num(tavernBonus('rally', l))}` }],
   },
   stable: {
     does: T`Hier wirbst du Begleiter an, trainierst sie und rüstest sie aus. Der gewählte Begleiter hilft auf allen Märschen und beim Verteidigen.`,

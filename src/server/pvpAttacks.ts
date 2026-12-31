@@ -5,7 +5,7 @@
 import type { EconomyLedgerDTO, PvpAttackDTO, PvpOverviewDTO } from '../shared/apiTypes.ts';
 import { MAX_SQUAD_HEROES } from '../shared/combatPower.ts';
 import { MAX_HUNT_MARCHES } from '../shared/huntRules.ts';
-import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
+import { ledgerMarchCapacity, marchSizeError } from '../shared/marchSize.ts';
 import { PVP_DEFEAT_SHIELD_MS, PVP_SCOUT_COST, pvpTargetCheck } from '../shared/pvpRules.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import type { MailEntry } from '../shared/mailboxStore.ts';
@@ -107,7 +107,7 @@ export function pickSquad(
     return no('invalid_heroes', 'Ein Held ist nicht verfügbar.');
   }
   const companion = activeCompanion(ledger.companions, nowMs);
-  const limit = withCompanionCapacity(marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id))), companion?.bonus);
+  const limit = withCompanionCapacity(ledgerMarchCapacity(ledger, heroIds), companion?.bonus);
   if (total > limit) return no('march_size', marchSizeError(limit));
   if (marchCount(ledger) + (reserved.marches ?? 0) >= MAX_HUNT_MARCHES) return no('busy', 'Zu viele Trupps unterwegs.');
   return { ok: true, troops, heroIds, ...(companion ? { companion } : {}) };

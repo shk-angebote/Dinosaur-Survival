@@ -4,44 +4,70 @@ import { tm } from '../src/shared/mailI18n.ts';
 import { RESEARCH_RULES } from '../src/shared/researchRules.ts';
 import { researchBonus, researchTreeOf } from '../src/shared/researchTree.ts';
 import { researchText } from '../src/shared/i18nResearch.ts';
-import { fitTroops, marchCapacity, rallyCapacity, heroMarchCapacity } from '../src/shared/marchSize.ts';
+import { fitTroops, heroMarchCapacity, ledgerMarchCapacity, ledgerRallyCapacity, marchCapacity, maxMarchCapacity, rallyCapacity, tavernBonus, tavernLevel } from '../src/shared/marchSize.ts';
 import { getTroopMaxBatchSize, getTroopTrainingCost, getTroopTrainingDurationSec, getTroopUpgradeCost } from '../src/shared/troopRules.ts';
+import { HERO_ROSTER } from '../src/shared/heroRules.ts';
+import { COMPANION_CAP, withCompanionCapacity } from '../src/shared/companionRules.ts';
 import { calcHealing, calcInfirmaryCapacity } from '../src/shared/healRules.ts';
 
 const has = (...ids: string[]) => (id: string) => ids.includes(id);
 const upTo = (key: string, n: number) => Array.from({ length: n }, (_, i) => `${key}_${i + 1}`);
 const hero = (level = 1, stars = 1) => ({ unlocked: true, level, stars, starTier: 0, shards: 0, skills: { pve: [], pvp: [] } }) as any;
 
-test('der Siedlungsbaum hat 9 Stufenforschungen und 2 große, zusammen knapp fünf Monate', () => {
+test('der Siedlungsbaum hat 11 Stufenforschungen und 2 große, zusammen gut fünf Monate', () => {
   const ids = Object.keys(RESEARCH_RULES).filter((id) => researchTreeOf(id) === 'settlement');
-  assert.equal(ids.length, 9 * 5 + 2);
+  assert.equal(ids.length, 11 * 5 + 2);
   const days = ids.reduce((sum, id) => sum + RESEARCH_RULES[id].duration, 0) / 86400;
-  assert.ok(days > 135 && days < 150, `${days} Tage`);
-  assert.match(researchText('set_rally_1', 'de')!.effect, /26\.000/);
+  assert.ok(days > 150 && days < 165, `${days} Tage`);
+  assert.match(researchText('set_rally_1', 'de')!.effect, /50\.000/);
   assert.match(researchText('set_march_1', 'de')!.effect, /\+5 %/);
 });
 
-test('Marschgröße: 300 ohne Helden, je Held nach Seltenheit, Stufe und Sternen', () => {
-  assert.equal(marchCapacity([], {}, has()), 300);
+test('Marschgröße: 1.000 ohne Helden, je Held nach Seltenheit, Stufe und Sternen', () => {
+  assert.equal(marchCapacity([], {}, has(), 0), 1000);
   const heroes = { krag: hero(), valkor: hero(), rexar: hero() };
-  assert.equal(heroMarchCapacity('krag', heroes.krag), 300);
-  assert.equal(heroMarchCapacity('valkor', heroes.valkor), 500);
-  assert.equal(heroMarchCapacity('rexar', heroes.rexar), 800);
-  assert.equal(heroMarchCapacity('krag', hero(50, 5)), 832);
-  assert.equal(heroMarchCapacity('rexar', hero(50, 5)), 2218);
-  assert.equal(marchCapacity(['krag', 'valkor', 'rexar'], heroes, has()), 1900);
-  assert.equal(marchCapacity(['krag'], { krag: { ...hero(), unlocked: false } }, has()), 300);
+  assert.equal(heroMarchCapacity('krag', heroes.krag), 600);
+  assert.equal(heroMarchCapacity('valkor', heroes.valkor), 1000);
+  assert.equal(heroMarchCapacity('rexar', heroes.rexar), 1600);
+  assert.equal(heroMarchCapacity('krag', hero(50, 5)), 4956);
+  assert.equal(heroMarchCapacity('rexar', hero(50, 5)), 13_216);
+  assert.equal(marchCapacity(['krag', 'valkor', 'rexar'], heroes, has(), 0), 4200);
+  assert.equal(marchCapacity(['krag'], { krag: { ...hero(), unlocked: false } }, has(), 0), 1000);
 });
 
-test('Forschung vergrößert Märsche um bis zu 50 %', () => {
-  assert.equal(marchCapacity([], {}, has(...upTo('set_march', 2))), 330);
-  assert.equal(marchCapacity([], {}, has(...upTo('set_march', 5), 'set_host')), 450);
+test('Forschung vergrößert Märsche um bis zu 80 %', () => {
+  assert.equal(marchCapacity([], {}, has(...upTo('set_march', 2)), 0), 1100);
+  assert.equal(marchCapacity([], {}, has(...upTo('set_march', 5), 'set_host'), 0), 1500);
+  assert.equal(marchCapacity([], {}, has(...upTo('set_march', 5), ...upTo('set_warband', 5), 'set_host'), 0), 1800);
+  assert.deepEqual([RESEARCH_RULES.set_warband_1.reqTechs, RESEARCH_RULES.set_drums_1.reqTechs], [['set_march_5'], ['set_rally_5']]);
 });
 
-test('Rallye-Größe wächst von 20.000 auf 150.000; der eigene Anteil zählt die drei stärksten freien Helden', () => {
-  assert.equal(rallyCapacity(has()), 20000);
-  assert.equal(rallyCapacity(has(...upTo('set_rally', 5))), 150000);
-  const heroes = { krag: hero(), valkor: hero(), zara: hero(), rexar: hero() };
+test('Rallye-Größe: 50.000 am Anfang, 800.000 mit Forschung', () => {
+  assert.equal(rallyCapacity(has(), 0), 50_000);
+  assert.equal(rallyCapacity(has(...upTo('set_rally', 5), ...upTo('set_drums', 5)), 0), 800_000);
+});
+
+test('Taverne: ohne Gebäude nichts, jede Stufe bringt mehr als die davor', () => {
+  for (const kind of ['march', 'rally'] as const) {
+    const at = Array.from({ length: 26 }, (_, l) => tavernBonus(kind, l));
+    assert.equal(at[0], 0);
+    for (let l = 2; l <= 25; l++) assert.ok(at[l] - at[l - 1] > at[l - 1] - at[l - 2], `${kind} Stufe ${l}`);
+  }
+  assert.deepEqual([undefined, {}, { tavern: { level: 7 } }, { tavern: { level: 99 } }].map((b) => tavernLevel(b)), [0, 0, 7, 25]);
+});
+
+test('Zielwerte: alles auf Maximum sind rund 256.000 je Marsch und 1.800.000 je Rallye', () => {
+  const heroes = Object.fromEntries(Object.keys(HERO_ROSTER).map((id) => [id, hero(50, 5)]));
+  const completedTechs = Object.keys(RESEARCH_RULES);
+  const march = withCompanionCapacity(maxMarchCapacity(heroes, has(...completedTechs), 25), { capacity: COMPANION_CAP.capacity });
+  assert.ok(Math.abs(march - 256_000) < 1000, String(march));
+  assert.equal(rallyCapacity(has(...completedTechs), 25), 1_800_000);
+  // Der Server rechnet mit dem Buch des Spielers dasselbe
+  const ledger = { buildings: { tavern: { level: 25 } }, heroes, inputs: { completedTechs } };
+  const best = Object.keys(HERO_ROSTER).filter((id) => HERO_ROSTER[id] === 'legendary').slice(0, 3);
+  assert.equal(ledgerMarchCapacity(ledger, best), maxMarchCapacity(heroes, has(...completedTechs), 25));
+  assert.equal(ledgerRallyCapacity(ledger), 1_800_000);
+  assert.equal(ledgerRallyCapacity(undefined), 50_000);
 });
 
 test('Ausbildung wird größer, schneller und günstiger', () => {

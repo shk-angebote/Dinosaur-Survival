@@ -798,5 +798,9 @@
  "„Ab Tag“ zählt ab dem Start der Welt. Ein besiegter Boss taucht nach {0} an einer anderen Stelle wieder auf.": "“From day” counts from the start of the world. A defeated boss reappears somewhere else after {0}.",
  "„Bauen“, „Forschen“ und „Marsch“ zeigen, um wie viel das Tempo steigt.": "“Build”, “Research” and “March” show how much faster things go.",
  "„Bonus für alle“ heißt: mehr Rohstoffe, schnellere Ausbildung und schnellere Heilung für jedes Mitglied. „Verteidigung“ gilt für die Besatzungen eurer Bauwerke.": "“Bonus for all” means more resources, faster training and faster healing for every member. “Defence” applies to the garrisons of your structures.",
- "„Gratis ab“: Ist höchstens so viel Zeit übrig, stellst du Bauten, Forschungen und Heilungen kostenlos fertig.": "“Free from”: if this much time or less is left, you finish buildings, research and healing for free."
+ "„Gratis ab“: Ist höchstens so viel Zeit übrig, stellst du Bauten, Forschungen und Heilungen kostenlos fertig.": "“Free from”: if this much time or less is left, you finish buildings, research and healing for free.",
+ "Vergrößert deine Märsche und die Rallyes, die du startest.": "Increases the size of your marches and of the rallies you start.",
+ "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "For marches, research and companions add a percentage on top.",
+ "Soldaten je Marsch": "Soldiers per march",
+ "Plätze je Rallye": "Places per rally"
 }

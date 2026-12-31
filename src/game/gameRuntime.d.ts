@@ -245,6 +245,7 @@ export interface RallyTroopSnapshot {
   heroState: Record<string, HeroStateDTO>;
   completedTechs: string[];
   rallyCapacity: number;
+  tavernLevel: number;
   marchSpeed: number;
   infirmaryLevel: number;
   graveyardLevel: number;

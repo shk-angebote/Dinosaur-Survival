@@ -15,7 +15,7 @@ import * as HealRules from '../src/shared/healRules.ts';
 import { createInitialHeroState, HERO_ROSTER } from '../src/shared/heroRules.ts';
 import { SUPPORTED_LANGUAGES, setLanguage, t as translate } from '../src/shared/i18n.ts';
 import { heroMarchPct, marchSpeedPct } from '../src/shared/marchRules.ts';
-import { marchCapacity, maxMarchCapacity, rallyCapacity } from '../src/shared/marchSize.ts';
+import { tavernLevel, marchCapacity, maxMarchCapacity, rallyCapacity } from '../src/shared/marchSize.ts';
 import { troopBonusPct } from '../src/shared/powerRules.ts';
 import { pvpBarricade } from '../src/shared/pvpRules.ts';
 import { lossFactor, researchBonus } from '../src/shared/researchTree.ts';
@@ -46,6 +46,7 @@ function playerLedger(over: Record<string, unknown> = {}): EconomyLedgerDTO {
 function limitsOf(ledger: EconomyLedgerDTO, volcanoPct = 0) {
   const state = { buildings: ledger.buildings, heroes: ledger.heroes, completedTechs: ledger.inputs.completedTechs };
   const env: Record<string, unknown> = {
+    tavernLevel,
     state, HealRules, lossFactor, marchSpeedPct, maxMarchCapacity, pvpBarricade, rallyCapacity, researchBonus,
     hasTech: (id: string) => state.completedTechs.includes(id),
     getVipBonuses: () => getVipRule(ledger.vip?.points ?? 0),
@@ -77,14 +78,14 @@ test('Marschgröße: der größte Trupp aus drei Helden, dazu die echte Rallye-G
   const has = (id: string) => TECHS.includes(id);
   const ids = Object.keys(HERO_ROSTER);
   let best = 0;
-  for (const a of ids) for (const b of ids) for (const c of ids) best = Math.max(best, marchCapacity([a, b, c], ledger.heroes!, has));
+  for (const a of ids) for (const b of ids) for (const c of ids) best = Math.max(best, marchCapacity([a, b, c], ledger.heroes!, has, tavernLevel(ledger.buildings)));
   const limits = limitsOf(ledger);
   assert.equal(limits.maxMarchSize, best);
-  assert.equal(limits.maxRallySize, rallyCapacity(has));
+  assert.equal(limits.maxRallySize, rallyCapacity(has, tavernLevel(ledger.buildings)));
   assert.equal(limits.maxMarchCount, 5);
   assert.equal(limits.maxBuildQueues, 2);
   const rookie = limitsOf(playerLedger({ heroes: { zara: { unlocked: true, level: 1, stars: 1 } } }));
-  assert.equal(rookie.maxMarchSize, marchCapacity(['zara'], { zara: { unlocked: true, level: 1, stars: 1 } }, has));
+  assert.equal(rookie.maxMarchSize, marchCapacity(['zara'], { zara: { unlocked: true, level: 1, stars: 1 } }, has, tavernLevel(ledger.buildings)));
 });
 
 test('Marschtempo: so viel schneller läuft der Trupp auch auf dem Server', () => {

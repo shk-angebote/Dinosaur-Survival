@@ -77,7 +77,7 @@ test('Sicht: der Angreifer sieht seinen Trupp, das Ziel nur Name und Ankunft', (
 test('Start abgelehnt: ohne Soldaten, zu viele, geschützt, verbündet, unbekannt', () => {
   assert.equal(code(attack(world().ctx, 0)), 'no_squad');
   assert.equal(code(attack(world().ctx, 301)), 'invalid_troops');
-  assert.equal(code(attack(world({ atk: 400 }).ctx, 400)), 'march_size');
+  assert.equal(code(attack(world({ atk: 1100 }).ctx, 1001)), 'march_size');
   assert.equal(code(attack(world({ defBonfire: 5 }).ctx)), 'target_protected');
   assert.equal(code(attack(world({ alliance: true }).ctx)), 'same_alliance');
   const w = world();

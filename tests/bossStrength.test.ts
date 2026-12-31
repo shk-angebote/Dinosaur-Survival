@@ -46,7 +46,7 @@ function exampleSquad(target: RallyTargetDTO, p: { bonfire: number; heroLevel: n
     vip: { points: 0 }, heroes, gear: {}, inputs: { completedTechs },
   } as any;
   const home = { slinger: p.perType, clubman: p.perType, dinorider: p.perType };
-  const troops = fitTroops(home, marchCapacity(heroIds, heroes, (id) => completedTechs.includes(id)));
+  const troops = fitTroops(home, marchCapacity(heroIds, heroes, (id) => completedTechs.includes(id), 0));
   const squad = evaluateRallySquad(ledger, { slinger: troops.slinger, rider: troops.dinorider, clubber: troops.clubman }, { heroIds: [], troops: { slinger: 0, clubman: 0, dinorider: 0 } }, target, heroIds);
   assert.ok(squad.ok);
   return { squad, tier: top - 1 };

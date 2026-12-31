@@ -7,7 +7,7 @@
  * - Rohstoffe und Zusatzbeute werden erst bei `gather_collect` gutgeschrieben, frühestens bei der Rückkehr, genau einmal.
  */
 import { SHIELD_WARNING, dropShieldForAttack, shieldRemainingMs } from '../shared/shieldRules.ts';
-import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
+import { ledgerMarchCapacity, marchSizeError } from '../shared/marchSize.ts';
 import type { EconomyLedgerDTO, GatherJobDTO } from '../shared/apiTypes.ts';
 import { TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
 import { heroRoleLabel, volcanoSquadPower, type SquadPower, type TroopCounts } from '../shared/combatPower.ts';
@@ -144,7 +144,7 @@ export function prepareHuntSquad(
   }
   if (TROOP_TYPES.every((t) => wanted[t] === 0)) return { ok: false, code: 'no_troops', error: 'Wähle mindestens 1 Soldaten.' };
   const companion = activeCompanion(ledger.companions, nowMs);
-  const limit = withCompanionCapacity(marchCapacity(heroIds, ledger.heroes ?? {}, (id) => ledger.inputs.completedTechs.includes(id)), companion?.bonus);
+  const limit = withCompanionCapacity(ledgerMarchCapacity(ledger, heroIds), companion?.bonus);
   if (TROOP_TYPES.reduce((a, t) => a + wanted[t], 0) > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
   const squad = evaluateHuntSquad(ledger, heroIds, wanted, species, companionAttackPct(companion?.bonus, 'dinos'));
   if (!squad.ok) return squad;
@@ -193,7 +193,7 @@ export function prepareSquad(
   const soldiers = TROOP_TYPES.reduce((a, t) => a + wanted[t], 0);
   if (ids.length === 0 && soldiers === 0) return { ok: false, code: 'no_squad', error: 'Wähle mindestens einen Helden oder Soldaten.' };
   const companion = activeCompanion(ledger.companions, nowMs);
-  const limit = withCompanionCapacity(marchCapacity(ids, heroes, (id) => ledger.inputs.completedTechs.includes(id)), companion?.bonus);
+  const limit = withCompanionCapacity(ledgerMarchCapacity(ledger, ids), companion?.bonus);
   if (soldiers > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
 
   const travelSec = Math.max(MIN_GATHER_TRAVEL_SEC, Math.min(MAX_GATHER_TRAVEL_SEC, Math.floor(num(req.travelSec, MIN_GATHER_TRAVEL_SEC))));

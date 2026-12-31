@@ -7,7 +7,7 @@ import { sanitizeRallyTroops, type RallyDTO, type RallyParticipantDTO, type Rall
 import { TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
 import { homeTroops, squadLossFactor, troopBonusPct, volcanoBonusPct } from './economyCombat.ts';
 import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
-import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
+import { ledgerMarchCapacity, marchSizeError } from '../shared/marchSize.ts';
 import { MAX_SQUAD_HEROES } from '../shared/combatPower.ts';
 import { settledAtBattle } from '../shared/rallyJoin.ts';
 import { rallyHeroInfo, type RallyHeroInfo } from '../shared/rallyHeroes.ts';
@@ -52,7 +52,7 @@ export type RallySquadCheck = ({ ok: true; companion?: CompanionMarchDTO; troops
 
 /** Wie viele Soldaten dieser Trupp mitnehmen kann; richtet sich nach den mitgeschickten Helden. */
 export const squadLimit = (ledger: EconomyLedgerDTO, heroIds: readonly string[], nowMs: number): number =>
-  withCompanionCapacity(marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id))), activeCompanion(ledger.companions, nowMs)?.bonus);
+  withCompanionCapacity(ledgerMarchCapacity(ledger, heroIds), activeCompanion(ledger.companions, nowMs)?.bonus);
 
 export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown, reserved: Reservation, target: RallyTargetDTO, heroIdsRaw: unknown = [], nowMs = Date.now()): RallySquadCheck {
   if (!ledger.troops) return { ok: false, code: 'no_ledger_data', error: 'Truppen sind noch nicht abgeglichen.' };

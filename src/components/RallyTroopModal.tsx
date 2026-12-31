@@ -88,7 +88,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
   const toggleHero = (id: string) =>
     setHeroIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < MAX_SQUAD_HEROES ? [...prev, id] : prev));
   const companion = useCompanion();
-  const marchLimit = withCompanionCapacity(marchCapacity(heroIds, troopSnapshot.heroState, (id) => troopSnapshot.completedTechs.includes(id)), companion?.bonus);
+  const marchLimit = withCompanionCapacity(marchCapacity(heroIds, troopSnapshot.heroState, (id) => troopSnapshot.completedTechs.includes(id), troopSnapshot.tavernLevel), companion?.bonus);
 
   const remainingCapacity = useMemo(() => {
     // Eigener Anteil nach Marschgröße; insgesamt so viel, wie die Rallye noch fasst

@@ -33,7 +33,7 @@ export { MAX_LEVEL, maxLevelOf, FREE_FINISH_SEC, BASE_BUILD_SECONDS, calcBuildin
 // SF 2: Krankenzelt, Friedhof (sowie Werkstatt/Forschungszelt & Marktplatz)
 // SF 3: Heldenhöhle & Barrikade (Barrikade exklusiv erst ab SF 3)
 // SF 4: Dinoreiter-Gehege & Späher-Posten (+ Weltkarte & Wildnis)
-// SF 5: Steinschleuderer-Lager & Keulenschwinger-Arena
+// SF 5: Steinschleuderer-Lager, Keulenschwinger-Arena & Taverne
 // SF 6: Allianz-Fenster
 // SF 15: Stall (Begleiter)
 export const BUILDING_UNLOCK_BONFIRE_LEVEL = Object.freeze({
@@ -53,6 +53,7 @@ export const BUILDING_UNLOCK_BONFIRE_LEVEL = Object.freeze({
   scout: 4,
   slinger: 5,
   clubman: 5,
+  tavern: 5,
   stable: STABLE_BONFIRE[0],
 });
 
@@ -237,6 +238,14 @@ const BUILDING_UI = {
     desc: 'Der Stallmeister wirbt hier Begleiter an, trainiert sie und rüstet sie aus. Der gewählte Begleiter wirkt auf alle deine Märsche und verteidigt dein Dorf mit.',
     pos: { x: 80.0, y: 14.0 },
   },
+  tavern: {
+    id: 'tavern',
+    name: 'Die Taverne',
+    shortName: 'Taverne',
+    role: 'Marsch- und Rallye-Größe',
+    desc: 'Am großen Kessel schließen sich Krieger deinen Zügen an. Jede Stufe vergrößert deine Märsche und die Rallyes, die du startest.',
+    pos: { x: 20.0, y: 14.0 },
+  },
 };
 
 function mergeBuildingDefs(ui) {
@@ -267,6 +276,7 @@ export const BUILDING_ORDER = [
   'warehouse',
   'barricade',
   'stable',
+  'tavern',
 ];
 
 /**

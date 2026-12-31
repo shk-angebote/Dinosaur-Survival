@@ -2,7 +2,7 @@
  * Vulkan-Angriff: Der Server prüft den Trupp gegen sein Buch und rechnet die Kampfkraft selbst. Reine Funktionen.
  */
 import { activeCompanion, companionAttackPct, withCompanionCapacity } from '../shared/companionRules.ts';
-import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
+import { ledgerMarchCapacity, marchSizeError } from '../shared/marchSize.ts';
 import { garrisonContributions } from '../shared/volcanoGarrison.ts';
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
 import { MAX_SQUAD_HEROES, volcanoSquadPower, type TroopCounts } from '../shared/combatPower.ts';
@@ -49,7 +49,7 @@ export function evaluateVolcanoSquad(
     return { ok: false, code: 'no_squad', error: 'Wähle mindestens einen Helden oder Soldaten.' };
   }
   const companion = activeCompanion(ledger.companions, nowMs)?.bonus;
-  const limit = withCompanionCapacity(marchCapacity(ids, ledger.heroes, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id))), companion);
+  const limit = withCompanionCapacity(ledgerMarchCapacity(ledger, ids), companion);
   if (TROOP_TYPES.reduce((a, t) => a + troops[t], 0) > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
   return { ok: true, heroIds: ids, troops, power: volcanoSquadPower(ids, troops, ledger.heroes, ledger.gear, volcanoBonusPct(ledger) + companionAttackPct(companion, 'fortress'), isRuler, ledger.inputs?.completedTechs, ledger.troops.tiers) };
 }

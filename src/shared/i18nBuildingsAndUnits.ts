@@ -88,6 +88,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       workerLabel: 'Bestienmeister',
       workerDesc: '',
     },
+    tavern: {
+      name: 'Die Taverne',
+      shortName: 'Taverne',
+      role: 'Marsch- und Rallye-Größe',
+      desc: 'Am großen Kessel schließen sich Krieger deinen Zügen an. Jede Stufe vergrößert deine Märsche und die Rallyes, die du startest.',
+      workerLabel: '',
+      workerDesc: '',
+    },
     stable: {
       name: 'Der Stall',
       shortName: 'Stall',
@@ -224,6 +232,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Heavy Cavalry (T1–T8)',
       desc: 'Tames wild Raptors, Stegosaurs, and T-Rex beasts (Tier I–VIII). Enables training and promotion of Dino Riders.',
       workerLabel: 'Beastmasters',
+      workerDesc: '',
+    },
+    tavern: {
+      name: 'The Tavern',
+      shortName: 'Tavern',
+      role: 'March and rally size',
+      desc: 'Warriors gather around the great cauldron and join your campaigns. Each level increases your march size and the size of rallies you start.',
+      workerLabel: '',
       workerDesc: '',
     },
     stable: {
@@ -364,6 +380,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       workerLabel: 'Canavar Ustaları',
       workerDesc: '',
     },
+    tavern: {
+      name: 'Taverna',
+      shortName: 'Taverna',
+      role: 'Yürüyüş ve akın büyüklüğü',
+      desc: 'Büyük kazanın başında savaşçılar seferlerine katılır. Her seviye yürüyüşlerini ve başlattığın akınları büyütür.',
+      workerLabel: '',
+      workerDesc: '',
+    },
     stable: {
       name: 'Ahır',
       shortName: 'Ahır',
@@ -500,6 +524,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Cavalerie Lourde (T1–T8)',
       desc: 'Dompte Raptors, Stégosaures et T-Rex sauvages (Rang I–VIII). Permet l’entraînement et la promotion des Chevaucheurs de dino.',
       workerLabel: 'Maîtres des Bêtes',
+      workerDesc: '',
+    },
+    tavern: {
+      name: 'La taverne',
+      shortName: 'Taverne',
+      role: 'Taille des marches et ralliements',
+      desc: 'Autour du grand chaudron, des guerriers rejoignent tes expéditions. Chaque niveau agrandit tes marches et les ralliements que tu lances.',
+      workerLabel: '',
       workerDesc: '',
     },
     stable: {
@@ -640,6 +672,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       workerLabel: 'Poskramiacze Bestii',
       workerDesc: '',
     },
+    tavern: {
+      name: 'Tawerna',
+      shortName: 'Tawerna',
+      role: 'Wielkość marszu i rajdu',
+      desc: 'Przy wielkim kotle wojownicy dołączają do twoich wypraw. Każdy poziom zwiększa twoje marsze i rajdy, które rozpoczynasz.',
+      workerLabel: '',
+      workerDesc: '',
+    },
     stable: {
       name: 'Stajnia',
       shortName: 'Stajnia',
@@ -776,6 +816,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Zware Cavalerie (T1–T8)',
       desc: 'Temt wilde Raptors, Stegosauriërs en T-Rex-beesten (Rang I–VIII). Maakt training en promotie van Dinoruiters mogelijk.',
       workerLabel: 'Beestenmeesters',
+      workerDesc: '',
+    },
+    tavern: {
+      name: 'De taverne',
+      shortName: 'Taverne',
+      role: 'Mars- en rallygrootte',
+      desc: 'Bij de grote ketel sluiten krijgers zich aan bij je tochten. Elk niveau vergroot je marsen en de rally’s die je start.',
+      workerLabel: '',
       workerDesc: '',
     },
     stable: {
@@ -916,6 +964,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       workerLabel: '조련사',
       workerDesc: '',
     },
+    tavern: {
+      name: '선술집',
+      shortName: '선술집',
+      role: '행군 및 집결 규모',
+      desc: '커다란 가마솥 곁에서 전사들이 원정에 합류합니다. 레벨이 오를수록 행군과 직접 시작한 집결의 규모가 커집니다.',
+      workerLabel: '',
+      workerDesc: '',
+    },
     stable: {
       name: '우리',
       shortName: '우리',
@@ -1052,6 +1108,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '重装骑兵 (T1–T8)',
       desc: '驯服野生迅猛龙、剑龙与霸王龙巨兽（一阶至八阶）。可训练并晋升恐龙骑兵。',
       workerLabel: '驯兽师',
+      workerDesc: '',
+    },
+    tavern: {
+      name: '酒馆',
+      shortName: '酒馆',
+      role: '行军与集结规模',
+      desc: '战士们围着大锅加入你的远征。每一级都会扩大你的行军规模和你发起的集结规模。',
+      workerLabel: '',
       workerDesc: '',
     },
     stable: {

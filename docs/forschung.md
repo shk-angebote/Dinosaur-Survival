@@ -43,16 +43,20 @@ Die sieben alten Forschungen liegen als Einzelforschungen im Wirtschaftsbaum und
 | Kräuterkunde | +8 % Heiltempo |
 | Krankenlager | +10 % Betten im Krankenzelt |
 | Heerführung | +5 % Marschgröße |
-| Stammesruf | +26.000 Plätze in eigenen Rallyes |
+| Stammesruf | +50.000 Plätze in eigenen Rallyes |
+| Kriegszug | +6 % Marschgröße (nach Heerführung Stufe 5) |
+| Kriegstrommeln | +100.000 Plätze in eigenen Rallyes (nach Stammesruf Stufe 5) |
 | **Große Heerschar** (groß) | +25 % Marschgröße (nach Heerführung und Stammesruf Stufe 5) |
 | **Heilquellen** (groß) | +25 % Heiltempo und Betten (nach Kräuterkunde und Krankenlager Stufe 5) |
 
-**Marschgröße** (`src/shared/marchSize.ts`): Grundwert 300 ohne Helden, dazu je Held (höchstens 3)
-selten 300 (+6 je Heldenstufe), episch 500 (+10), legendär 800 (+16), jeder weitere Stern +10 %.
-Forschung bis +50 %. Gilt für Jagd, Sammeln und den eigenen Anteil an einer Rallye, nicht für den Vulkan.
+**Marschgröße** (`src/shared/marchSize.ts`): Grundwert 1.000 ohne Helden, dazu je Held (höchstens 3)
+selten 600 (+60 je Heldenstufe), episch 1.000 (+100), legendär 1.600 (+160), jeder weitere Stern +10 %,
+dazu die Taverne (Stufe 25: +86.250). Darauf Forschung bis +80 % und Begleiter bis +12 %.
+Alles auf Maximum: rund 256.000. Gilt für Jagd, Sammeln und den eigenen Anteil an einer Rallye, nicht für den Vulkan.
 Rallyes haben keine Heldenauswahl: es zählen die drei stärksten Helden, die nicht unterwegs sind.
 
-**Rallye-Größe:** Start 20.000, durch „Stammesruf“ bis 150.000.
+**Rallye-Größe:** Start 50.000, Taverne bis +1.000.000, „Stammesruf“ bis +250.000, „Kriegstrommeln“ bis +500.000,
+zusammen 1.800.000. Die Taverne gibt es ab Signalfeuer 5, ihre Werte stehen in `TAVERN` (`marchSize.ts`).
 
 ## Etappe 3: Schlacht (umgesetzt)
 
@@ -89,7 +93,7 @@ Zweiter Preis der Forschung (`src/shared/volcanicAsh.ts`). Liegt als Gegenstand 
 |---|---|---|---|---|---|---|
 | Asche | 0 | 5 | 15 | 40 | 80 | 300 |
 
-Zusammen 5.160. Die sieben alten Forschungen kosten keine Asche.
+Zusammen 5.440. Die sieben alten Forschungen kosten keine Asche.
 
 **Quellen:** Auto-Idle der Erkundung (0,3 + 0,006 je besiegter Stufe pro Stunde, höchstens 12 Stunden,
 angefangene Asche bleibt stehen) und Expeditionen (Raptorennest 15 % auf 1, Mammutfriedhof 50 % auf 1,

@@ -798,5 +798,9 @@
  "„Ab Tag“ zählt ab dem Start der Welt. Ein besiegter Boss taucht nach {0} an einer anderen Stelle wieder auf.": "„Od dnia” liczy się od startu świata. Pokonany boss pojawia się w innym miejscu po {0}.",
  "„Bauen“, „Forschen“ und „Marsch“ zeigen, um wie viel das Tempo steigt.": "„Budowa”, „Badania” i „Marsz” pokazują, o ile jest szybciej.",
  "„Bonus für alle“ heißt: mehr Rohstoffe, schnellere Ausbildung und schnellere Heilung für jedes Mitglied. „Verteidigung“ gilt für die Besatzungen eurer Bauwerke.": "„Premia dla wszystkich” to więcej surowców, szybsze szkolenie i szybsze leczenie dla każdego członka. „Obrona” dotyczy załóg w waszych budowlach.",
- "„Gratis ab“: Ist höchstens so viel Zeit übrig, stellst du Bauten, Forschungen und Heilungen kostenlos fertig.": "„Za darmo od”: gdy zostało najwyżej tyle czasu, kończysz budowę, badania i leczenie za darmo."
+ "„Gratis ab“: Ist höchstens so viel Zeit übrig, stellst du Bauten, Forschungen und Heilungen kostenlos fertig.": "„Za darmo od”: gdy zostało najwyżej tyle czasu, kończysz budowę, badania i leczenie za darmo.",
+ "Vergrößert deine Märsche und die Rallyes, die du startest.": "Zwiększa twoje marsze i rajdy, które rozpoczynasz.",
+ "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "Przy marszach badania i towarzysze dodają jeszcze procent.",
+ "Soldaten je Marsch": "Żołnierze na marsz",
+ "Plätze je Rallye": "Miejsca na rajd"
 }

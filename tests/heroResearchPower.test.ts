@@ -14,13 +14,13 @@ const { heroShare, gearShare, techPower, researchPower, playerPower } = rules;
 const maxHero = (extra = {}) => ({ unlocked: true, level: MAX_HERO_LEVEL, stars: 5, starTier: 0, shards: 0, skills: { pvp: [6, 6, 6], pve: [6, 6, 6] }, ...extra });
 const near = (value: number, target: number) => assert.ok(Math.abs(value - target) < target * 0.03, `${value} statt rund ${target}`);
 
-test('Voll ausgebaut: Helden rund 5 Mio., Ausrüstung rund 3 Mio., Forschung rund 3 Mio.', () => {
+test('Voll ausgebaut: Helden rund 5 Mio., Ausrüstung rund 3 Mio., Forschung rund 3,2 Mio.', () => {
   const equipped = Object.fromEntries(GEAR_SLOT_KEYS.map((s) => [s, 'g']));
   const heroes = Object.fromEntries(Object.keys(HERO_ROSTER).map((id) => [id, maxHero({ equipped })]));
   const p = playerPower({ buildings: {}, heroes, gear: { g: { rarity: 'gold', level: GEAR_MAX_LEVEL } }, research: { completed: Object.keys(RESEARCH_RULES) } } as never);
   near(p.heroes, 5_000_000);
   near(p.heroGear, 3_000_000);
-  near(p.research, 3_000_000);
+  near(p.research, 3_200_000);
   assert.equal(p.total, p.heroes + p.heroGear + p.research);
 });
 
