@@ -30,8 +30,6 @@ Auto
 Auto · Überheizt
 12 Kampfkraft
 12 Kampfkraft · Gesperrt
-−25 % sofort (−1 Std.) · 2× angewendet
-−25 % sofort (−1 Std.)
 Visueller Heilungsprozess
 1 Soldat wurde beim Gefecht an der Vulkan-Zitadelle verletzt und wartet auf Behandlung.
 12 Soldaten wurden beim Gefecht an der Vulkan-Zitadelle verletzt und warten auf Behandlung.

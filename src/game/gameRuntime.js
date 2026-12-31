@@ -3258,7 +3258,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 startedAt: h.startedAt,
                 endsAt: h.endsAt,
                 baseDurationMs: h.baseDurationMs,
-                herbalUsedCount: h.herbalUsed,
                 createdAt: old.createdAt || h.startedAt
               };
               changed = true;
@@ -5746,8 +5745,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             createdAt: now,
             startedAt: now,
             endsAt: now + baseDurationMs,
-            baseDurationMs,
-            herbalUsedCount: 0
+            baseDurationMs
           };
           SoundFX.play('build');
           showToast(
@@ -5759,180 +5757,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           saveState();
           renderAll();
           if (openSheet) renderSheet();
-        }
-
-        function getHerbalMedicineOptions(ah) {
-          const healing = ah || state.activeHealing;
-          const totalCount = Math.max(1, Number(healing?.totalCount || 1));
-          const baseMs = Math.max(
-            1000,
-            Number(healing?.baseDurationMs || (healing ? healing.endsAt - healing.startedAt : 1000))
-          );
-          const herbalCalc = HealRules.calcHerbal(totalCount, baseMs);
-          const cutSec = Math.max(1, Math.round(herbalCalc.cutMs / 1000));
-          const meatCost = herbalCalc.cost.meat;
-          const furCost = herbalCalc.cost.fur;
-          const bonesCost = herbalCalc.cost.bones;
-
-          const meatHave = Math.floor(Number(state?.resources?.meat || 0));
-          const furHave = Math.floor(Number(state?.resources?.fur || 0));
-          const bonesHave = Math.floor(Number(state?.inventory?.bones || 0));
-
-          return {
-            cutMs: herbalCalc.cutMs,
-            cutSec,
-            options: [
-              {
-                id: 'meat',
-                label: 'Fleisch',
-                tier: 'Vorrat',
-                cost: meatCost,
-                have: meatHave,
-                unitLabel: 'Fleisch',
-                canAfford: meatHave >= meatCost
-              },
-              {
-                id: 'fur',
-                label: 'Fell',
-                tier: 'Selten',
-                cost: furCost,
-                have: furHave,
-                unitLabel: 'Fell',
-                canAfford: furHave >= furCost
-              },
-              {
-                id: 'bones',
-                label: 'Urzeit-Knochen',
-                tier: 'Selten',
-                cost: bonesCost,
-                have: bonesHave,
-                unitLabel: bonesCost === 1 ? 'Knochen' : 'Knochen',
-                canAfford: bonesHave >= bonesCost
-              }
-            ]
-          };
-        }
-
-        function applyHerbalMedicine(paymentId) {
-          if (!state.activeHealing) {
-            SoundFX.play('error');
-            showToast('Derzeit läuft keine Heilung im Krankenzelt.', 'warn');
-            return;
-          }
-          const ah = state.activeHealing;
-          const now = gameNow();
-          if (now >= ah.endsAt && isServerManaged()) {
-            requestServerSyncSoon();
-            return;
-          }
-          if (now >= ah.endsAt) {
-            const doneNow = finishActiveHealing();
-            if (doneNow) {
-              SoundFX.play('complete');
-              showToast(`${fmtInt(doneNow.totalCount)} Einheiten sind vollständig genesen!`, 'ok');
-              saveState();
-              renderAll();
-              if (openSheet) renderSheet();
-            }
-            return;
-          }
-
-          const herbal = getHerbalMedicineOptions(ah);
-          const opt = herbal.options.find((o) => o.id === paymentId);
-          if (!opt) return;
-
-          if (!opt.canAfford) {
-            SoundFX.play('error');
-            showToast(`Nicht genug ${opt.label} für Kräutermedizin (${fmtNum(opt.have)} / ${fmtNum(opt.cost)}).`, 'err');
-            return;
-          }
-
-          if (isServerManaged()) {
-            if (buildCommandBusy) return;
-            buildCommandBusy = true;
-            runServerCommand({ type: 'troop_heal_herbal', paymentId: opt.id }, (resp) => {
-              if (!resp.ok) return;
-              if (opt.id === 'bones') {
-                if (!state.inventory) state.inventory = {};
-                state.inventory.bones = Math.max(0, Number(state.inventory.bones || 0) - opt.cost);
-              } else {
-                state.resources[opt.id] = Math.max(0, Number(state.resources[opt.id] || 0) - opt.cost);
-              }
-              applyServerEconomy(resp);
-            })
-              .then((resp) => {
-                if (resp.ok) {
-                  SoundFX.play('stoke');
-                  showToast(`Kräutermedizin (${fmtNum(opt.cost)} ${opt.unitLabel}): Heilzeit sofort um 25 % verkürzt!`, 'ok');
-                  saveState();
-                  renderAll();
-                  if (openSheet) renderSheet();
-                } else {
-                  SoundFX.play('error');
-                  showToast(describeCommandError(resp), 'err');
-                }
-              })
-              .finally(() => {
-                buildCommandBusy = false;
-              });
-            return;
-          }
-
-          if (opt.id === 'meat') {
-            state.resources.meat = Math.max(0, Number(state.resources.meat || 0) - opt.cost);
-          } else if (opt.id === 'fur') {
-            state.resources.fur = Math.max(0, Number(state.resources.fur || 0) - opt.cost);
-          } else if (opt.id === 'bones') {
-            if (!state.inventory) state.inventory = {};
-            state.inventory.bones = Math.max(0, Number(state.inventory.bones || 0) - opt.cost);
-          }
-
-          if (!ah.baseDurationMs) {
-            ah.baseDurationMs = Math.max(1000, ah.endsAt - ah.startedAt);
-          }
-          if (!ah.createdAt) {
-            ah.createdAt = ah.startedAt;
-          }
-
-          // Heilungsfortschritt sofort um 25 % der Gesamtdauer vorspulen
-          ah.startedAt -= herbal.cutMs;
-          ah.endsAt -= herbal.cutMs;
-          ah.herbalUsedCount = (ah.herbalUsedCount || 0) + 1;
-
-          if (now >= ah.endsAt) {
-            const done = finishActiveHealing();
-            SoundFX.play('complete');
-            if (done) {
-              showToast(
-                `Kräutermedizin (${fmtNum(opt.cost)} ${opt.unitLabel}) angewendet: Alle ${fmtInt(done.totalCount)} Soldaten sind sofort genesen!`,
-                'ok'
-              );
-            }
-            saveState();
-            renderAll();
-            if (openSheet) renderSheet();
-            if (typeof emitSnapshot === 'function') emitSnapshot();
-            return;
-          }
-
-          SoundFX.play('stoke');
-          showToast(
-            `Kräutermedizin (${fmtNum(opt.cost)} ${opt.unitLabel}): Heilzeit sofort um 25 % (−${fmtDuration(herbal.cutSec)}) verkürzt!`,
-            'ok'
-          );
-          saveState();
-          renderAll();
-          if (openSheet) renderSheet();
-          if (typeof emitSnapshot === 'function') emitSnapshot();
-
-          // Kurzer visueller Kräuter-Impuls auf der Lazarett-Bühne
-          const stageEl = document.querySelector('[data-infirmary-heal-stage="1"]');
-          if (stageEl) {
-            stageEl.classList.remove('is-herbal-boost');
-            void stageEl.offsetWidth;
-            stageEl.classList.add('is-herbal-boost');
-            setTimeout(() => stageEl.classList.remove('is-herbal-boost'), 950);
-          }
         }
 
         function finishActiveHealing() {
@@ -15182,29 +15006,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             }
           });
 
-          // Kräutermedizin-Buttons live aktualisieren
-          const herbal = getHerbalMedicineOptions(ah);
-          const herbalMetaEl = bodyEl.querySelector('[data-herbal-meta]');
-          if (herbalMetaEl) {
-            const used = ah.herbalUsedCount || 0;
-            herbalMetaEl.textContent =
-              used > 0
-                ? `−25 % sofort (−${fmtDuration(herbal.cutSec)}) · ${used}× angewendet`
-                : `−25 % sofort (−${fmtDuration(herbal.cutSec)})`;
-          }
-          for (const opt of herbal.options) {
-            const btn = bodyEl.querySelector(`[data-herbal-heal="${opt.id}"]`);
-            if (btn) {
-              btn.disabled = !opt.canAfford;
-              btn.classList.toggle('is-affordable', opt.canAfford);
-              btn.classList.toggle('is-short', !opt.canAfford);
-            }
-            const stockEl = bodyEl.querySelector(`[data-herbal-stock="${opt.id}"]`);
-            if (stockEl) {
-              stockEl.textContent = `${fmtNum(opt.have)} / ${fmtNum(opt.cost)}`;
-            }
-          }
-
           const freeWrap = bodyEl.querySelector('[data-heal-free-wrap]');
           if (freeWrap) {
             freeWrap.style.display = rem <= getFreeFinishSec() ? 'block' : 'none';
@@ -15336,50 +15137,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <div class="inf-heal-stage-text" data-heal-stage-text="1">${getInfirmaryHealingStageText(pct, isVolcanoHeal)}</div>
                 </div>
 
-                ${(() => {
-                  const herbal = getHerbalMedicineOptions(ah);
-                  const used = ah.herbalUsedCount || 0;
-                  return `
-                    <div class="inf-herbal-box" aria-label="Kräutermedizin zur Heilungsverkürzung">
-                      <div class="inf-herbal-head">
-                        <span class="inf-herbal-title">
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
-                            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
-                          </svg>
-                          <span>Kräutermedizin</span>
-                        </span>
-                        <span class="inf-herbal-meta mono" data-herbal-meta="1">${
-                          used > 0
-                            ? `−25 % sofort (−${fmtDuration(herbal.cutSec)}) · ${used}× angewendet`
-                            : `−25 % sofort (−${fmtDuration(herbal.cutSec)})`
-                        }</span>
-                      </div>
-                      <p class="inf-herbal-desc">Verabreiche Fleisch oder seltene Ressourcen, um die Heilung sofort um 25 % voranzutreiben.</p>
-                      <div class="inf-herbal-grid">
-                        ${herbal.options
-                          .map(
-                            (opt) => `
-                              <button
-                                type="button"
-                                class="inf-herbal-btn ${opt.canAfford ? 'is-affordable' : 'is-short'}"
-                                data-herbal-heal="${opt.id}"
-                                ${opt.canAfford ? '' : 'disabled'}
-                              >
-                                <span class="inf-herbal-btn-top">
-                                  <span class="inf-herbal-btn-name">${opt.label}</span>
-                                  <span class="inf-herbal-btn-tier">${opt.tier}</span>
-                                </span>
-                                <span class="inf-herbal-btn-cost mono" data-herbal-stock="${opt.id}">${fmtNum(opt.have)} / ${fmtNum(opt.cost)}</span>
-                              </button>
-                            `
-                          )
-                          .join('')}
-                      </div>
-                    </div>
-                  `;
-                })()}
-
                 <div style="margin-top:10px;">
                   <button type="button" class="speedup-open-btn" data-open-speedup="heal">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
@@ -15463,7 +15220,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   ${canAfford(plan.cost) ? `Alle ${fmtInt(plan.total)} Einheiten heilen (${fmtDuration(plan.durationSec)})` : 'Ressourcen fehlen'}
                 </button>
                 <p class="info-line" style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">
-                  Tipp: Während die Heilung läuft, verkürzt Kräutermedizin (Fleisch, Fell oder Urzeit-Knochen) den Heilungsprozess sofort um 25 %.
+                  Tipp: Beschleuniger und Saphire verkürzen eine laufende Heilung.
                 </p>
               `;
             } else {
@@ -26500,11 +26257,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const freeHealBtn = e.target.closest('[data-free-heal]');
             if (freeHealBtn) {
               tryFreeFinishHealing();
-              return;
-            }
-            const herbalHealBtn = e.target.closest('[data-herbal-heal]');
-            if (herbalHealBtn) {
-              applyHerbalMedicine(herbalHealBtn.dataset.herbalHeal);
               return;
             }
             const reviveFallenBtn = e.target.closest('[data-revive-fallen]');

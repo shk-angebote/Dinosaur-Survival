@@ -298,9 +298,6 @@ Kennt verborgene Lavapfade für maximalen Marschtempo-Schub.
 Krankenzelt: 5 Einheiten mit 5 Saphiren sofort geheilt!
 Kriegsbemalung zum Aufwerten der 3 PvP-Fähigkeiten deiner Helden (bis Lv. 6). Fundort: Heldenhöhle & Wildnis.
 Kriegszug-Ausrüstung
-Kräutermedizin (5 5) angewendet: Alle 5 Soldaten sind sofort genesen!
-Kräutermedizin (5 5): Heilzeit sofort um 25 % (−5) verkürzt!
-Kräutermedizin (5 5): Heilzeit sofort um 25 % verkürzt!
 Lastenbündel
 Legendär
 Legt automatisch Holz nach, solange Vorrat besteht. Bestimmt das maximale Stufen-Limit aller Gebäude und lässt sich dauerhaft zwischen Normal- und Überheizmodus umschalten.
@@ -320,7 +317,6 @@ Mythischer Titanenkönig
 Nest-Plünderung
 Neuer Stamm am Großen Signalfeuer gegründet.
 Nicht erlaubt.
-Nicht genug 5 für Kräutermedizin (5 / 5).
 Nicht genügend Ressourcen für die Heilung.
 Nicht genügend Ressourcen für diese Ausbildungsmenge.
 Nicht genügend Ressourcen für diesen Ausbau.

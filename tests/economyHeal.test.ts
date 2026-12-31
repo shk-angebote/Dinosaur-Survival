@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { executeEconomyCommand } from '../src/server/economyCommands.ts';
 import { reconcileEconomy, sanitizeLedger } from '../src/server/economyAuthority.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
-import { calcHealing, calcHerbal, calcInfirmaryCapacity, graveyardRevivePerTotem } from '../src/shared/healRules.ts';
+import { calcHealing, calcInfirmaryCapacity, graveyardRevivePerTotem } from '../src/shared/healRules.ts';
 import { calcInfirmaryCapacity as fromVillage } from '../src/game/villageBuildings.js';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
 
@@ -66,7 +66,6 @@ test('Regeln: Kapazität stimmt mit dem Dorf-Code überein, Kosten und Dauer', (
   assert.equal(calcInfirmaryCapacity(3), 1154);
   assert.equal(calcHealing(0, 3, 0).durationSec, 0);
   assert.ok(calcHealing(36, 3, 2).durationSec < h.durationSec, 'Arbeiter beschleunigen');
-  assert.equal(calcHerbal(36, 100_000).cutMs, 25_000);
   assert.equal(graveyardRevivePerTotem(2), 11);
   assert.equal(graveyardRevivePerTotem(0), 0);
 });
@@ -122,7 +121,7 @@ test('Browser kann Heilung nicht vorzeitig abschließen: Truppen nur nach Ablauf
   assert.equal(cheat.response.troopCorrections.slinger[1], -30);
 });
 
-test('Heilung: kostenlos fertig nur bei kleinem Rest, Kräutermedizin, Beschleuniger, Saphire', () => {
+test('Heilung: kostenlos fertig nur bei kleinem Rest, sonst nur Beschleuniger und Saphire', () => {
   const l = wounded();
   const s = cmd(l, { type: 'troop_heal_start', injured: { slinger: 30, clubman: 6 } });
   const ends = s.ledger.troops.heal.endsAt;
@@ -130,17 +129,10 @@ test('Heilung: kostenlos fertig nur bei kleinem Rest, Kräutermedizin, Beschleun
   const free = cmd(s.ledger, { type: 'troop_heal_finish_free' }, ends - 10_000);
   assert.equal(free.response.completedHealing.length, 1);
 
-  const h = cmd(s.ledger, { type: 'troop_heal_herbal', paymentId: 'meat' }, T0 + 2000);
-  assert.equal(h.response.ok, true);
-  const calcH = calcHerbal(36, s.ledger.troops.heal.baseDurationMs);
-  assert.equal(h.ledger.troops.heal.endsAt, ends - calcH.cutMs);
-  assert.equal(h.ledger.troops.heal.herbalUsed, 1);
-  assert.equal(cmd(s.ledger, { type: 'troop_heal_herbal', paymentId: 'gold' }, T0 + 2000).response.code, 'invalid_payment');
-  const bones = cmd(s.ledger, { type: 'troop_heal_herbal', paymentId: 'bones' }, T0 + 2000);
-  assert.equal(bones.ledger.inventory.bones, 5 - calcH.cost.bones);
-  const noBones = wounded({ inventory: { bones: 0 } });
-  const s2 = cmd(noBones, { type: 'troop_heal_start', injured: { slinger: 30 } });
-  assert.equal(cmd(s2.ledger, { type: 'troop_heal_herbal', paymentId: 'bones' }, T0 + 2000).response.code, 'cost');
+  // Rohstoffe kürzen keine laufende Heilung mehr (Kräutermedizin entfernt); alte Browser bekommen eine Absage.
+  const old = cmd(s.ledger, { type: 'troop_heal_herbal', paymentId: 'meat' } as any, T0 + 2000);
+  assert.equal(old.response.ok, false);
+  assert.equal((old.ledger ?? s.ledger).troops.heal.endsAt, ends);
 
   const it = cmd(s.ledger, { type: 'troop_heal_speedup_item', itemId: 'speedup5m' }, T0 + 2000);
   assert.equal(it.ledger.inventory.speedup5m, 2);
@@ -189,7 +181,7 @@ test('Übernahme einer schon laufenden Heilung und Speichern/Laden', () => {
   const now = T0;
   const a: any = reconcileEconomy(undefined, blob({ activeHealing: { troops: { slinger: 7, clubman: 0, dinorider: 0 }, totalCount: 7, startedAt: now - 1000, endsAt: now + 90_000, baseDurationMs: 91_000, herbalUsedCount: 1 } }), [], UID, now, { authoritative: true });
   assert.equal(a.ledger.troops.heal.total, 7);
-  assert.equal(a.ledger.troops.heal.herbalUsed, 1);
+  assert.equal('herbalUsed' in a.ledger.troops.heal, false, 'alter Zähler fällt weg');
   const back = sanitizeLedger(JSON.parse(JSON.stringify(a.ledger)));
   assert.deepEqual(back!.troops!.heal, a.ledger.troops.heal);
 });

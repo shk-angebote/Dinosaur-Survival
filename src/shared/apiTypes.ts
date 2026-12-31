@@ -406,7 +406,6 @@ export interface HealJobDTO {
   startedAt: number;
   endsAt: number;
   baseDurationMs: number;
-  herbalUsed: number;
 }
 
 export interface CompletedHealingDTO {
@@ -475,7 +474,6 @@ export type EconomyCommandType =
   | 'troop_speedup_sapphires'
   | 'troop_heal_start'
   | 'troop_heal_finish_free'
-  | 'troop_heal_herbal'
   | 'troop_heal_speedup_item'
   | 'troop_heal_speedup_sapphires'
   | 'speedup_all'
@@ -566,8 +564,6 @@ export interface EconomyCommandRequest {
   injured?: Record<string, number>;
   /** Nur troop_revive: gewünschte Wiederbelebungen je Truppentyp. */
   revive?: Record<string, number>;
-  /** Nur troop_heal_herbal: meat, fur oder bones. */
-  paymentId?: string;
   /** Nur gift_redeem. */
   code?: string;
   /** expedition_start: Ziel. expedition_collect: Kennung. */

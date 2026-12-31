@@ -177,7 +177,6 @@ export function sanitizeHealJob(raw: unknown): HealJobDTO | null {
   const endsAt = Number(r.endsAt);
   if (total <= 0 || !Number.isFinite(startedAt) || !Number.isFinite(endsAt)) return null;
   const base = Number(r.baseDurationMs);
-  const herbal = Math.floor(Number(r.herbalUsed ?? r.herbalUsedCount));
   return {
     troops,
     byTier,
@@ -185,7 +184,6 @@ export function sanitizeHealJob(raw: unknown): HealJobDTO | null {
     startedAt,
     endsAt,
     baseDurationMs: Number.isFinite(base) && base > 0 ? base : Math.max(1000, endsAt - startedAt),
-    herbalUsed: Number.isFinite(herbal) && herbal > 0 ? herbal : 0,
   };
 }
 

@@ -91,7 +91,7 @@ import { RALLY_AUTO_MS, sanitizeRallyAuto } from '../shared/rallyAuto.ts';
 import { WEEKLY_SUPPLY, activeCompanion, companionAttackPct } from '../shared/companionRules.ts';
 import { addItems, runCompanionCommand, stableSupply } from './economyCompanions.ts';
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
-import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
+import { calcHealing, graveyardRevivePerTotem } from '../shared/healRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
 import { addPlayDrop, expeditionDrop } from '../shared/playDrops.ts';
 import { weekIndex, weeklyBump, weeklyClaim, weeklyReward } from '../shared/weeklyRules.ts';
@@ -830,7 +830,6 @@ function runEconomyCommand(
   if (
     command.type === 'troop_heal_start' ||
     command.type === 'troop_heal_finish_free' ||
-    command.type === 'troop_heal_herbal' ||
     command.type === 'troop_heal_speedup_item' ||
     command.type === 'troop_heal_speedup_sapphires' ||
     command.type === 'troop_revive'
@@ -897,7 +896,6 @@ function runEconomyCommand(
         startedAt: nowMs,
         endsAt: nowMs + calc.durationSec * 1000,
         baseDurationMs: calc.durationSec * 1000,
-        herbalUsed: 0,
       };
       return { ledger, response: { ...snapshot(ledger, completed, nowMs), trainedCount: total } };
     }
@@ -917,26 +915,6 @@ function runEconomyCommand(
       job.endsAt = nowMs;
       const f = finishNow();
       return { ledger: f.done.ledger, response: f.snap };
-    }
-
-    if (command.type === 'troop_heal_herbal') {
-      const pay = command.paymentId as HerbalId;
-      if (pay !== 'meat' && pay !== 'fur' && pay !== 'bones') return reject(ledger, completed, nowMs, 'invalid_payment', 'Ungültige Bezahlung.');
-      const herbal = calcHerbal(job.total, job.baseDurationMs);
-      const cost = herbal.cost[pay];
-      if (pay === 'bones') {
-        const have = ledger.inventory?.bones ?? 0;
-        if (!ledger.inventory || have < cost) return reject(ledger, completed, nowMs, 'cost', 'Nicht genug Knochen.');
-        ledger.inventory.bones = have - cost;
-      } else {
-        if ((ledger.resources[pay] ?? 0) + COST_TOLERANCE < cost) return reject(ledger, completed, nowMs, 'cost', 'Nicht genügend Ressourcen.');
-        ledger.resources[pay] = Math.max(0, ledger.resources[pay] - cost);
-      }
-      job.startedAt -= herbal.cutMs;
-      job.endsAt -= herbal.cutMs;
-      job.herbalUsed += 1;
-      const f = finishNow();
-      return { ledger: f.done.ledger, response: { ...f.snap, herbalCut: herbal.cutMs } as EconomyCommandResponse };
     }
 
     if (command.type === 'troop_heal_speedup_item') {

@@ -1,5 +1,5 @@
 /**
- * Heilung und Wiederbelebung (M4c): einzige Quelle für Kosten, Dauer, Kräutermedizin und Totem-Regeln.
+ * Heilung und Wiederbelebung (M4c): einzige Quelle für Kosten, Dauer und Totem-Regeln.
  * Browser (gameRuntime.js) und Server (economyCommands.ts) benutzen dieselben Funktionen.
  */
 import { MAX_LEVEL } from './buildingRules.ts';
@@ -29,22 +29,6 @@ export function calcHealing(total: number, infirmaryLevel: number, workers: numb
   const baseSec = t * 35;
   const durationSec = t <= 0 ? 0 : Math.max(65, Math.round((baseSec * (1 + utilization * 1.25)) / speedMult));
   return { cost, durationSec };
-}
-
-export type HerbalId = 'meat' | 'fur' | 'bones';
-
-/** Kräutermedizin: kürzt die Gesamtdauer um 25 %, bezahlt mit Fleisch, Fell oder Knochen. */
-export function calcHerbal(totalCount: number, baseDurationMs: number) {
-  const total = Math.max(1, Number(totalCount || 1));
-  const baseMs = Math.max(1000, Number(baseDurationMs || 1000));
-  return {
-    cutMs: Math.max(1000, Math.round(baseMs * 0.25)),
-    cost: {
-      meat: Math.max(25, Math.round(total * 6)),
-      fur: Math.max(12, Math.round(total * 3)),
-      bones: Math.max(1, Math.ceil(total / 15)),
-    } as Record<HerbalId, number>,
-  };
 }
 
 /** Wie viele Gefallene ein Schamanen-Totem je Friedhofsstufe wiederbelebt. */

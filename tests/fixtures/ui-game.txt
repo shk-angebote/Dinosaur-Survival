@@ -43,7 +43,6 @@ Sammeltrupp zurückgerufen.
 Späher-Kompass
 Grün
 Gewöhnl.
-Kräutermedizin zur Heilungsverkürzung
 Soldat wurde beim Gefecht an der Vulkan-Zitadelle verletzt und wartet auf Behandlung.
 Soldaten wurden beim Gefecht an der Vulkan-Zitadelle verletzt und warten auf Behandlung.
 Stärkste Einheiten (Dinoreiter → Keulenschwinger → Steinschleuderer) werden zuerst erweckt — oder wähle gezielt über das Totem-Ritual. Schamanen-Totems findest du als Beute bei der Dinojagd und kannst sie direkt im Inventar einsetzen.
