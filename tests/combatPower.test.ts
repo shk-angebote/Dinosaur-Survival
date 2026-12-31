@@ -136,16 +136,14 @@ test('Server-Kraft ignoriert Angaben der Anfrage: Erkundung rechnet aus dem Buch
   assert.equal(r.response.code, 'no_squad', 'erfundene Kraft hilft ohne Trupp nicht');
 });
 
-test('Erkundung mit echtem Trupp: Kraft stammt aus dem Buch', () => {
-  const l = first({ troopTiers: { slinger: { 1: 5000 }, clubman: {}, dinorider: {} }, heroes: {} });
+test('Erkundung mit echtem Trupp: Kraft stammt aus den Helden im Buch, Soldaten zählen nicht', () => {
+  const l = first({ troopTiers: { slinger: { 1: 5000 }, clubman: {}, dinorider: {} }, heroes: { zara: { unlocked: true, level: 10 } } });
   const squad = buildExplorationSquad(l, null)!;
-  assert.equal(squad.troops.slinger, 5000);
-  assert.equal(squad.power.total, 5000 * 14);
-  let wins = 0;
+  assert.deepEqual(squad.heroIds, ['zara']);
+  assert.equal(squad.power.troopBase, 0);
+  assert.equal(squad.power.total, heroPower('zara', l.heroes!.zara, l.gear));
   for (let i = 0; i < 20; i++) {
     const r: any = executeEconomyCommand(structuredClone(l), UID, { type: 'exploration_fight', squadPower: 1, heroes: [] } as any, {}, T0 + 1000);
-    assert.ok(r.response.ok, JSON.stringify(r.response));
-    if (r.response.explorationResult?.victory) wins++;
+    assert.equal(r.response.explorationResult?.victory, true, 'Der Held aus dem Buch (nicht die erfundene Kraft 1) bestimmt das Ergebnis');
   }
-  assert.equal(wins, 20, 'Der starke Trupp aus dem Buch (nicht die erfundene Kraft 1) bestimmt das Ergebnis');
 });

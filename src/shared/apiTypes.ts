@@ -1568,6 +1568,8 @@ export interface ExpeditionCollectedDTO {
 
 /** Stand der Erkundungs-Kampagne im Wirtschaftsbuch (M5 Etappe 2b). */
 export interface ExplorationStateDTO {
+  /** Durchgang (EXPLORATION_SEASON). Fehlt oder ist er älter, beginnt die Erkundung wieder bei Stufe 1. */
+  season?: number;
   highestCleared: number;
   idleSince: number;
   battles: number;

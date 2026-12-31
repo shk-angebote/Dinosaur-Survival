@@ -14,7 +14,7 @@ import type {
   ResourceKey,
   WorldSettlementDTO
 } from './apiTypes.ts';
-import { clampExplorationStage, getExplorationStage } from './explorationConfig.ts';
+import { clampExplorationStage, explorationWinChance, getExplorationStage } from './explorationConfig.ts';
 import { TILE_BLOCKED, TILE_FREE, TILE_OCCUPIED, getStaticWorldTileState } from './worldDinos.ts';
 import { buildHuntRounds } from './huntRounds.ts';
 import { huntWinChance } from './huntRules.ts';
@@ -187,7 +187,11 @@ export function findFree2x2Spot(
 
 export const findFree6x6Spot = findFree2x2Spot;
 
-export function resolveAuthoritativeDinoHunt(req: DinoHuntCombatRequest, serverTimeMs: number): DinoHuntCombatResponse {
+export function resolveAuthoritativeDinoHunt(
+  req: DinoHuntCombatRequest,
+  serverTimeMs: number,
+  winChance: (ratio: number) => number = huntWinChance
+): DinoHuntCombatResponse {
   const species = DINO_SPECIES_CONFIG.find((s) => s.id === req.speciesId) || DINO_SPECIES_CONFIG[0];
   const dinoLevel = Math.max(1, Math.min(MAX_LEVEL, Math.floor(req.dinoLevel || species.levelRange[0])));
   const overridePower = Number(req.dinoPowerOverride);
@@ -198,7 +202,7 @@ export function resolveAuthoritativeDinoHunt(req: DinoHuntCombatRequest, serverT
   const dinoName = typeof req.dinoNameOverride === 'string' && req.dinoNameOverride ? req.dinoNameOverride : species.name;
   const squadPower = Math.max(1, Math.round(req.squadPower || 1));
   const ratio = squadPower / Math.max(1, dinoPower);
-  const victory = Math.random() < huntWinChance(ratio);
+  const victory = Math.random() < winChance(ratio);
 
   const troopsSent = {
     slinger: Math.max(0, Math.floor(req.troops?.slinger || 0)),
@@ -286,7 +290,8 @@ export function resolveExplorationBattle(req: ExplorationBattleRequest, serverTi
       dinoPowerOverride: info.enemyPower,
       dinoNameOverride: info.enemyName
     },
-    serverTimeMs
+    serverTimeMs,
+    explorationWinChance
   );
   return {
     battleId: result.battleId.replace('battle_', 'explore_'),

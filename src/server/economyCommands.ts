@@ -1211,8 +1211,8 @@ function runEconomyCommand(
     const stage = ex.highestCleared + 1;
     // Aufgabe 10 A: Der Trupp und seine Kraft kommen aus dem Buch, nicht aus der Anfrage.
     const stageInfo = getExplorationStage(stage);
-    const squad = buildExplorationSquad(ledger, { id: stageInfo.speciesId, counterRole: stageInfo.counterRole }, freeTroops(ledger, ctx.reserved), awayHeroes(ledger, ctx.reserved), companionAttackPct(activeCompanion(ledger.companions, nowMs)?.bonus, 'dinos'));
-    if (!squad || squad.power.total < 1) return reject(ledger, completed, nowMs, 'no_squad', 'Kein Trupp verfügbar.');
+    const squad = buildExplorationSquad(ledger, { id: stageInfo.speciesId, counterRole: stageInfo.counterRole }, awayHeroes(ledger, ctx.reserved), companionAttackPct(activeCompanion(ledger.companions, nowMs)?.bonus, 'dinos'));
+    if (!squad || squad.power.total < 1) return reject(ledger, completed, nowMs, 'no_squad', 'Kein freier Held für die Erkundung.');
     const clientHeroes = Array.isArray(command.heroes) ? command.heroes : [];
     const heroInputs = squad.heroIds.map((hid) => {
       const shown = clientHeroes.find((x) => x && x.id === hid);

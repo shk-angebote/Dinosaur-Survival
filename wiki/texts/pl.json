@@ -812,5 +812,10 @@
  "In eine Rallye passen {0} Soldaten. Taverne und Forschung des Starters erhöhen das auf bis zu {1}.": "Do rajdu wchodzi {0} żołnierzy. Tawerna i badania osoby, która go zaczęła, zwiększają to do {1}.",
  "Jeder Kräuterheiler erhöht das Grundtempo um 15 Prozentpunkte. Jede Ausbaustufe macht die Heilung noch viel schneller, siehe Tabelle.": "Każdy zielarz zwiększa tempo podstawowe o 15 punktów procentowych. Każdy poziom budynku przyspiesza leczenie jeszcze bardziej, patrz tabela.",
  "Mit dem Autobeitritt gehen deine Trupps {0} Stunden lang von allein zu Rallyes gegen Boss-Dinos und den Dodo, auch wenn das Spiel geschlossen ist. Du wählst, wie viele Trupps gehen, ob Helden mitgehen und wie viele Soldaten zu Hause bleiben.": "Z automatycznym dołączaniem twoje oddziały przez {0} godzin same dołączają do rajdów na bossy i Dodo, nawet gdy gra jest zamknięta. Wybierasz, ile oddziałów rusza, czy idą bohaterowie i ilu żołnierzy zostaje w domu.",
- "Taverne": "Tawerna"
+ "Taverne": "Tawerna",
+ "In der Erkundung (im Spiel unter Wildnis) kämpfen nur Helden, aus jeder Kampfart dein stärkster. Soldaten zählen dort nicht. Stufen, Sterne, Fähigkeiten, Ausrüstung, Forschung und Begleiter machen den Trupp stärker.": "W zwiadzie (w grze w zakładce Dzicz) walczą tylko bohaterowie, najsilniejszy z każdego typu walki. Żołnierze się tam nie liczą. Poziomy, gwiazdki, umiejętności, wyposażenie, badania i towarzysze wzmacniają oddział.",
+ "Es gibt {0} Stufen. Jeder erste Sieg bringt eine Belohnung, und mit jeder Stufe sammelt sich von selbst mehr Beute an, höchstens {1} Stunden lang. Die letzten Stufen sind mit den heutigen Helden noch nicht zu schaffen.": "Jest {0} etapów. Każde pierwsze zwycięstwo daje nagrodę, a z każdym etapem samo zbiera się więcej łupu, najwyżej przez {1} godzin. Ostatnich etapów nie da się jeszcze przejść z dzisiejszymi bohaterami.",
+ "Gegner der Erkundung": "Przeciwnicy w zwiadzie",
+ "Stufen, auf denen nur Helden kämpfen": "Etapy, na których walczą tylko bohaterowie",
+ "wildnis stufen gegner idle beute": "dzicz etapy wrogowie lup"
 }

@@ -3048,6 +3048,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (!resp || !state || !resp.exploration) return false;
           const e = resp.exploration;
           state.exploration = {
+            season: Number(e.season) || 0,
             highestCleared: Math.max(0, Math.floor(Number(e.highestCleared) || 0)),
             idleSince: Number(e.idleSince) || gameNow(),
             battles: Math.max(0, Math.floor(Number(e.battles) || 0)),
@@ -3426,7 +3427,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 claimedAt: Date.now()
               }
             });
-            if (String(g.code).startsWith(ADMIN_GIFT_PREFIX)) pendingNotices.push({ key: g.code, kind: 'fire', title: g.title, detail: g.summary, ms: 8000 });
+            if (String(g.code).startsWith(ADMIN_GIFT_PREFIX) || String(g.code).startsWith('ERKUNDUNG-')) pendingNotices.push({ key: g.code, kind: 'fire', title: g.title, detail: g.summary, ms: 8000 });
             else showToast(`Geschenkcode „${g.code}“ erhalten! Beleg im Postfach (Tab „System“).`, 'ok');
             any = true;
           }
@@ -10361,7 +10362,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             heroesList: HEROES_LIST,
             getHeroPower,
             deployedHeroIds: getDeployedHeroIds(),
-            getAvailableTroopCount,
             computeSquadPower: computeHuntSquadPower,
             stageInfo
           });
@@ -10424,9 +10424,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const stageNo = ex.highestCleared + 1;
           const info = getExplorationStage(stageNo);
           const squad = getExplorationSquad(info);
-          if (squad.heroIds.length === 0 && squad.troopTotal <= 0) {
+          if (squad.heroIds.length === 0) {
             SoundFX.play('error');
-            showToast('Kein Trupp verfügbar: Du brauchst einen freien Helden oder ausgebildete Soldaten.', 'err');
+            showToast('Kein freier Held für die Erkundung.', 'err');
             return;
           }
 
@@ -10479,7 +10479,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 showToast(`Stufe ${info.stage} bezwungen! ${rewardParts.join(', ')}`, 'ok');
               } else {
                 SoundFX.play('error');
-                showToast(`Stufe ${info.stage} verloren – stärke Helden und Truppen und versuche es erneut.`, 'warn');
+                showToast(`Stufe ${info.stage} verloren – stärke deine Helden und versuche es erneut.`, 'warn');
               }
               saveState();
             })
@@ -10545,7 +10545,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             showToast(`Stufe ${info.stage} bezwungen! ${rewardParts.join(', ')}`, 'ok');
           } else {
             SoundFX.play('error');
-            showToast(`Stufe ${info.stage} verloren – stärke Helden und Truppen und versuche es erneut.`, 'warn');
+            showToast(`Stufe ${info.stage} verloren – stärke deine Helden und versuche es erneut.`, 'warn');
           }
           saveState();
         }

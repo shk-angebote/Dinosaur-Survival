@@ -27,7 +27,7 @@ import { SHADOW_ONLINE_MAX_GAP_MS, projectEconomy, tolerance, type ShadowInputs,
 import { extractShadowSnapshot } from './economyShadowTracker.ts';
 import { applyPendingCasualties, compareTroops, extractTroopReport, sanitizeTroopState, seedAway, tierDifference } from './economyTroops.ts';
 import { OTHER_PLACE_CODE, isPlayedElsewhere, pageIdOf } from './onePlace.ts';
-import { extractExplorationReport, sanitizeExplorationState } from './economyExploration.ts';
+import { explorationRestartGift, extractExplorationReport, sanitizeExplorationState } from './economyExploration.ts';
 import { extractHeroCaveReport, sanitizeHeroCave } from './economyHeroCave.ts';
 import { extractWorldReport, sanitizeWorld, tickWorld, worldFromReport } from './economyHunt.ts';
 import { ensureEquipped, adoptLateEquipment, extractHeroesReport, sanitizeHeroes, validateEquipment } from './economyHeroes.ts';
@@ -282,6 +282,8 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
     const pg = sanitizePendingGifts(r.pendingGifts);
     if (pg.length) ledger.pendingGifts = pg;
   }
+  const restart = explorationRestartGift(r.exploration, Date.now());
+  if (restart) ledger.pendingGifts = [...(ledger.pendingGifts ?? []), restart];
   if (r.pendingCredits && typeof r.pendingCredits === 'object') {
     const pc: Partial<Record<ResourceKey, number>> = {};
     for (const key of RESOURCE_KEYS) {

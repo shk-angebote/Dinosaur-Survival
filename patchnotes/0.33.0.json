@@ -1,0 +1,13 @@
+{
+  "version": "0.33.0",
+  "kind": "patch",
+  "date": "2026-12-31",
+  "title": "Erkundung: Jetzt zählen nur deine Helden",
+  "points": [
+    "In der Erkundung kämpfen nur noch Helden: aus jeder Klasse dein stärkster freier. Soldaten zählen dort nicht mehr mit.",
+    "Stufen, Sterne, Fähigkeiten, Ausrüstung, Forschung und Begleiter machen deinen Trupp stärker. Das Fenster zeigt die Kraft jedes Helden.",
+    "Alle Gegner sind neu eingestellt. Die ersten Stufen schafft schon ein neuer Held, die letzten sind mit den heutigen Helden noch nicht zu schaffen.",
+    "Alle Spieler starten wieder bei Stufe 1 und bekommen die Belohnungen der Stufen noch einmal. Beute, die noch nicht abgeholt war, liegt als Brief im Postfach.",
+    "Ist dein Trupp zu schwach, gibt es keinen Glückssieg mehr. Ab „Knapp – Sieg möglich“ lohnt sich ein Versuch."
+  ]
+}

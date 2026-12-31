@@ -6,6 +6,7 @@
  * (kein Zufall), damit Server und Client exakt dasselbe berechnen.
  */
 
+import { huntWinChance } from './huntRules.ts';
 import { speedupInTurn, TELEPORT_ITEM } from './playDrops.ts';
 import { ASH_ITEM, idleAshPerHour } from './volcanicAsh.ts';
 import type { HeroRole, ResourceKey } from './apiTypes.ts';
@@ -13,6 +14,10 @@ import { DINO_SPECIES_CONFIG } from './gameConfig.ts';
 
 export const EXPLORATION_MAX_STAGE = 200;
 export const EXPLORATION_STAGES_PER_AREA = 10;
+/** Durchgang der Erkundung. Wer in einem älteren Durchgang gespielt hat, fängt wieder bei Stufe 1 an (2: nur noch Helden kämpfen). */
+export const EXPLORATION_SEASON = 2;
+/** Ab diesem Verhältnis von Trupp zu Gegner ist ein Sieg möglich. */
+export const EXPLORATION_CLOSE_RATIO = 0.72;
 /** Idle-Beute sammelt sich höchstens für so viele Stunden an. */
 export const EXPLORATION_IDLE_CAP_HOURS = 12;
 /** Ab dieser angesammelten Menge (Stunden) zeigt das Spiel einen Hinweispunkt am Wildnis-Tab. */
@@ -95,14 +100,19 @@ export function clampExplorationStage(stage: number): number {
 }
 
 /**
- * Stärke der Gegner (Entscheidung des Auftraggebers, 18.12.2026, 200 Stufen): Stufe 1 rund 1.000, Stufe 40 rund 150.000,
- * Stufe 100 rund 1,5 Mio., Stufe 200 rund 8,4 Mio. (Abschlussstufen eines Gebiets 25 % stärker). Vorher Faktor 3 auf (200 + 95 · Stufe^1,5).
+ * Stärke der Gegner (Entscheidung des Auftraggebers, 31.12.2026): In der Erkundung kämpfen nur Helden. Stufe 1 schafft
+ * ein neuer Held, Stufe 100 liegt bei rund 120.000, Stufe 200 bei rund 7,4 Mio. (Abschlussstufen eines Gebiets 25 % stärker).
+ * Mit den heutigen Helden ist auch voll ausgebaut deutlich vor Stufe 200 Schluss (tests/explorationHeroes.test.ts). Kommen
+ * stärkere Helden dazu, reicht der Weg weiter.
  */
 export function getExplorationEnemyPower(stage: number): number {
   const n = clampExplorationStage(stage);
   const isBoss = n % EXPLORATION_STAGES_PER_AREA === 0;
-  return Math.round((1000 + 15 * Math.pow(n, 2.5)) * (isBoss ? 1.25 : 1));
+  return Math.round((120 + n * n * Math.exp(n / 40)) * (isBoss ? 1.25 : 1));
 }
+
+/** Siegchance: ab gleicher Kraft sicher, knapp darunter möglich. Darunter keine Chance, denn ein Versuch kostet nichts. */
+export const explorationWinChance = (ratio: number): number => (ratio >= EXPLORATION_CLOSE_RATIO ? huntWinChance(ratio) : 0);
 
 export function getExplorationStage(stageInput: number): ExplorationStageInfo {
   const stage = clampExplorationStage(stageInput);

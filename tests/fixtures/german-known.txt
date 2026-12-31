@@ -280,7 +280,6 @@ Kein Raubsaurier entgeht ihren Obsidian-Schleudergeschossen.
 Kein Schamanen-Totem im Inventar. Erbeute Totems bei der Dinojagd!
 Kein Siedlungs-Teleport im Inventar.
 Kein Siedlungs-Teleport-Item mehr im Inventar.
-Kein Trupp verfügbar: Du brauchst einen freien Helden oder ausgebildete Soldaten.
 Kein aktiver Bau, Forschung, Training oder Heilung zum Beschleunigen.
 Kein aktiver Vorgang zum Beschleunigen vorhanden.
 Kein authentifizierter Firebase-Benutzer aktiv (Gast-Modus)
@@ -402,7 +401,6 @@ Stammesprofil öffnen\
 Starker Schub für Kaserne, Forschung und epische Stammes-Helden
 Steigert den Rohstoff-Ausstoß aller alliierten Dörfer.
 Stern-Limit erreicht! Benötigt 5★ (vollständige Sterne) für Fähigkeits-Stufe 5.
-Stufe 5 verloren – stärke Helden und Truppen und versuche es erneut.
 Stärkt Stein- & Holzlogistik und treibt Reitermärsche an.
 Stärkt die Heldenkraft aller Helden im Marsch oder in der Rallye im PvP um +5%.
 Stößt feindliche Nahkämpfer zurück und verursacht 5% Schaden.

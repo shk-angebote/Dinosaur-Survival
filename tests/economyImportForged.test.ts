@@ -40,7 +40,7 @@ test('Fresh-Import: gefälschter Ausbau auf Stufe 100 wird nicht übernommen', (
 });
 
 test('Fresh-Import: gefälschte Erkundungsstufe wird nicht übernommen', () => {
-  const r = importFresh((b) => { b.exploration = { highestCleared: 50, idleSince: T0 }; });
+  const r = importFresh((b) => { b.exploration = { season: 2, highestCleared: 50, idleSince: T0 }; });
   if (!r.ok) return;
   assert.equal(r.ledger.exploration?.highestCleared ?? 0, 0, 'Erkundungsstufe darf nicht übernommen werden');
 });

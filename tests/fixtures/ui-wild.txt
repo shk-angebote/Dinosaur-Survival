@@ -94,7 +94,11 @@ Dein Trupp
 Gegner (empfohlen)
 Erstbelohnung:
 Erkundungstrupp
-5 Soldaten gehen in der Erkundung nicht verloren. Helden und Soldaten auf Märschen sind nicht verfügbar.
+Hier kämpfen nur Helden, je Klasse dein stärkster. Fähigkeiten, Forschung und Begleiter machen den Trupp stärker. Helden auf Märschen sind nicht verfügbar.
+Die Erkundung beginnt neu
+Ab jetzt kämpfen dort nur noch deine Helden.
+In der Erkundung zählt jetzt allein die Kraft deiner Helden, Soldaten kämpfen dort nicht mehr mit. Deshalb starten alle wieder bei Stufe 1 und bekommen die Belohnungen der Stufen noch einmal. Beute, die du noch nicht abgeholt hattest, liegt diesem Brief bei.
+Stufe 5 verloren – stärke deine Helden und versuche es erneut.
 Boss ·
 Kampf läuft…
 Stufe 5 angreifen
@@ -201,4 +205,3 @@ Urzeit-Knochen (5)
 Ausrüstungskiste (5)
 Level 5 · Beutejäger
 St.5
-Mit einem Fernkampf-Helden im Trupp gibt es einen Konter-Bonus. Soldaten gehen in der Erkundung nicht verloren. Helden und Soldaten auf Märschen sind nicht verfügbar.

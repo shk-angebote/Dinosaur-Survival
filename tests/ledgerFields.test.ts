@@ -33,7 +33,7 @@ const blob = () => ({
   economyInputs: structuredClone(NEUTRAL_INPUTS), sapphires: 10, inventory: { bones: 1 }, vipPoints: 0,
   troopTiers: { slinger: { 1: 10 }, clubman: {}, dinorider: {} }, research: { completed: [], active: null }, completedTechs: [],
   heroes: { zara: { ...createInitialHeroState(), unlocked: true } }, equipmentBag: [], activeExpeditions: [],
-  exploration: { highestCleared: 1, idleSince: T0, battles: 1, wins: 1 }, heroCave: { freeAt: T0 }, stamina: 50,
+  exploration: { season: 2, highestCleared: 1, idleSince: T0, battles: 1, wins: 1 }, heroCave: { freeAt: T0 }, stamina: 50,
 });
 
 function fullLedger(): EconomyLedgerDTO {

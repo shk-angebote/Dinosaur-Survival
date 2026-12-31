@@ -812,5 +812,10 @@
  "In eine Rallye passen {0} Soldaten. Taverne und Forschung des Starters erhöhen das auf bis zu {1}.": "Un ralliement contient {0} soldats. La taverne et la recherche du lanceur portent ce nombre jusqu’à {1}.",
  "Jeder Kräuterheiler erhöht das Grundtempo um 15 Prozentpunkte. Jede Ausbaustufe macht die Heilung noch viel schneller, siehe Tabelle.": "Chaque soigneur augmente la vitesse de base de 15 points de pourcentage. Chaque niveau du bâtiment accélère encore bien plus les soins, voir le tableau.",
  "Mit dem Autobeitritt gehen deine Trupps {0} Stunden lang von allein zu Rallyes gegen Boss-Dinos und den Dodo, auch wenn das Spiel geschlossen ist. Du wählst, wie viele Trupps gehen, ob Helden mitgehen und wie viele Soldaten zu Hause bleiben.": "Avec la participation automatique, tes troupes rejoignent d’elles-mêmes pendant {0} heures les ralliements contre les boss dinos et le Dodo, même quand le jeu est fermé. Tu choisis combien de troupes partent, si des héros les accompagnent et combien de soldats restent chez toi.",
- "Taverne": "Taverne"
+ "Taverne": "Taverne",
+ "In der Erkundung (im Spiel unter Wildnis) kämpfen nur Helden, aus jeder Kampfart dein stärkster. Soldaten zählen dort nicht. Stufen, Sterne, Fähigkeiten, Ausrüstung, Forschung und Begleiter machen den Trupp stärker.": "En exploration (dans le jeu, sous Nature), seuls les héros combattent, ton plus fort de chaque type de combat. Les soldats n’y comptent pas. Niveaux, étoiles, compétences, équipement, recherche et compagnons renforcent la troupe.",
+ "Es gibt {0} Stufen. Jeder erste Sieg bringt eine Belohnung, und mit jeder Stufe sammelt sich von selbst mehr Beute an, höchstens {1} Stunden lang. Die letzten Stufen sind mit den heutigen Helden noch nicht zu schaffen.": "Il y a {0} étapes. Chaque première victoire rapporte une récompense, et à chaque étape le butin s’accumule plus vite tout seul, pendant {1} heures au maximum. Les dernières étapes ne sont pas encore faisables avec les héros actuels.",
+ "Gegner der Erkundung": "Ennemis de l’exploration",
+ "Stufen, auf denen nur Helden kämpfen": "Étapes où seuls les héros combattent",
+ "wildnis stufen gegner idle beute": "nature etapes ennemis butin"
 }

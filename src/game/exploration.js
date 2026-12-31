@@ -11,26 +11,28 @@ import { idleAshPerHour } from '../shared/volcanicAsh';
 import { getDinoSpeciesDisplayMeta } from '../shared/i18nWorldAndCombat';
 import { gameNow } from './gameClock';
 import {
+  EXPLORATION_CLOSE_RATIO,
   EXPLORATION_IDLE_CAP_HOURS,
   EXPLORATION_MAX_STAGE,
+  EXPLORATION_SEASON,
   calcExplorationIdle,
   getExplorationIdleRatesPerHour,
   getExplorationStage,
 } from '../shared/explorationConfig';
 
-const TROOP_KEYS = ['slinger', 'clubman', 'dinorider'];
-
 export function createInitialExploration(now = gameNow()) {
-  return { highestCleared: 0, idleSince: now, battles: 0, wins: 0 };
+  return { season: EXPLORATION_SEASON, highestCleared: 0, idleSince: now, battles: 0, wins: 0 };
 }
 
 /** Macht aus gespeicherten (evtl. alten oder kaputten) Daten einen gültigen Erkundungs-Stand. */
 export function normalizeExplorationState(raw, now = gameNow()) {
   const base = createInitialExploration(now);
-  if (!raw || typeof raw !== 'object') return base;
+  // Ein Stand aus einem älteren Durchgang zählt nicht mehr (wie auf dem Server)
+  if (!raw || typeof raw !== 'object' || Number(raw.season) !== EXPLORATION_SEASON) return base;
   const highest = Math.max(0, Math.min(EXPLORATION_MAX_STAGE, Math.floor(Number(raw.highestCleared) || 0)));
   const since = Number(raw.idleSince);
   return {
+    season: EXPLORATION_SEASON,
     highestCleared: highest,
     // Zeitstempel in der Zukunft (z. B. falsche Geräteuhr) auf „jetzt“ begrenzen
     idleSince: Number.isFinite(since) && since > 0 ? Math.min(since, now) : now,
@@ -41,15 +43,14 @@ export function normalizeExplorationState(raw, now = gameNow()) {
 }
 
 /**
- * Stellt den Erkundungstrupp zusammen: je der stärkste freie Held pro Klasse (max. 3)
- * plus alle freien Soldaten. Soldaten gehen in der Erkundung nicht verloren.
+ * Stellt den Erkundungstrupp zusammen: je der stärkste freie Held pro Klasse (max. 3).
+ * Soldaten kämpfen in der Erkundung nicht mit.
  */
 export function buildExplorationSquad({
   state,
   heroesList,
   getHeroPower,
   deployedHeroIds,
-  getAvailableTroopCount,
   computeSquadPower,
   stageInfo,
 }) {
@@ -64,20 +65,14 @@ export function buildExplorationSquad({
     usedRoles.add(h.role);
     heroIds.push(h.id);
   }
-  const troops = {};
-  let troopTotal = 0;
-  for (const k of TROOP_KEYS) {
-    troops[k] = getAvailableTroopCount(k);
-    troopTotal += troops[k];
-  }
   const species = stageInfo ? { id: stageInfo.speciesId, counterRole: stageInfo.counterRole } : null;
-  const power = computeSquadPower(heroIds, troops, species);
+  const power = computeSquadPower(heroIds, {}, species);
   const heroes = heroIds.map((id) => heroesList.find((h) => h.id === id)).filter(Boolean);
+  const heroPowers = heroes.map((h) => getHeroPower(h, state.heroes[h.id]));
   return {
     heroIds,
     heroes,
-    troops,
-    troopTotal,
+    heroPowers,
     power: power.total,
     counterBonusPct: power.counterBonusPct,
     counterMatched: heroes.some((h) => stageInfo && h.role === stageInfo.counterRole),
@@ -168,9 +163,9 @@ export function buildExplorationTabHTML({ state, now, squad, busy, lastResult, r
   } else {
     const canWin = squad.power >= cur.enemyPower;
     const ratio = squad.power / Math.max(1, cur.enemyPower);
-    const verdict = canWin ? 'Sieg sicher' : ratio >= 0.72 ? 'Knapp – Sieg möglich' : 'Zu schwach';
-    const verdictColor = canWin ? '#4ade80' : ratio >= 0.72 ? '#fbbf24' : '#f87171';
-    const noSquad = squad.heroIds.length === 0 && squad.troopTotal === 0;
+    const verdict = canWin ? 'Sieg sicher' : ratio >= EXPLORATION_CLOSE_RATIO ? 'Knapp – Sieg möglich' : 'Zu schwach';
+    const verdictColor = canWin ? '#4ade80' : ratio >= EXPLORATION_CLOSE_RATIO ? '#fbbf24' : '#f87171';
+    const noSquad = squad.heroIds.length === 0;
     html += `
       <div class="game-card" style="border-color:${cur.accent}66;">
         <div class="card-top-row">
@@ -194,11 +189,10 @@ export function buildExplorationTabHTML({ state, now, squad, busy, lastResult, r
       </div>
 
       <div class="stat-box">
-        <div class="queue-title"><span>Erkundungstrupp</span><span class="mono">${squad.heroIds.length} Helden · ${fmtNum(squad.troopTotal)} Soldaten</span></div>
-        <div class="bestiary-strength-list" style="margin-top:6px;">
-          ${squad.heroes.length ? squad.heroes.map((h) => `<span class="bestiary-strength-chip">${esc(h.name)} (${esc(h.role)})</span>`).join('') : '<span class="bestiary-strength-chip">Kein freier Held</span>'}
-        </div>
-        <p class="card-effect" style="margin-top:6px;">${squad.counterMatched ? `Konter-Bonus +${squad.counterBonusPct}% – ein Held passt zum Gegner.` : `Mit einem ${esc(cur.counterRole)}-Helden im Trupp gibt es einen Konter-Bonus.`} Soldaten gehen in der Erkundung nicht verloren. Helden und Soldaten auf Märschen sind nicht verfügbar.</p>
+        <div class="queue-title"><span>Erkundungstrupp</span></div>
+        ${squad.heroes.length ? squad.heroes.map((h, i) => `<div class="bestiary-loot-row"><span style="color:var(--text-primary);">${esc(h.name)} (${esc(h.role)})</span><span class="mono">${fmtNum(squad.heroPowers[i])}</span></div>`).join('') : '<div class="bestiary-loot-row"><span>Kein freier Held</span></div>'}
+        <p class="card-effect" style="margin-top:6px;">${squad.counterMatched ? `Konter-Bonus +${squad.counterBonusPct}% – ein Held passt zum Gegner.` : `Mit einem ${esc(cur.counterRole)}-Helden im Trupp gibt es einen Konter-Bonus.`}</p>
+        <p class="card-effect" style="margin-top:6px;">Hier kämpfen nur Helden, je Klasse dein stärkster. Fähigkeiten, Forschung und Begleiter machen den Trupp stärker. Helden auf Märschen sind nicht verfügbar.</p>
       </div>`;
   }
 

@@ -12,12 +12,12 @@ test('Jagd-Dinos: Raptor Stufe 3 für Anfänger, T-Rex Stufe 25 für ausgebaute 
   assert.ok(top > 39_000_000 && top < 39_300_000, String(top));
 });
 
-test('Erkundungs-Gegner: 200 Stufen, Stufe 40 rund 150.000, Stufe 200 rund 8 Mio.', () => {
-  assert.equal(getExplorationEnemyPower(1), 1015);
-  assert.ok(Math.abs(getExplorationEnemyPower(41) - 150_000) < 40_000);
+test('Erkundungs-Gegner: 200 Stufen für reine Heldenkraft, von 121 bis rund 7,4 Mio.', () => {
+  assert.equal(getExplorationEnemyPower(1), 121);
+  assert.ok(Math.abs(getExplorationEnemyPower(41) - 4_800) < 200);
   const p100 = getExplorationEnemyPower(100) / 1.25; // Stufe 100 ist eine Abschlussstufe
-  assert.ok(p100 > 1_400_000 && p100 < 1_600_000, String(p100));
-  assert.ok(getExplorationEnemyPower(200) > 8_000_000);
+  assert.ok(p100 > 115_000 && p100 < 130_000, String(p100));
+  assert.ok(getExplorationEnemyPower(200) > 7_000_000);
   assert.equal(getExplorationStage(200).areaName, 'Urwald der Alten');
   assert.equal(getExplorationStage(201).stage, 200);
   for (let n = 2; n <= 200; n++) assert.ok(getExplorationEnemyPower(n) > getExplorationEnemyPower(n - 1) || n % 10 === 1, String(n));

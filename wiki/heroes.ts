@@ -1,5 +1,6 @@
 /** Wiki: Helden und ihre Ausrüstung. Alle Zahlen kommen aus den Spielregeln. */
 import { heroPower, huntSquadPower, SKILL_POWER_PER_EXTRA_LEVEL, volcanoSquadParts } from '../src/shared/combatPower.ts';
+import { EXPLORATION_IDLE_CAP_HOURS, EXPLORATION_MAX_STAGE, getExplorationEnemyPower } from '../src/shared/explorationConfig.ts';
 import {
   AMETHYST_LARGE_XP, AMETHYST_SMALL_XP, GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, GEAR_MAX_LEVEL, GEAR_MILESTONES, GEAR_RARITY_TABLE, GEAR_ROLES, GEAR_SLOT_KEYS,
   gearEnhanceXpRequired, gearMasteryDodoRequired, gearMasteryGoldRequired, gearPower,
@@ -100,6 +101,7 @@ ${kit.table(T`${h.title}: geführte Soldaten`, [T`Stufe`, ...range(MAX_HERO_STAR
   const xpTo = (level: number): number => sum(range(level - 1).map(heroLevelCost));
   const stars = range(MAX_HERO_STARS).slice(1);
   const starCost = (to: number): number => sum(HERO_STAR_PART_COSTS[to - 1]);
+  kit.entry(T`Erkundung`, T`Erklärung`, `${url}#erkundung`, T`Stufen, auf denen nur Helden kämpfen`, T`wildnis stufen gegner idle beute`);
   kit.entry(T`Helden verbessern`, T`Erklärung`, `${url}#verbessern`, T`Stufen, Sterne, Fähigkeiten`, T`splitter helden xp malerei kosten`);
   kit.add(url, {
     title: T`Helden`, section: 'helden',
@@ -126,7 +128,11 @@ ${kit.table(T`Splitter je Stern`, [T`Stern`, T`Teil 1 bis 4, je`, T`Teil 5`, T`Z
 <h3>${T`Fähigkeiten`}</h3>
 <p>${T`Jeder Held hat drei Fähigkeiten gegen Spieler und drei gegen Dinos und fürs Sammeln. Du verbesserst sie mit ${kit.itemLink('pvpPaint')} und ${kit.itemLink('pvePaint')}. Neben der eigenen Wirkung macht jede Stufe über 1 den ganzen Trupp stärker: gegen Spieler um ${num(perSkillLevel.pvp)} %, gegen Dinos um ${num(perSkillLevel.pve)} %.`}</p>
 ${kit.table(T`Malerei je Fähigkeitsstufe`, [T`Auf Stufe`, T`Malereien`], [...range(MAX_SKILL_LEVEL - 1).map((l) => [String(l + 1), String(skillUpgradeCost(l))]), [T`Summe`, String(sum(range(MAX_SKILL_LEVEL - 1).map(skillUpgradeCost)))]])}
-<p>${T`Dazu kommt die <a href="${root}/ausruestung">Ausrüstung</a>: Jeder Held trägt bis zu vier Teile.`}</p>`,
+<p>${T`Dazu kommt die <a href="${root}/ausruestung">Ausrüstung</a>: Jeder Held trägt bis zu vier Teile.`}</p>
+<h2 id="erkundung">${T`Erkundung`}</h2>
+<p>${T`In der Erkundung (im Spiel unter Wildnis) kämpfen nur Helden, aus jeder Kampfart dein stärkster. Soldaten zählen dort nicht. Stufen, Sterne, Fähigkeiten, Ausrüstung, Forschung und Begleiter machen den Trupp stärker.`}</p>
+<p>${T`Es gibt ${EXPLORATION_MAX_STAGE} Stufen. Jeder erste Sieg bringt eine Belohnung, und mit jeder Stufe sammelt sich von selbst mehr Beute an, höchstens ${EXPLORATION_IDLE_CAP_HOURS} Stunden lang. Die letzten Stufen sind mit den heutigen Helden noch nicht zu schaffen.`}</p>
+${kit.table(T`Gegner der Erkundung`, [T`Stufe`, T`Kampfkraft`], [1, 10, 25, 50, 75, 100, 125, 150, 175, 200].map((n) => [String(n), num(getExplorationEnemyPower(n))]))}`,
   });
   return heroes.map((h) => ({ url: h.url, title: shortName(h.title) }));
 }

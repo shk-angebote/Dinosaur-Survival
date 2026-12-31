@@ -58,7 +58,7 @@ function ledger(inventory: Record<string, number>, over: Record<string, unknown>
     buildings: { bonfire: { level: 20, workers: 0 }, workshop: { level: 20, workers: 0 } },
     economyInputs: structuredClone(NEUTRAL_INPUTS), sapphires: 10, inventory, vipPoints: 0,
     completedTechs: ['axes', 'eco_wood_1'], research: { completed: ['axes', 'eco_wood_1'], active: null },
-    exploration: { highestCleared: 1, idleSince: T0, battles: 1, wins: 1 }, ...over,
+    exploration: { season: 2, highestCleared: 1, idleSince: T0, battles: 1, wins: 1 }, ...over,
   }, [], UID, T0, { authoritative: true });
   assert.ok(r.ok);
   return r.ledger;

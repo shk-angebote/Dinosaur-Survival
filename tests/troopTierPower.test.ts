@@ -56,9 +56,10 @@ test('In jedem Kampf ist ein Trupp aus Stufe 3 genau 1,75-mal so stark wie aus S
   }
 });
 
-test('Die Erkundung rechnet mit der Stufe', () => {
+test('In der Erkundung zählen Soldaten keiner Stufe', () => {
   const squad = (tier: number) => buildExplorationSquad(ledger(allOf(tier, 10)), null)!.power;
-  assert.equal(squad(3).troopBase, squad(1).troopBase * 1.75);
+  assert.equal(squad(3).troopBase, 0);
+  assert.deepEqual(squad(8), squad(1));
 });
 
 test('In den Kammern einer Dino-Höhle kommen höhere Stufen weiter', () => {

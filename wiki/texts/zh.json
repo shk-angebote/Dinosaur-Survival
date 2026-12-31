@@ -812,5 +812,10 @@
  "In eine Rallye passen {0} Soldaten. Taverne und Forschung des Starters erhöhen das auf bis zu {1}.": "一次集结可容纳{0}名士兵。发起者的酒馆和研究最多可将其提高到{1}名。",
  "Jeder Kräuterheiler erhöht das Grundtempo um 15 Prozentpunkte. Jede Ausbaustufe macht die Heilung noch viel schneller, siehe Tabelle.": "每名草药师使基础速度提升15个百分点。建筑每升一级，治疗还会快得多，见表格。",
  "Mit dem Autobeitritt gehen deine Trupps {0} Stunden lang von allein zu Rallyes gegen Boss-Dinos und den Dodo, auch wenn das Spiel geschlossen ist. Du wählst, wie viele Trupps gehen, ob Helden mitgehen und wie viele Soldaten zu Hause bleiben.": "开启自动加入后，你的部队会在{0}小时内自动参加针对首领恐龙和渡渡鸟的集结，关闭游戏也有效。你可以选择出动几支部队、英雄是否同行以及留守多少士兵。",
- "Taverne": "酒馆"
+ "Taverne": "酒馆",
+ "In der Erkundung (im Spiel unter Wildnis) kämpfen nur Helden, aus jeder Kampfart dein stärkster. Soldaten zählen dort nicht. Stufen, Sterne, Fähigkeiten, Ausrüstung, Forschung und Begleiter machen den Trupp stärker.": "在探索中（游戏内“荒野”下）只有英雄出战，每种战斗类型出最强的一名。士兵不计入。等级、星级、技能、装备、研究和伙伴会增强队伍。",
+ "Es gibt {0} Stufen. Jeder erste Sieg bringt eine Belohnung, und mit jeder Stufe sammelt sich von selbst mehr Beute an, höchstens {1} Stunden lang. Die letzten Stufen sind mit den heutigen Helden noch nicht zu schaffen.": "共有{0}关。每关首次胜利都有奖励，关卡越高，自动积累的战利品越多，最多积累{1}小时。最后的关卡用目前的英雄还无法通过。",
+ "Gegner der Erkundung": "探索的敌人",
+ "Stufen, auf denen nur Helden kämpfen": "只有英雄出战的关卡",
+ "wildnis stufen gegner idle beute": "荒野 关卡 敌人 挂机 战利品"
 }

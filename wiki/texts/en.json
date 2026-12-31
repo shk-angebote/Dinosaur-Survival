@@ -812,5 +812,10 @@
  "In eine Rallye passen {0} Soldaten. Taverne und Forschung des Starters erhöhen das auf bis zu {1}.": "A rally holds {0} soldiers. The starter’s Tavern and research raise this to up to {1}.",
  "Jeder Kräuterheiler erhöht das Grundtempo um 15 Prozentpunkte. Jede Ausbaustufe macht die Heilung noch viel schneller, siehe Tabelle.": "Each herbalist raises the base speed by 15 percentage points. Each building level makes healing much faster still, see the table.",
  "Mit dem Autobeitritt gehen deine Trupps {0} Stunden lang von allein zu Rallyes gegen Boss-Dinos und den Dodo, auch wenn das Spiel geschlossen ist. Du wählst, wie viele Trupps gehen, ob Helden mitgehen und wie viele Soldaten zu Hause bleiben.": "With auto-join, your squads join rallies against boss dinos and the Dodo by themselves for {0} hours, even when the game is closed. You choose how many squads go, whether heroes go along and how many soldiers stay home.",
- "Taverne": "Tavern"
+ "Taverne": "Tavern",
+ "In der Erkundung (im Spiel unter Wildnis) kämpfen nur Helden, aus jeder Kampfart dein stärkster. Soldaten zählen dort nicht. Stufen, Sterne, Fähigkeiten, Ausrüstung, Forschung und Begleiter machen den Trupp stärker.": "In exploration (in the game under Wilderness) only heroes fight, your strongest of each combat type. Soldiers do not count there. Levels, stars, skills, gear, research and companions make the squad stronger.",
+ "Es gibt {0} Stufen. Jeder erste Sieg bringt eine Belohnung, und mit jeder Stufe sammelt sich von selbst mehr Beute an, höchstens {1} Stunden lang. Die letzten Stufen sind mit den heutigen Helden noch nicht zu schaffen.": "There are {0} stages. Every first victory brings a reward, and with each stage more loot builds up by itself, for at most {1} hours. The last stages cannot be beaten with today’s heroes yet.",
+ "Gegner der Erkundung": "Exploration enemies",
+ "Stufen, auf denen nur Helden kämpfen": "Stages where only heroes fight",
+ "wildnis stufen gegner idle beute": "wilderness stages enemies idle loot"
 }

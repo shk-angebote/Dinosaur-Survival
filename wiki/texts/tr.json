@@ -812,5 +812,10 @@
  "In eine Rallye passen {0} Soldaten. Taverne und Forschung des Starters erhöhen das auf bis zu {1}.": "Bir toplu saldırıya {0} asker sığar. Başlatanın tavernası ve araştırmaları bunu en fazla {1} yapar.",
  "Jeder Kräuterheiler erhöht das Grundtempo um 15 Prozentpunkte. Jede Ausbaustufe macht die Heilung noch viel schneller, siehe Tabelle.": "Her şifacı temel hızı 15 yüzde puan artırır. Her bina seviyesi iyileştirmeyi çok daha hızlandırır, tabloya bak.",
  "Mit dem Autobeitritt gehen deine Trupps {0} Stunden lang von allein zu Rallyes gegen Boss-Dinos und den Dodo, auch wenn das Spiel geschlossen ist. Du wählst, wie viele Trupps gehen, ob Helden mitgehen und wie viele Soldaten zu Hause bleiben.": "Otomatik katılımla birliklerin {0} saat boyunca boss dinolara ve Dodo’ya karşı toplu saldırılara kendiliğinden katılır, oyun kapalıyken bile. Kaç birliğin gideceğini, kahramanların katılıp katılmayacağını ve kaç askerin evde kalacağını sen seçersin.",
- "Taverne": "Taverna"
+ "Taverne": "Taverna",
+ "In der Erkundung (im Spiel unter Wildnis) kämpfen nur Helden, aus jeder Kampfart dein stärkster. Soldaten zählen dort nicht. Stufen, Sterne, Fähigkeiten, Ausrüstung, Forschung und Begleiter machen den Trupp stärker.": "Keşifte (oyunda Vahşi Doğa altında) yalnızca kahramanlar savaşır, her savaş türünden en güçlün. Askerler orada sayılmaz. Seviyeler, yıldızlar, yetenekler, ekipman, araştırma ve yoldaşlar ekibi güçlendirir.",
+ "Es gibt {0} Stufen. Jeder erste Sieg bringt eine Belohnung, und mit jeder Stufe sammelt sich von selbst mehr Beute an, höchstens {1} Stunden lang. Die letzten Stufen sind mit den heutigen Helden noch nicht zu schaffen.": "{0} aşama var. Her ilk zafer bir ödül getirir ve her aşamayla kendiliğinden daha çok ganimet birikir, en fazla {1} saat boyunca. Son aşamalar bugünkü kahramanlarla henüz geçilemez.",
+ "Gegner der Erkundung": "Keşif düşmanları",
+ "Stufen, auf denen nur Helden kämpfen": "Yalnızca kahramanların savaştığı aşamalar",
+ "wildnis stufen gegner idle beute": "vahsi doga asama dusman bekleme ganimet"
 }

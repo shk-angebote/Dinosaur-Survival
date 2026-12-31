@@ -812,5 +812,10 @@
  "In eine Rallye passen {0} Soldaten. Taverne und Forschung des Starters erhöhen das auf bis zu {1}.": "In een rally passen {0} soldaten. De taverne en het onderzoek van de starter verhogen dat tot maximaal {1}.",
  "Jeder Kräuterheiler erhöht das Grundtempo um 15 Prozentpunkte. Jede Ausbaustufe macht die Heilung noch viel schneller, siehe Tabelle.": "Elke kruidengenezer verhoogt het basistempo met 15 procentpunt. Elk gebouwniveau maakt genezen nog veel sneller, zie de tabel.",
  "Mit dem Autobeitritt gehen deine Trupps {0} Stunden lang von allein zu Rallyes gegen Boss-Dinos und den Dodo, auch wenn das Spiel geschlossen ist. Du wählst, wie viele Trupps gehen, ob Helden mitgehen und wie viele Soldaten zu Hause bleiben.": "Met automatisch meedoen gaan je troepen {0} uur lang vanzelf mee in rally’s tegen baasdino’s en de Dodo, ook als het spel gesloten is. Jij kiest hoeveel troepen gaan, of er helden meegaan en hoeveel soldaten thuisblijven.",
- "Taverne": "Taverne"
+ "Taverne": "Taverne",
+ "In der Erkundung (im Spiel unter Wildnis) kämpfen nur Helden, aus jeder Kampfart dein stärkster. Soldaten zählen dort nicht. Stufen, Sterne, Fähigkeiten, Ausrüstung, Forschung und Begleiter machen den Trupp stärker.": "Bij het verkennen (in het spel onder Wildernis) vechten alleen helden, je sterkste van elk gevechtstype. Soldaten tellen daar niet mee. Niveaus, sterren, vaardigheden, uitrusting, onderzoek en metgezellen maken de groep sterker.",
+ "Es gibt {0} Stufen. Jeder erste Sieg bringt eine Belohnung, und mit jeder Stufe sammelt sich von selbst mehr Beute an, höchstens {1} Stunden lang. Die letzten Stufen sind mit den heutigen Helden noch nicht zu schaffen.": "Er zijn {0} fases. Elke eerste overwinning geeft een beloning, en met elke fase verzamelt zich vanzelf meer buit, hoogstens {1} uur lang. De laatste fases zijn met de huidige helden nog niet te halen.",
+ "Gegner der Erkundung": "Vijanden bij het verkennen",
+ "Stufen, auf denen nur Helden kämpfen": "Fases waarin alleen helden vechten",
+ "wildnis stufen gegner idle beute": "wildernis fases vijanden buit"
 }

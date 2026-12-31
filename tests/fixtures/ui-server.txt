@@ -239,7 +239,7 @@ Benötigt 5 Splitter.
 Erkundung ist noch nicht abgeglichen.
 Noch keine Idle-Beute angesammelt.
 Alle Stufen sind bereits bezwungen.
-Kein Trupp verfügbar.
+Kein freier Held für die Erkundung.
 Expeditionen sind noch nicht abgeglichen.
 Unbekanntes Expeditionsziel.
 Maximale Anzahl gleichzeitiger Expeditionen erreicht.
