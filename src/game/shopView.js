@@ -1,19 +1,27 @@
 /* eslint-disable */
 /**
- * Laden: HTML für den Reiter „Laden“ (Wanderhändler, VIP-Laden, Saphir-Laden).
+ * Laden: HTML für den Reiter „Laden“ (Wanderhändler, VIP-Laden, Saphir-Laden, Roulette).
  * Reine Funktionen; Befehle an den Server und Klicks stehen in gameRuntime.js.
  */
 import { gameIcon } from './hudIcons';
 import { SHIELD_ITEMS } from '../shared/shieldRules';
 import { VIP_SAPPHIRE_PACKAGES } from '../shared/vipRules';
 import { SAPPHIRE_GOODS, VIP_GOODS, vipDiscount, vipGoodLeft, vipShopEndsAt } from '../shared/shopGoods';
+import { ROULETTE, ROULETTE_FIELDS, ROULETTE_RESERVE, RULER_GOODS, rouletteSpinsLeft, rouletteStakeable, rulerGoodLeft } from '../shared/rouletteRules';
 import { traderFreeLeft, traderRefreshCost, traderUnit } from '../shared/traderRules';
 
 export const SHOP_TABS = [
   { id: 'trader', label: 'Wanderhändler' },
   { id: 'vip', label: 'VIP-Laden' },
   { id: 'sapphires', label: 'Saphir-Laden' },
+  { id: 'roulette', label: 'Roulette' },
 ];
+
+/** Der Reiter erscheint ab VIP 10. Ist das Rad abgeschaltet, nur noch für alle, die etwas einzulösen haben. */
+export function showsRoulette(ctx) {
+  const s = ctx.roulette;
+  return Boolean(s && ctx.vipLevel >= ROULETTE.minVip && (!s.off || s.points || s.fragments));
+}
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -117,10 +125,61 @@ function sapphiresHTML(ctx) {
   return `<div class="shop-wares">${tiles.map((x) => tile({ ...x, short: ctx.sapphires < x.price }, ctx)).join('')}</div>`;
 }
 
+const FIELD_DEG = 360 / ROULETTE_FIELDS.length;
+/** Drehwinkel, bei dem das Feld oben unter dem Zeiger steht: mindestens vier ganze Runden weiter als `from`. */
+export const wheelAngleFor = (field, from) => {
+  const target = (360 - field * FIELD_DEG) % 360;
+  return from + 4 * 360 + ((((target - from) % 360) + 360) % 360);
+};
+
+const WHEEL_COLORS = { red: '#b8351d', black: '#201716', green: '#2f8f3f' };
+const wheelSVG = (angle) => {
+  const at = (deg, rad) => `${(100 + rad * Math.sin((deg * Math.PI) / 180)).toFixed(2)} ${(100 - rad * Math.cos((deg * Math.PI) / 180)).toFixed(2)}`;
+  const fields = ROULETTE_FIELDS.map((c, i) => `<path d="M100 100 L${at((i - 0.5) * FIELD_DEG, 88)} A88 88 0 0 1 ${at((i + 0.5) * FIELD_DEG, 88)} Z" fill="${WHEEL_COLORS[c]}"/>`).join('');
+  const pegs = ROULETTE_FIELDS.map((_, i) => `<circle cx="${at((i + 0.5) * FIELD_DEG, 88).replace(' ', '" cy="')}" r="3.2" fill="#f6d9a0"/>`).join('');
+  return `<div class="roulette-wheel"><svg viewBox="0 0 200 200" aria-hidden="true">
+      <circle cx="100" cy="100" r="98" fill="#6b3a1c" stroke="#2a1608" stroke-width="3"/>
+      <g id="rouletteWheel" style="transform:rotate(${angle}deg)" stroke="#e6b765" stroke-width="1.5">${fields}<g stroke="none">${pegs}</g>
+        <path d="M${at(0, 60)} l7 9 -5 12 -7 -4 -2 -9Z" fill="#54466a" stroke="#ffb27a"/></g>
+      <circle cx="100" cy="100" r="25" fill="#8a4a20" stroke="#2a1608" stroke-width="3"/>
+      <path d="M100 82c10 9 14 15 14 21a14 14 0 0 1-28 0c0-5 3-8 6-11 1 4 3 5 4 5 2-4 2-9 4-15Z" fill="#ffb648" stroke="#2a1608" stroke-width="2"/>
+      <path d="M100 22 90 1h20Z" fill="#fff0cf" stroke="#2a1608" stroke-width="2.5" stroke-linejoin="round"/>
+    </svg></div>`;
+};
+
+const BETS = [['red', 'Rot'], ['black', 'Schwarz'], ['green', 'Grün']];
+const skinRow = (icon, title, sub, share) => `<div class="shop-row">${gameIcon(icon, 'shop-row-icon')}<div class="shop-row-text"><strong>${title}</strong><span>${sub}</span><i class="shop-bar"><i style="width:${Math.min(100, Math.floor(share * 100))}%"></i></i></div><span class="shop-soon">Kommt bald</span></div>`;
+
+function rouletteHTML(ctx) {
+  const s = ctx.roulette;
+  const spare = rouletteStakeable(ctx.vipPoints);
+  const spins = rouletteSpinsLeft(s, ctx.now);
+  const many = Math.min(ROULETTE.maxCount, spins, Math.floor(spare / ROULETTE.stake));
+  const spinButton = (n) => `<button type="button" class="shop-refresh" data-roulette-spin="${n}" ${many < n || ctx.busy ? 'disabled' : ''}><span>${n}× drehen</span><b class="mono">${ctx.fmtInt(ROULETTE.stake * n)} VIP</b></button>`;
+  const wheel = s.off ? '<p class="shop-note">Das Roulette ist zurzeit geschlossen.</p>' : `<div class="roulette-box">
+      <div class="roulette-info"><span>Einsetzbare VIP-Punkte</span><b class="mono">${ctx.fmtInt(spare)}</b><span>Drehungen heute</span><b class="mono">${spins}/${ROULETTE.dailySpins}</b></div>
+      ${wheelSVG(ctx.wheelAngle)}
+      <div class="roulette-last">${ctx.lastSpins.map((x) => `<i class="is-${ROULETTE_FIELDS[x.field]}"></i>`).join('')}</div>
+      <div class="roulette-bets" role="group" aria-label="Farbe wählen">${BETS.map(([id, label]) => `<button type="button" class="is-${id}${ctx.bet === id ? ' is-picked' : ''}" aria-pressed="${ctx.bet === id}" data-roulette-bet="${id}"><span>${label}</span><b class="mono">${gameIcon('ruler')}${ROULETTE.win[id]}</b></button>`).join('')}</div>
+      <div class="roulette-go">${spinButton(1)}${spinButton(Math.max(2, many))}</div>
+    </div>
+    <p class="shop-note">Chancen: Rot 7 von 15, Schwarz 7 von 15, Grün 1 von 15. Landet das Rad auf Grün, bekommst du immer ein Obsidian-Fragment, egal was du gewählt hast.</p>
+    <p class="shop-note">Die ersten ${ctx.fmtInt(ROULETTE_RESERVE)} VIP-Punkte kannst du nicht einsetzen. So behältst du VIP 10.</p>`;
+  const goods = RULER_GOODS.map((g) => {
+    const left = rulerGoodLeft(g, s, ctx.now);
+    return tile({ ...goodsLook(g, ctx), attr: `data-ruler-good="${g.item}"`, n: g.n, price: g.price, pay: 'ruler', short: s.points < g.price, left: left ? `Übrig: ${left}` : '', closed: left ? '' : 'Ausverkauft' }, ctx);
+  });
+  return `${wheel}
+    <div class="shop-week"><span>Herrscherpunkte</span><strong class="mono roulette-points">${gameIcon('ruler')}${ctx.fmtInt(s.points)}</strong></div>
+    <div class="shop-wares">${goods.join('')}</div>
+    ${skinRow('obsidian', 'Siedlungsskin Obsidianvulkan', `${s.fragments} von ${ROULETTE.fragments} Fragmenten`, s.fragments / ROULETTE.fragments)}
+    ${skinRow('ruler', 'Marschskin des Herrschers', `${ctx.fmtInt(ROULETTE.marchSkin)} Herrscherpunkte`, s.points / ROULETTE.marchSkin)}`;
+}
+
 export function buildShopHTML(ctx) {
   const free = traderFreeLeft(ctx.trader, ctx.now);
-  const body = ctx.tab === 'sapphires' ? sapphiresHTML(ctx) : ctx.tab === 'vip' ? vipHTML(ctx) : traderHTML(ctx);
-  return `<div class="shop-tabs" role="tablist" aria-label="Laden">${SHOP_TABS.map((t) => `<button type="button" role="tab" aria-selected="${t.id === ctx.tab}" class="${t.id === ctx.tab ? 'is-active' : ''}" data-shop-tab="${t.id}">${t.label}${t.id === 'trader' && free ? '<i class="shop-tab-dot"></i>' : ''}</button>`).join('')}</div>
+  const body = ctx.tab === 'sapphires' ? sapphiresHTML(ctx) : ctx.tab === 'vip' ? vipHTML(ctx) : ctx.tab === 'roulette' && showsRoulette(ctx) ? rouletteHTML(ctx) : traderHTML(ctx);
+  return `<div class="shop-tabs" role="tablist" aria-label="Laden">${SHOP_TABS.filter((t) => t.id !== 'roulette' || showsRoulette(ctx)).map((t) => `<button type="button" role="tab" aria-selected="${t.id === ctx.tab}" class="${t.id === ctx.tab ? 'is-active' : ''}" data-shop-tab="${t.id}">${t.label}${t.id === 'trader' && free ? '<i class="shop-tab-dot"></i>' : ''}</button>`).join('')}</div>
     ${ctx.notice ? `<p class="shop-notice${ctx.notice.ok ? '' : ' is-err'}" role="status">${esc(ctx.notice.text)}</p>` : ''}
     <div class="shop-body">${body}</div>`;
 }

@@ -21,7 +21,7 @@ const FIELDS: Record<keyof EconomyLedgerDTO, 'bleibt' | 'wird verbucht' | 'setzt
   atMs: 'bleibt', resources: 'bleibt', ember: 'bleibt', morale: 'bleibt', pop: 'bleibt', buildings: 'bleibt', inputs: 'bleibt',
   usage: 'bleibt', seenClaimIds: 'bleibt', build: 'bleibt', sapphires: 'bleibt', inventory: 'bleibt', shieldUntil: 'bleibt', shieldLockUntil: 'bleibt', page: 'bleibt',
   vip: 'bleibt', daily: 'bleibt', research: 'bleibt', troops: 'bleibt', giftCodes: 'bleibt', shopPurchases: 'bleibt', expeditions: 'bleibt',
-  exploration: 'bleibt', ashDaily: 'bleibt', playDrops: 'bleibt', weekly: 'bleibt', heroCave: 'bleibt', world: 'bleibt', heroes: 'bleibt', gear: 'bleibt', companions: 'bleibt', profileHero: 'bleibt', trader: 'bleibt', vipShop: 'bleibt',rallyAuto: 'bleibt',
+  exploration: 'bleibt', ashDaily: 'bleibt', playDrops: 'bleibt', weekly: 'bleibt', heroCave: 'bleibt', world: 'bleibt', heroes: 'bleibt', gear: 'bleibt', companions: 'bleibt', profileHero: 'bleibt', trader: 'bleibt', vipShop: 'bleibt', roulette: 'bleibt',rallyAuto: 'bleibt',
   pendingGifts: 'wird verbucht', pendingCredits: 'wird verbucht', pendingDebits: 'wird verbucht',
   fireLordSkin: 'setzt der Server beim Zugriff',
 };
@@ -50,6 +50,7 @@ function fullLedger(): EconomyLedgerDTO {
     companions: sanitizeCompanions({ pity: 7, pets: { wolf: { unlocked: true, level: 4 } } }),
     trader: { roll: 3, until: T0 + 1000, day: Math.floor(T0 / 86_400_000), refreshes: 2, offers: [{ item: 'bones', n: 1, pay: 'sapphires', price: 60, sold: true }] },
     vipShop: { week: 2900, bought: { bones: 3 } },
+    roulette: { day: 5, spins: 7, points: 120, fragments: 3, week: 2900, bought: { gearChest: 2 } },
     weekly: { week: 1, counts: { hunt: 3 }, claimed: [0] }, profileHero: 'zara',
     rallyAuto: { until: T0 + 1000, boss: true, dodo: false, maxSquads: 2, heroes: false, keepPct: 50 },
   };
@@ -63,7 +64,7 @@ test('Kein Feld geht beim Abgleich verloren', () => {
     const r: any = reconcileEconomy(structuredClone(before), blob(), [], UID, T0 + 5000, { authoritative, claimsClosed: true });
     assert.ok(r.ok);
     for (const key of kept) assert.notEqual(r.ledger[key], undefined, `${key} ist nach dem Abgleich weg (authoritative: ${authoritative})`);
-    for (const key of ['ashDaily', 'playDrops', 'giftCodes', 'shopPurchases', 'trader', 'vipShop', 'weekly', 'shieldUntil', 'shieldLockUntil'] as const) assert.deepEqual(r.ledger[key], before[key], key);
+    for (const key of ['ashDaily', 'playDrops', 'giftCodes', 'shopPurchases', 'trader', 'vipShop', 'roulette', 'weekly', 'shieldUntil', 'shieldLockUntil'] as const) assert.deepEqual(r.ledger[key], before[key], key);
   }
 });
 

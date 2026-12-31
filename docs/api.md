@@ -475,6 +475,18 @@ Waren, Preise, Wochengrenzen und VIP-Stufen stehen in `src/shared/shopGoods.ts`,
 - `vip_shop_buy`: je Woche begrenzt (neu am Montag, 0 Uhr Weltzeit), manche Waren erst ab einer VIP-Stufe. Codes zusätzlich: `vip_level`, `sold_out`. Die Käufe der Woche stehen im Buch (`vipShop`: `week`, `bought`).
 - Der angezeigte Rabatt ist der Unterschied zum Saphir-Laden (`vipDiscount`). Waren, die es dort nicht gibt (Rohstoffpakete, Goldene Knochen, goldene Splitter), zeigen keinen.
 
+### Roulette (ab VIP 10)
+
+Alle Zahlen stehen in `src/shared/rouletteRules.ts`, die Befehle in `src/server/economyRoulette.ts`. Gedreht wird nur auf dem Server, mit einem Zufall, den niemand vorausberechnen kann (`crypto.randomInt`).
+
+- `roulette_spin`: `targetId` = `red`, `black` oder `green`, `count` 1–10. Jede Drehung kostet 50 VIP-Punkte, höchstens 50 Drehungen je Tag (Weltzeit). Antwort: `rouletteSpins` (Feld, Herrscherpunkte und Fragmente je Drehung). Codes: `vip_level`, `invalid_count`, `invalid_offer`, `daily_limit`, `vip_points`, `roulette_off`.
+- Rad: 7 rote, 7 schwarze, 1 grünes Feld. Richtige Farbe: 10 Herrscherpunkte, bei Grün 70. Auf Grün gibt es immer 1 Obsidian-Fragment, ab 200 Fragmenten stattdessen 50 Herrscherpunkte.
+- Die Punkte für VIP 10 (300.000) sind nicht einsetzbar.
+- `ruler_shop_buy`: Waren für Herrscherpunkte (`targetId`, `count`), je Woche begrenzt. Codes zusätzlich: `sold_out`, `ruler_points`.
+- Stand im Buch und in jeder Antwort: `roulette` (`day`, `spins`, `points`, `fragments`, `week`, `bought`, dazu `off`, wenn abgeschaltet).
+- **Schalter:** `ROULETTE=off` schließt das Rad nach einem Neustart. Eingelöst werden kann weiterhin.
+- **Noch nicht vorhanden:** Der Skin Obsidianvulkan und der Marschskin des Herrschers. Im Fenster steht dort „Kommt bald“.
+
 ### Beitrittsanfragen und Mindestvoraussetzungen
 
 Zahlen in `src/shared/joinRules.ts`, Logik in `src/server/joinRequests.ts`. Die Anfragen liegen in der Weltdatei neben den Allianzen (`joinRequests`), weil die Allianzdaten an alle Mitglieder gehen.

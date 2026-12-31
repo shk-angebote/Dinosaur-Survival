@@ -31,6 +31,10 @@ export const HUD_ICONS = {
   bag: `<path d="M8 8c-4 3-5 6-5 9 0 3 3 4.500 9 4.500s9-1.500 9-4.500c0-3-1-6-5-9Z" fill="#a9682f" ${O}/><path d="M8 8 6.500 3.500 10 5l2-2.500L14 5l3.500-1.500L16 8Z" fill="#c88a4a" ${O}/><path d="M8 8.500h8" fill="none" stroke="#f4d9a8" stroke-width="2"/><circle cx="12" cy="15" r="2.800" fill="#e8b878" ${O}/>`,
   // Vulkan
   wild: `<polygon points="2,21 8.500,9 15.500,9 22,21" fill="#6b554a" ${O}/><path d="M8.500 9h7l-1.500 4-1.500-2-1.500 5-1-4Z" fill="#fb7a24"/><circle cx="10" cy="5.500" r="2.500" fill="#b9b0a8"/><circle cx="14" cy="3.800" r="2" fill="#d8d1ca"/>`,
+  // Herrscherpunkt: Bernsteinmünze mit Reißzahn
+  ruler: `<circle cx="12" cy="12" r="9.500" fill="#e09a2a" ${O}/><circle cx="12" cy="12" r="6.800" fill="#b86a16" ${O}/><path d="M9 7.500c3-1 5.500-.500 6 1 .500 3-1.500 6-4.500 8.500.800-3.500.300-6.500-1.500-9.500Z" fill="#fff0cf" ${O}/>`,
+  // Obsidiansplitter mit Glutader
+  obsidian: `<polygon points="11,2 18,8 16,20 8,22 5,12" fill="#2c2436" ${O}/><polygon points="11,2 12,11 5,12" fill="#54466a" ${O}/><path d="m12 11-1 5 2 4" fill="none" stroke="#ff7a2a" stroke-width="1.800"/>`,
   // Marktstand mit Ledermarkise
   shop: `<path d="M4 11h16v10H4Z" fill="#8a4f28" ${O}/><path d="M9 21v-6h6v6" fill="#3a1d10" ${O}/><path d="M2 10 4.500 3h15L22 10c0 1.800-3.200 1.800-3.400 0 0 1.800-3.300 1.800-3.300 0 0 1.800-3.300 1.800-3.300 0 0 1.800-3.300 1.800-3.300 0 0 1.800-3.300 1.800-3.300 0C5.200 11.800 2 11.800 2 10Z" fill="#e8842c" ${O}/><path d="M8.700 10 9.700 3M15.300 10l-1-7" fill="none" stroke="#ffe0ad" stroke-width="1.800"/>`,
   // Stammesbanner

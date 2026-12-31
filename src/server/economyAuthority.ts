@@ -36,6 +36,8 @@ import { extractExpeditionReport, sanitizeExpeditionState } from './economyExped
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
 import { sanitizeTrader } from '../shared/traderRules.ts';
 import { sanitizeVipShop } from '../shared/shopGoods.ts';
+import { sanitizeRoulette } from '../shared/rouletteRules.ts';
+import { rouletteView } from './economyRoulette.ts';
 import { NAME_TOKEN_GIFT, sanitizeDropTally } from '../shared/playDrops.ts';
 import { sanitizeCompanions } from '../shared/companionRules.ts';
 import { sanitizeRallyAuto } from '../shared/rallyAuto.ts';
@@ -250,6 +252,8 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   if (trader) ledger.trader = trader;
   const vipShop = sanitizeVipShop(r.vipShop);
   if (vipShop) ledger.vipShop = vipShop;
+  const roulette = sanitizeRoulette(r.roulette);
+  if (roulette) ledger.roulette = roulette;
   if (r.heroCave && typeof r.heroCave === 'object') ledger.heroCave = sanitizeHeroCave(r.heroCave, Date.now());
   if (r.world && typeof r.world === 'object') ledger.world = sanitizeWorld(r.world, Date.now());
   if (r.heroes && typeof r.heroes === 'object') ledger.heroes = sanitizeHeroes(r.heroes);
@@ -830,6 +834,7 @@ export function reconcileEconomy(
     ...(prev.playDrops ? { playDrops: { ...prev.playDrops } } : {}),
     ...(prev.trader ? { trader: structuredClone(prev.trader) } : {}),
     ...(prev.vipShop ? { vipShop: structuredClone(prev.vipShop) } : {}),
+    ...(prev.roulette ? { roulette: structuredClone(prev.roulette) } : {}),
     ...(finalCave ? { heroCave: { ...finalCave } } : {}),
     ...(finalWorld ? { world: structuredClone(finalWorld) } : {}),
     ...(finalHeroes ? { heroes: structuredClone(finalHeroes) } : {}),
@@ -884,6 +889,7 @@ export function reconcileEconomy(
             ...(ledger.rallyAuto ? { rallyAuto: { ...ledger.rallyAuto } } : {}),
             ...(ledger.trader ? { trader: structuredClone(ledger.trader) } : {}),
             ...(ledger.vipShop ? { vipShop: structuredClone(ledger.vipShop) } : {}),
+            roulette: rouletteView(ledger),
             ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
             ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
             ...(ledger.research

@@ -3,6 +3,29 @@
  * Spalten: de | en | tr | fr | pl | nl | ko | zh. Muster mit {platzhalter}. Benutzt von mailI18n.ts (tm).
  */
 const ROWS = `
+Roulette|Roulette|Rulet|Roulette|Ruletka|Roulette|룰렛|轮盘
+Einsetzbare VIP-Punkte|VIP points you can stake|Yatırılabilir VIP puanı|Points VIP à miser|Punkty VIP do postawienia|Inzetbare VIP-punten|걸 수 있는 VIP 포인트|可下注的VIP点数
+Drehungen heute|Spins today|Bugünkü çevirmeler|Tours aujourd’hui|Obroty dzisiaj|Draaien vandaag|오늘 남은 회전|今日剩余次数
+Schwarz|Black|Siyah|Noir|Czarny|Zwart|검정|黑色
+Farbe wählen|Choose a colour|Renk seç|Choisir une couleur|Wybierz kolor|Kies een kleur|색 선택|选择颜色
+{num}× drehen|Spin {num}×|{num}× çevir|Tourner {num}×|Zakręć {num}×|{num}× draaien|{num}번 돌리기|转{num}次
+Chancen: Rot 7 von 15, Schwarz 7 von 15, Grün 1 von 15. Landet das Rad auf Grün, bekommst du immer ein Obsidian-Fragment, egal was du gewählt hast.|Odds: red 7 in 15, black 7 in 15, green 1 in 15. If the wheel lands on green, you always get an obsidian fragment, whatever you picked.|Şanslar: kırmızı 7/15, siyah 7/15, yeşil 1/15. Çark yeşilde durursa ne seçmiş olursan ol bir obsidyen parçası alırsın.|Chances : rouge 7 sur 15, noir 7 sur 15, vert 1 sur 15. Si la roue s’arrête sur le vert, tu reçois toujours un fragment d’obsidienne, quel que soit ton choix.|Szanse: czerwone 7 na 15, czarne 7 na 15, zielone 1 na 15. Gdy koło stanie na zielonym, zawsze dostajesz odłamek obsydianu, bez względu na wybór.|Kansen: rood 7 op 15, zwart 7 op 15, groen 1 op 15. Stopt het rad op groen, dan krijg je altijd een obsidiaanfragment, wat je ook koos.|확률: 빨강 15분의 7, 검정 15분의 7, 초록 15분의 1. 초록에 멈추면 무엇을 골랐든 항상 흑요석 조각을 받습니다.|概率：红色7/15，黑色7/15，绿色1/15。停在绿色时，无论选了什么，都会获得一个黑曜石碎片。
+Die ersten {num} VIP-Punkte kannst du nicht einsetzen. So behältst du VIP 10.|You can’t stake your first {num} VIP points. That way you keep VIP 10.|İlk {num} VIP puanını yatıramazsın. Böylece VIP 10 sende kalır.|Tu ne peux pas miser tes {num} premiers points VIP. Tu gardes ainsi VIP 10.|Pierwszych {num} punktów VIP nie możesz postawić. Dzięki temu zachowasz VIP 10.|Je eerste {num} VIP-punten kun je niet inzetten. Zo houd je VIP 10.|처음 {num} VIP 포인트는 걸 수 없습니다. 그래서 VIP 10이 유지됩니다.|前{num}点VIP点数不能下注，这样你会一直保有VIP 10。
+Herrscherpunkte|Ruler points|Hükümdar puanı|Points de souverain|Punkty władcy|Heerserspunten|지배자 포인트|统治者点数
+{num} Herrscherpunkte|{num} ruler points|{num} hükümdar puanı|{num} points de souverain|{num} punktów władcy|{num} heerserspunten|지배자 포인트 {num}|{num}统治者点数
++{num} Herrscherpunkte|+{num} ruler points|+{num} hükümdar puanı|+{num} points de souverain|+{num} punktów władcy|+{num} heerserspunten|지배자 포인트 +{num}|+{num}统治者点数
+Obsidian-Fragmente: +{num}|Obsidian fragments: +{num}|Obsidyen parçası: +{num}|Fragments d’obsidienne : +{num}|Odłamki obsydianu: +{num}|Obsidiaanfragmenten: +{num}|흑요석 조각: +{num}|黑曜石碎片：+{num}
++{num} Herrscherpunkte · Obsidian-Fragmente: +{num2}|+{num} ruler points · Obsidian fragments: +{num2}|+{num} hükümdar puanı · Obsidyen parçası: +{num2}|+{num} points de souverain · Fragments d’obsidienne : +{num2}|+{num} punktów władcy · Odłamki obsydianu: +{num2}|+{num} heerserspunten · Obsidiaanfragmenten: +{num2}|지배자 포인트 +{num} · 흑요석 조각: +{num2}|+{num}统治者点数 · 黑曜石碎片：+{num2}
+Diesmal kein Gewinn.|No win this time.|Bu sefer kazanç yok.|Pas de gain cette fois.|Tym razem bez wygranej.|Dit keer geen winst.|이번에는 당첨되지 않았습니다.|这次没有中奖。
+Wie viele möchtest du für Herrscherpunkte einlösen?|How many do you want for ruler points?|Hükümdar puanıyla kaç tane istersin?|Combien en veux-tu contre des points de souverain ?|Ile chcesz za punkty władcy?|Hoeveel wil je er voor heerserspunten?|지배자 포인트로 몇 개를 받으시겠습니까?|要用统治者点数兑换多少？
+Nicht genügend Herrscherpunkte.|Not enough ruler points.|Yeterli hükümdar puanı yok.|Pas assez de points de souverain.|Za mało punktów władcy.|Niet genoeg heerserspunten.|지배자 포인트가 부족합니다.|统治者点数不足。
+Nicht genügend einsetzbare VIP-Punkte.|Not enough VIP points to stake.|Yatırılabilir VIP puanı yetersiz.|Pas assez de points VIP à miser.|Za mało punktów VIP do postawienia.|Niet genoeg inzetbare VIP-punten.|걸 수 있는 VIP 포인트가 부족합니다.|可下注的VIP点数不足。
+So viele Drehungen hast du heute nicht mehr.|You don’t have that many spins left today.|Bugün o kadar çevirme hakkın kalmadı.|Il ne te reste pas autant de tours aujourd’hui.|Nie masz już dziś tylu obrotów.|Zoveel draaien heb je vandaag niet meer.|오늘은 그만큼 회전할 수 없습니다.|今天没有这么多次数了。
+Das Roulette ist zurzeit geschlossen.|Roulette is closed at the moment.|Rulet şu anda kapalı.|La roulette est fermée pour le moment.|Ruletka jest obecnie zamknięta.|De roulette is op dit moment gesloten.|룰렛은 현재 닫혀 있습니다.|轮盘目前已关闭。
+Siedlungsskin Obsidianvulkan|Obsidian Volcano settlement skin|Obsidyen Yanardağ yerleşim görünümü|Apparence de village Volcan d’obsidienne|Skórka osady Obsydianowy Wulkan|Nederzettingsskin Obsidiaanvulkaan|흑요석 화산 정착지 스킨|黑曜石火山定居点皮肤
+{num} von {num2} Fragmenten|{num} of {num2} fragments|{num}/{num2} parça|{num} fragments sur {num2}|{num} z {num2} odłamków|{num} van {num2} fragmenten|조각 {num}/{num2}|碎片 {num}/{num2}
+Marschskin des Herrschers|Ruler’s march skin|Hükümdarın yürüyüş görünümü|Apparence de marche du souverain|Skórka marszu władcy|Marsskin van de heerser|지배자의 행군 스킨|统治者行军皮肤
+Kommt bald|Coming soon|Yakında|Bientôt|Wkrótce|Binnenkort|곧 출시|即将推出
 VIP-Laden|VIP shop|VIP dükkânı|Boutique VIP|Sklep VIP|VIP-winkel|VIP 상점|VIP商店
 Übrig: {num}|Left: {num}|Kalan: {num}|Reste : {num}|Zostało: {num}|Over: {num}|남음: {num}|剩余：{num}
 Ausverkauft|Sold out|Tükendi|Épuisé|Wyprzedane|Uitverkocht|품절|已售罄

@@ -1244,6 +1244,8 @@ async function startServer() {
       'trader_buy',
       'sapphire_shop_buy',
       'vip_shop_buy',
+      'roulette_spin',
+      'ruler_shop_buy',
       'support_bonfire',
         'gift_redeem',
         'expedition_start',

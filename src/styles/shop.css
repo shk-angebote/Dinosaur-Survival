@@ -5,12 +5,16 @@
 
 .shop-tabs {
   display: flex;
+  flex-shrink: 0;
   gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .shop-tabs button {
   position: relative;
-  flex: 1 1 0;
-  min-width: 0;
+  /* darf am Bindestrich umbrechen, damit vier Reiter passen */
+  flex: 1 1 auto;
+  min-width: min-content;
   min-height: 44px;
   padding: 6px 4px;
   border: 1px solid rgba(245, 170, 60, 0.35);
@@ -259,6 +263,148 @@
   background: linear-gradient(180deg, #7c3f1c, #4c2612);
   color: #fff3dc;
   font-size: 13.5px;
+}
+
+.shop-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid rgba(214, 150, 84, 0.35);
+  border-radius: 10px;
+  background: #2b1b12;
+}
+.shop-row-icon {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+.shop-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: #ffeeda;
+  font-size: 13.5px;
+}
+.shop-row-text span,
+.shop-soon {
+  color: #cdb79a;
+  font-size: 12px;
+}
+.shop-bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #120b07;
+}
+.shop-bar i {
+  display: block;
+  height: 100%;
+  background: #f08a2c;
+}
+
+.roulette-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px;
+  border: 1px solid rgba(245, 170, 60, 0.45);
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 38%, #6e3317, #2a1610 70%);
+}
+.roulette-info {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  width: 100%;
+  color: #ffe9c9;
+  font-size: 12.5px;
+}
+.roulette-info b {
+  text-align: right;
+}
+.roulette-wheel svg {
+  display: block;
+  width: min(230px, 62vw);
+  height: auto;
+}
+#rouletteWheel {
+  transform-origin: 100px 100px;
+  transition: transform 3s cubic-bezier(0.12, 0.7, 0.15, 1);
+}
+.roulette-last {
+  display: flex;
+  gap: 5px;
+  min-height: 12px;
+}
+.roulette-last i {
+  width: 12px;
+  height: 12px;
+  border: 1px solid #f6d9a0;
+  border-radius: 50%;
+}
+.roulette-last .is-red,
+.roulette-bets .is-red {
+  background: #b8351d;
+}
+.roulette-last .is-black,
+.roulette-bets .is-black {
+  background: #201716;
+}
+.roulette-last .is-green,
+.roulette-bets .is-green {
+  background: #2a7a37;
+}
+.roulette-bets,
+.roulette-go {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.roulette-bets button {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 5px 4px;
+  border: 2px solid rgba(246, 217, 160, 0.3);
+  border-radius: 10px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+.roulette-bets button.is-picked {
+  border-color: #ffcf7a;
+  box-shadow: 0 0 0 2px rgba(255, 207, 122, 0.45);
+}
+.roulette-bets b,
+.roulette-points {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.roulette-bets .gi,
+.roulette-points .gi {
+  width: 18px;
+  height: 18px;
+}
+.roulette-go .shop-refresh {
+  margin-top: 0;
+}
+.shop-refresh:disabled {
+  opacity: 0.45;
+}
+@media (prefers-reduced-motion: reduce) {
+  #rouletteWheel {
+    transition: none;
+  }
 }
 
 @media (max-width: 350px) {

@@ -1,6 +1,7 @@
 import type { BuilderReturn, ConstructionBuilder, ConstructionDTO } from './allianceConstruction.ts';
 import type { TraderOffer, TraderResource, TraderState } from './traderRules.ts';
 import type { VipShopState } from './shopGoods.ts';
+import type { RouletteSpin, RouletteView } from './rouletteRules.ts';
 import type { HeroCaveState } from './heroCaveRules.ts';
 import type { VolcanoContribution } from './volcanoGarrison.ts';
 import type { PlannedEvents } from './eventCalendar.ts';
@@ -235,6 +236,8 @@ export interface EconomyLedgerDTO {
   trader?: TraderState;
   /** Käufe dieser Woche im VIP-Laden (siehe shopGoods.ts). */
   vipShop?: VipShopState;
+  /** Roulette, Herrscherpunkte und Obsidian-Fragmente (siehe rouletteRules.ts). */
+  roulette?: RouletteView;
   /** Wochenziele: Zähler der laufenden Woche (siehe weeklyRules.ts). */
   weekly?: { week: number; counts: Record<string, number>; claimed?: number[] };
   /** Heldenhöhle (M5 Teil 3a): Zeitpunkt, ab dem der Gratis-Knochen wieder bereit ist. */
@@ -495,6 +498,8 @@ export type EconomyCommandType =
   | 'trader_buy'
   | 'sapphire_shop_buy'
   | 'vip_shop_buy'
+  | 'roulette_spin'
+  | 'ruler_shop_buy'
   | 'support_bonfire'
   | 'gift_redeem'
   | 'expedition_start'
@@ -624,9 +629,13 @@ export interface EconomyCommandResponse {
   trader?: TraderState;
   /** Käufe dieser Woche im VIP-Laden (siehe shopGoods.ts). */
   vipShop?: VipShopState;
+  /** Roulette, Herrscherpunkte und Obsidian-Fragmente (siehe rouletteRules.ts). */
+  roulette?: RouletteView;
   /** Nur trader_buy: die gekaufte Ware. */
   traderBought?: TraderOffer;
-  /** Nur sapphire_shop_buy und vip_shop_buy: was gutgeschrieben wurde. */
+  /** Nur roulette_spin: jede Drehung der Reihe nach. */
+  rouletteSpins?: RouletteSpin[];
+  /** Nur sapphire_shop_buy, vip_shop_buy und ruler_shop_buy: was gutgeschrieben wurde. */
   shopBought?: { item?: string; res?: TraderResource; n: number };
   rallyAuto?: RallyAutoDTO;
   /** Stand des Stalls. */
@@ -743,6 +752,8 @@ export interface EconomySyncResponse {
   trader?: TraderState;
   /** Käufe dieser Woche im VIP-Laden (siehe shopGoods.ts). */
   vipShop?: VipShopState;
+  /** Roulette, Herrscherpunkte und Obsidian-Fragmente (siehe rouletteRules.ts). */
+  roulette?: RouletteView;
   rallyAuto?: RallyAutoDTO;
   companions?: CompanionsDTO;
   shopPurchases?: Record<string, number>;

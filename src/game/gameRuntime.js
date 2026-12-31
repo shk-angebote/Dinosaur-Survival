@@ -32,7 +32,8 @@ import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { getVipRule, VIP_SAPPHIRE_PACKAGES } from '../shared/vipRules';
 import { isTraderFresh, traderFreeLeft } from '../shared/traderRules';
 import { SHOP_MAX_COUNT, SAPPHIRE_GOODS, VIP_GOODS, vipGoodLeft, vipShopEndsAt } from '../shared/shopGoods';
-import { buildShopHTML, shopClock } from './shopView';
+import { ROULETTE, RULER_GOODS, rulerGoodLeft } from '../shared/rouletteRules';
+import { buildShopHTML, shopClock, wheelAngleFor } from './shopView';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { rallyReturnMail } from '../shared/rallyReport.ts';
 import { staleRallies } from './rallyView.ts';
@@ -3449,6 +3450,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           // Shop: Käufe und Freigabe gehören dem Server
           if (resp.trader) state.trader = resp.trader;
           if (resp.vipShop) state.vipShop = resp.vipShop;
+          if (resp.roulette) state.roulette = resp.roulette;
           if (resp.shopPurchases) state.shopPurchases = { ...resp.shopPurchases };
           if (typeof resp.shopEnabled === 'boolean') state.shopEnabled = resp.shopEnabled;
           mirrorVipDaily(resp);
@@ -10419,6 +10421,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (clock) clock.textContent = shopClock(left);
             return;
           }
+          if (shopTab === 'roulette') renderShopTab(); // Tageswechsel
           if (shopTab !== 'trader') return;
           if (isTraderFresh(state.trader, now)) {
             const clock = document.getElementById('shopTraderClock');
@@ -10435,10 +10438,16 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         let shopOpenTriedAt = 0;
         let shopHtml = '';
         let shopVipLeft = Infinity;
+        let rouletteBet = 'red';
+        let rouletteAngle = 0;
+        let rouletteLast = [];
+        /** Solange das Rad läuft, zeichnet nichts den Reiter neu. */
+        let rouletteTurning = false;
 
         function renderShopTab() {
           const container = document.getElementById('shopContainer');
           if (!container) return;
+          if (rouletteTurning && shopTab === 'roulette' && document.getElementById('rouletteWheel')) return;
           const accentOf = (id) => INVENTORY_ITEMS.find((i) => i.id === id)?.accent || '#f59e0b';
           const html = buildShopHTML({
             tab: shopTab,
@@ -10450,6 +10459,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             resources: state.resources,
             vipShop: state.vipShop,
             vipLevel: getVipRule(state.vipPoints).level,
+            vipPoints: getVipPoints(),
+            roulette: state.roulette,
+            bet: rouletteBet,
+            wheelAngle: rouletteAngle,
+            lastSpins: rouletteLast,
             bonfire: state.buildings.bonfire?.level || 1,
             resourceLabels: RESOURCE_LABELS,
             itemName: (id) => (SHIELD_ITEMS[id] ? t('shield.name', { d: SHIELD_ITEMS[id].label }) : getInventoryItemDisplayName(id)),
@@ -10463,6 +10477,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (key === shopHtml && container.firstChild) return;
           shopHtml = key;
           container.innerHTML = html;
+          const tabs = container.querySelector('.shop-tabs');
+          const active = tabs?.querySelector('.is-active');
+          if (active) tabs.scrollLeft = active.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - active.offsetWidth) / 2;
         }
 
         function runShopCommand(command) {
@@ -10482,13 +10499,14 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 if (bought.res) state.resources[bought.res] += bought.n;
                 else addInventoryItem(bought.item, bought.n, false);
               }
-              if (resp.vipGain) mirrorVipDaily(resp);
+              if (resp.vipGain || resp.rouletteSpins) mirrorVipDaily(resp);
               if (command.type === 'shield_buy') state.inventory[command.itemId] = (resp.inventory && resp.inventory[command.itemId]) || 0;
             }
             applyServerEconomy(resp);
           })
             .then((resp) => {
               if (!resp.ok) shopNotice = { ok: false, text: describeCommandError(resp) };
+              else if (resp.rouletteSpins) return resp; // Ergebnis erst, wenn das Rad steht
               else if (command.type !== 'trader_open') shopNotice = { ok: true, text: command.type === 'trader_refresh' ? 'Der Händler hat neue Waren.' : 'Gekauft! Die Ware gehört dir.' };
               if (command.type !== 'trader_open') SoundFX.play(resp.ok ? 'complete' : 'error');
               return resp;
@@ -10500,6 +10518,32 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             });
         }
 
+        async function spinRouletteWheel(count) {
+          if (rouletteTurning || buildCommandBusy) return;
+          rouletteTurning = true;
+          shopNotice = null;
+          const resp = await runShopCommand({ type: 'roulette_spin', targetId: rouletteBet, count });
+          const spins = resp && resp.ok ? resp.rouletteSpins : null;
+          if (spins) {
+            rouletteAngle = wheelAngleFor(spins[spins.length - 1].field, rouletteAngle);
+            const wheel = document.getElementById('rouletteWheel');
+            if (wheel) {
+              wheel.style.transform = `rotate(${rouletteAngle}deg)`;
+              SoundFX.play('tap');
+              const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+              await new Promise((done) => setTimeout(done, calm ? 200 : 3200));
+            }
+            rouletteLast = spins;
+            const points = spins.reduce((n, s) => n + s.points, 0);
+            const fragments = spins.reduce((n, s) => n + s.fragments, 0);
+            const won = [points ? `+${fmtInt(points)} Herrscherpunkte` : '', fragments ? `Obsidian-Fragmente: +${fragments}` : ''].filter(Boolean);
+            shopNotice = { ok: won.length > 0, text: won.join(' · ') || 'Diesmal kein Gewinn.' };
+            SoundFX.play(won.length ? 'complete' : 'error');
+          }
+          rouletteTurning = false;
+          renderShopTab();
+        }
+
         const confirmSapphires = (cost) =>
           showRingDialog(`Möchtest du dafür ${fmtInt(cost)} Saphire ausgeben?`, [
             { label: t('shield.cancel'), value: false },
@@ -10507,8 +10551,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           ]);
 
         /** Einmal oder gleich mehrere (höchstens 10, was übrig und bezahlbar ist). */
-        const askShopCount = (price, max) =>
-          showRingDialog('Wie viele möchtest du für Saphire kaufen?', [
+        const askShopCount = (price, max, text = 'Wie viele möchtest du für Saphire kaufen?') =>
+          showRingDialog(text, [
             { label: t('shield.cancel'), value: 0 },
             { label: `1× für ${fmtInt(price)}`, value: 1, primary: true },
             ...(max > 1 ? [{ label: `${max}× für ${fmtInt(price * max)}`, value: max, primary: true }] : [])
@@ -10524,6 +10568,31 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             SoundFX.play('tap');
             renderShopTab();
             updateShopLive();
+            return;
+          }
+          if (d.rouletteBet) {
+            if (rouletteTurning) return;
+            rouletteBet = d.rouletteBet;
+            SoundFX.play('tap');
+            renderShopTab();
+            return;
+          }
+          if (d.rouletteSpin) {
+            void spinRouletteWheel(Number(d.rouletteSpin));
+            return;
+          }
+          const ruler = RULER_GOODS.find((g) => g.item === d.rulerGood);
+          if (ruler) {
+            const have = state.roulette?.points || 0;
+            const max = Math.min(ROULETTE.maxCount, rulerGoodLeft(ruler, state.roulette, gameNow()), Math.floor(have / ruler.price));
+            if (max < 1) {
+              shopNotice = { ok: false, text: 'Nicht genügend Herrscherpunkte.' };
+              SoundFX.play('error');
+              renderShopTab();
+              return;
+            }
+            const count = await askShopCount(ruler.price, max, 'Wie viele möchtest du für Herrscherpunkte einlösen?');
+            if (count) void runShopCommand({ type: 'ruler_shop_buy', targetId: ruler.item, count });
             return;
           }
           const vipGood = VIP_GOODS.find((g) => g.id === d.shopVipgood);

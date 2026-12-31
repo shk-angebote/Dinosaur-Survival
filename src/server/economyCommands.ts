@@ -95,6 +95,7 @@ import { calcHealing, graveyardRevivePerTotem } from '../shared/healRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
 import { runTraderCommand } from './economyTrader.ts';
 import { runShopCommand } from './economyShop.ts';
+import { rouletteView, runRouletteCommand } from './economyRoulette.ts';
 import { addPlayDrop, expeditionDrop } from '../shared/playDrops.ts';
 import { weekIndex, weeklyBump, weeklyClaim, weeklyReward } from '../shared/weeklyRules.ts';
 import { hourlyProduction, projectEconomy, type ShadowInputs, type ShadowState } from './economyShadow.ts';
@@ -382,6 +383,7 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
     ...(ledger.rallyAuto ? { rallyAuto: { ...ledger.rallyAuto } } : {}),
     ...(ledger.trader ? { trader: structuredClone(ledger.trader) } : {}),
     ...(ledger.vipShop ? { vipShop: structuredClone(ledger.vipShop) } : {}),
+    roulette: rouletteView(ledger),
     ...(ledger.troops
       ? {
           troops: { tiers: structuredClone(ledger.troops.tiers), jobs: structuredClone(ledger.troops.jobs), heal: structuredClone(ledger.troops.heal ?? null) },
@@ -1300,6 +1302,12 @@ function runEconomyCommand(
 
   if (command.type === 'sapphire_shop_buy' || command.type === 'vip_shop_buy') {
     const r = runShopCommand(ledger, command, nowMs);
+    if (r.ok === false) return reject(ledger, completed, nowMs, r.code, r.error);
+    return { ledger, response: { ...snapshot(ledger, completed, nowMs), ...r } };
+  }
+
+  if (command.type === 'roulette_spin' || command.type === 'ruler_shop_buy') {
+    const r = runRouletteCommand(ledger, command, nowMs);
     if (r.ok === false) return reject(ledger, completed, nowMs, r.code, r.error);
     return { ledger, response: { ...snapshot(ledger, completed, nowMs), ...r } };
   }
