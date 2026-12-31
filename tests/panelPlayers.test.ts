@@ -104,11 +104,19 @@ test('Geschenk: landet einmal im Buch und übersteht das Laden', () => {
   assert.deepEqual([stored[0].body, stored[0].rewards.items[0]], ['Danke!', { id: 'heroXp', label: 'Helden-XP', quantity: 3 }]);
 });
 
+test('Geschenk: auch Herrscherpunkte, Fragmente und Marschskin', () => {
+  const { src, ledgers } = world();
+  assert.deepEqual(sendGift(src, { uid: 'u1', id: 'ROULETTE1234', items: { rulerPoints: 100_000, obsidianFragment: 200, rulerMarchSkin: 1, rally_boost_50: 4 } }, T0), { ok: true });
+  const stored = ledgers.get('u1')!.pendingGifts!;
+  assert.deepEqual(sanitizePendingGifts(stored), stored);
+  assert.deepEqual(stored[0].rewards.items.map((i) => i.label), ['Herrscherpunkte', 'Obsidian-Fragmente', 'Marschskin des Herrschers', 'Rallye-Tempo 50 %']);
+});
+
 test('Geschenk: Ablehnungen', () => {
   const { src } = world();
   const send = (body: Record<string, unknown>) => (sendGift(src, { uid: 'u1', id: 'ABCDEF123456', ...body }, T0) as { code?: string }).code;
   assert.equal(send({}), 'empty_gift');
-  for (const bad of [{ items: { gibtsNicht: 1 } }, { items: { heroXp: -1 } }, { items: { heroXp: 1e9 } }, { resources: { gold: 1 } }, { resources: { wood: 1.5 } }, { sapphires: -3 }]) assert.equal(send(bad), 'bad_amount', JSON.stringify(bad));
+  for (const bad of [{ items: { gibtsNicht: 1 } }, { items: { heroXp: -1 } }, { items: { heroXp: 1e9 } }, { resources: { gold: 1 } }, { resources: { wood: 1.5 } }, { sapphires: -3 }, { items: { obsidianFragment: 201 } }, { items: { rulerMarchSkin: 2 } }]) assert.equal(send(bad), 'bad_amount', JSON.stringify(bad));
   assert.equal(send({ items: Object.fromEntries(GIFT_ITEMS.slice(0, 21).map((i) => [i.id, 1])) }), 'too_many_kinds');
   assert.equal(send({ uid: 'u2', sapphires: 1 }), 'not_synced');
   assert.equal(send({ uid: 'fremd', sapphires: 1 }), 'unknown_player');

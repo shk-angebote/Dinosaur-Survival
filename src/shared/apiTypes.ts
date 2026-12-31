@@ -493,6 +493,7 @@ export type EconomyCommandType =
   | 'shield_use'
   | 'shield_spy'
   | 'march_boost'
+  | 'rally_boost'
   | 'shop_buy'
   | 'trader_open'
   | 'trader_refresh'

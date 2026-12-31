@@ -1,0 +1,12 @@
+{
+  "version": "0.38.0",
+  "kind": "patch",
+  "date": "2026-12-31",
+  "title": "Rallye-Tempo im Roulette-Laden",
+  "points": [
+    "Neu für Herrscherpunkte: Rallye-Tempo 25 % (150 Punkte, 5 pro Woche) und Rallye-Tempo 50 % (300 Punkte, 3 pro Woche).",
+    "Damit verkürzt der Starter einer Rallye den Rest des gemeinsamen Marschs. Das geht einmal auf dem Hinweg und einmal auf dem Heimweg.",
+    "Einsetzen kannst du es in der Allianz bei deiner laufenden Rallye mit dem Knopf ⚡.",
+    "Der Laden beim Roulette zeigt jetzt an, wann es neue Waren gibt: jeden Montag gelten alle Mengen wieder neu."
+  ]
+}

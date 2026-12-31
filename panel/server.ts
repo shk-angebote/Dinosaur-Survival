@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { getClientIp } from '../src/server/requestGuards.ts';
 import type { PanelEventKind, PanelOverviewDTO } from '../src/shared/panelTypes.ts';
-import { GIFT_ITEMS, GIFT_LIMITS } from '../src/shared/giftItems.ts';
+import { GIFT_LIMITS, PANEL_GIFTS } from '../src/shared/giftItems.ts';
 import { AccountStore, addressKey, base32, LoginGuard, matchTotp, PASSWORD_MIN, SESSION_MAX_MS, Sessions } from './auth.ts';
 
 export interface PanelLogEntry { at: number; who: string; action: string; ip: string; target?: string; note?: string }
@@ -262,7 +262,7 @@ export function createPanel(deps: PanelDeps): { app: express.Express; setupCode:
     res.json({ ok: true, worlds: deps.worldNames });
   });
   app.get('/api/items', (_req, res) => {
-    res.json({ ok: true, items: GIFT_ITEMS, limits: GIFT_LIMITS });
+    res.json({ ok: true, items: PANEL_GIFTS, limits: GIFT_LIMITS });
   });
   app.get('/api/players', guarded(async (req, res) => {
     const world = worldOf(req.query.world, res);
@@ -345,7 +345,7 @@ export function createPanel(deps: PanelDeps): { app: express.Express; setupCode:
   const listText = ({ resources, sapphires, items }: Required<Chosen>, message: string): string => [
     ...Object.entries(resources).map(([k, n]) => `${n} ${RESOURCE_NAME[k] ?? k}`),
     ...(sapphires ? [`${sapphires} Saphire`] : []),
-    ...Object.entries(items).map(([k, n]) => `${n} × ${GIFT_ITEMS.find((i) => i.id === k)?.name ?? k}`),
+    ...Object.entries(items).map(([k, n]) => `${n} × ${PANEL_GIFTS.find((i) => i.id === k)?.name ?? k}`),
     ...(message ? [`„${message}“`] : []),
   ].join(', ').slice(0, 1500);
   /** Dieselbe Anfrage an eine oder alle Welten. Jede Welt antwortet für sich, das Ergebnis steht je Welt in der Antwort. */

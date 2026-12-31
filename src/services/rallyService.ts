@@ -183,6 +183,7 @@ export function parseRallyDoc(id: string, d: Record<string, unknown>): RallyDTO 
     battleResult: parseBattleResult(d.battleResult),
     ...(typeof d.bossSpawn === 'number' ? { bossSpawn: d.bossSpawn } : {}),
     ...(d.volcanoBooked === true ? { volcanoBooked: true } : {}),
+    ...(d.boosted && typeof d.boosted === 'object' ? { boosted: d.boosted as RallyDTO['boosted'] } : {}),
     ...(d.gatherTile && typeof d.gatherTile === 'object' ? { gatherTile: d.gatherTile as { tileX: number; tileY: number } } : {}),
   };
 }

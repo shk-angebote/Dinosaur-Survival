@@ -7,7 +7,7 @@ import { gameIcon } from './hudIcons';
 import { SHIELD_ITEMS } from '../shared/shieldRules';
 import { VIP_SAPPHIRE_PACKAGES } from '../shared/vipRules';
 import { SAPPHIRE_GOODS, VIP_GOODS, vipDiscount, vipGoodLeft, vipShopEndsAt } from '../shared/shopGoods';
-import { ROULETTE, ROULETTE_FIELDS, ROULETTE_RESERVE, RULER_GOODS, rouletteSpinsLeft, rouletteStakeable, rulerGoodLeft } from '../shared/rouletteRules';
+import { ROULETTE, ROULETTE_FIELDS, ROULETTE_RESERVE, RULER_GOODS, rouletteSpinsLeft, rouletteStakeable, rulerGoodLeft, rulerShopEndsAt } from '../shared/rouletteRules';
 import { OBSIDIAN_AURA, ownsObsidianVolcano } from '../shared/skinRules';
 import { traderFreeLeft, traderRefreshCost, traderUnit } from '../shared/traderRules';
 
@@ -175,6 +175,7 @@ function rouletteHTML(ctx) {
   });
   return `${wheel}
     <div class="shop-week"><span>Herrscherpunkte</span><strong class="mono roulette-points">${gameIcon('ruler')}${ctx.fmtInt(s.points)}</strong></div>
+    <div class="shop-week"><span>Neue Waren in</span><strong class="mono" id="shopRulerClock">${shopClock(rulerShopEndsAt(ctx.now) - ctx.now)}</strong></div>
     <div class="shop-wares">${goods.join('')}</div>
     ${skinRow('obsidian', 'Siedlungsskin Obsidianvulkan', `${s.fragments} von ${ROULETTE.fragments} Fragmenten`, s.fragments / ROULETTE.fragments, ownsObsidianVolcano(s) && wearButton(s.wearsVolcano, 'obsidian_volcano', 'settlement_off', ctx.busy))}
     <p class="shop-note">Der Obsidianvulkan hilft allen Siedlungen im Umkreis von ${OBSIDIAN_AURA.radius} Feldern: Ausbildung, Heilung und Marsch ${OBSIDIAN_AURA.pct} % schneller. Mehrere Ringe zählen nicht mehrfach.</p>

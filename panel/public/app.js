@@ -298,7 +298,7 @@ async function playersPage() {
   return [h('h1', {}, 'Spieler'), h('div', { class: 'tools' }, picker, h('label', {}, 'Suchen', search)), list];
 }
 
-const GROUPS = { heroes: 'Helden und Ausrüstung', boosts: 'Beschleuniger', travel: 'Marsch und Schutz', crates: 'Vorratskisten', stable: 'Stall', other: 'Sonstiges' };
+const GROUPS = { heroes: 'Helden und Ausrüstung', boosts: 'Beschleuniger', travel: 'Marsch und Schutz', crates: 'Vorratskisten', stable: 'Stall', roulette: 'Roulette und Skins', other: 'Sonstiges' };
 const giftId = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
 const MODES = {
   one: ['Ein Spieler', 'Ins Postfach schicken', 'Der Inhalt wird dem Spieler direkt gutgeschrieben, im Postfach liegt dazu ein Brief. Ohne Auswahl geht nur der Brief raus.'],
@@ -310,7 +310,7 @@ async function giftPage() {
   const rows = [
     ...[['meat', 'Fleisch'], ['wood', 'Holz'], ['stone', 'Stein'], ['fur', 'Fell']].map(([id, name]) => ({ kind: 'resources', id, name, max: limits.resource, group: 'Rohstoffe und Saphire' })),
     { kind: 'sapphires', id: 'sapphires', name: 'Saphire', max: limits.sapphires, group: 'Rohstoffe und Saphire' },
-    ...items.map((i) => ({ kind: 'items', id: i.id, name: i.name, max: limits.item, group: GROUPS[i.group] })),
+    ...items.map((i) => ({ kind: 'items', id: i.id, name: i.name, max: i.max ?? limits.item, group: GROUPS[i.group] })),
   ];
   let mode = 'one';
   let found = null;

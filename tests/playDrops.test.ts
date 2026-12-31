@@ -6,6 +6,7 @@ import { GIFT_ITEMS } from '../src/shared/giftItems.ts';
 import { DINO_SPECIES } from '../src/shared/dinoRules.ts';
 import { EXPEDITION_RULES, rollExpeditionOutcome } from '../src/shared/expeditionRules.ts';
 import { EXPLORATION_MAX_STAGE, getExplorationStage } from '../src/shared/explorationConfig.ts';
+import { RULER_GOODS } from '../src/shared/rouletteRules.ts';
 import { FIRE_RAIN } from '../src/shared/fireRain.ts';
 import { rollSummon } from '../src/shared/heroCaveRules.ts';
 import { getInventoryItemDisplay } from '../src/shared/i18n.ts';
@@ -53,6 +54,7 @@ test('Jeder Gegenstand hat eine Quelle im Spiel, ohne den Shop', () => {
   DAILY_LOGIN_REWARD_RULES.forEach((d) => d.packages.forEach((p) => sources.add(p.itemId)));
   if (DODO_REWARD.runestones.perEffectiveTier > 0) sources.add('dodoEssence');
   Object.keys(SHIELD_ITEMS).forEach((id) => sources.add(id)); // für Saphire, die es beim Bauen gibt
+  RULER_GOODS.forEach((g) => sources.add(g.item)); // Roulette: VIP-Punkte gibt es jeden Tag
   sources.add('nameToken'); // Signalfeuer 5, eigener Test unten
   assert.deepEqual(GIFT_ITEMS.map((i) => i.id).filter((id) => !sources.has(id)), []);
 });

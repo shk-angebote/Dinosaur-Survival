@@ -96,6 +96,8 @@ import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
 import { runTraderCommand } from './economyTrader.ts';
 import { runShopCommand } from './economyShop.ts';
 import { rouletteView, runRouletteCommand } from './economyRoulette.ts';
+import { addRouletteGift, isRouletteGift } from '../shared/rouletteRules.ts';
+import { RALLY_BOOSTS } from '../shared/rallyJoin.ts';
 import { addPlayDrop, expeditionDrop } from '../shared/playDrops.ts';
 import { weekIndex, weeklyBump, weeklyClaim, weeklyReward } from '../shared/weeklyRules.ts';
 import { hourlyProduction, projectEconomy, type ShadowInputs, type ShadowState } from './economyShadow.ts';
@@ -141,6 +143,8 @@ export interface CommandContext {
   /** Helden- und Vulkan-Bonus auf das Marschtempo als Anteil (vorläufig vom Browser gemeldet, serverseitig begrenzt). */
   /** Tempo-Item auf den Weg zum Rallye-Starter (liegt nicht im Wirtschaftsbuch). */
   boostJoin?: (marchId: string, pct: number) => boolean;
+  /** Rallye-Tempo auf den gemeinsamen Marsch. Liefert den Ablehnungsgrund oder null, wenn er jetzt kürzer ist. */
+  boostRally?: (rallyId: string, pct: number) => { code: string; error: string } | null;
   /** Testbetrieb: Shop-Angebote ohne Bezahlung. */
   allowTestShop?: boolean;
   heroMarchPct?: number;
@@ -1470,8 +1474,10 @@ function runEconomyCommand(
     const sapphires = Math.max(0, Math.floor(Number(def.sapphires || 0)));
     if (sapphires > 0 && typeof ledger.sapphires === 'number') ledger.sapphires += sapphires;
     const items = (def.items ?? []).map((it) => ({ id: it.id, label: it.label, quantity: Math.max(0, Math.floor(Number(it.quantity) || 0)) }));
-    if (ledger.inventory) {
-      for (const it of items) if (it.quantity > 0) ledger.inventory[it.id] = (ledger.inventory[it.id] || 0) + it.quantity;
+    for (const it of items) {
+      if (it.quantity <= 0) continue;
+      if (isRouletteGift(it.id)) ledger.roulette = addRouletteGift(ledger.roulette, it.id, it.quantity);
+      else if (ledger.inventory) ledger.inventory[it.id] = (ledger.inventory[it.id] || 0) + it.quantity;
     }
     ledger.giftCodes = [...used, code]; // nie kürzen: ein vergessener Code ginge noch einmal
     // Hatte der Bot dieses Geschenk schon reserviert, wird es jetzt eingelöst und darf nicht ein zweites Mal ankommen
@@ -1584,6 +1590,18 @@ function runEconomyCommand(
       done = ctx.boostJoin?.(marchId, pct) ?? false;
     }
     if (!done) return reject(ledger, completed, nowMs, 'no_march', 'Dieser Marsch ist nicht (mehr) unterwegs.');
+    ledger.inventory[itemId] = have - 1;
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
+  if (command.type === 'rally_boost') {
+    const itemId = String(command.itemId ?? '');
+    const pct = Object.hasOwn(RALLY_BOOSTS, itemId) ? RALLY_BOOSTS[itemId] : 0;
+    if (!pct) return reject(ledger, completed, nowMs, 'invalid_item', 'Das ist kein Rallye-Tempo.');
+    const have = ledger.inventory?.[itemId] ?? 0;
+    if (!ledger.inventory || have < 1) return reject(ledger, completed, nowMs, 'no_item', 'Kein Rallye-Tempo im Rucksack.');
+    const no = ctx.boostRally ? ctx.boostRally(String(command.expeditionId ?? ''), pct) : { code: 'no_march', error: 'Diese Rallye ist gerade nicht unterwegs.' };
+    if (no) return reject(ledger, completed, nowMs, no.code, no.error);
     ledger.inventory[itemId] = have - 1;
     return { ledger, response: snapshot(ledger, completed, nowMs) };
   }

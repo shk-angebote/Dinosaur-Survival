@@ -65,6 +65,16 @@ export function participantReturnAt(rally: Timed, p: RallyParticipantDTO): numbe
   return rally.battleResult ? rally.battleResult.returnEndsAt + (settledAtBattle(rally, p) ? 0 : homeMs(p)) : null;
 }
 
+/** Rallye-Tempo: verkürzt den Rest des gemeinsamen Marschs. Nur der Starter, je Weg einmal. */
+export const RALLY_BOOSTS: Readonly<Record<string, number>> = { rally_boost_25: 0.25, rally_boost_50: 0.5 };
+
+/** Auf welchem Weg die Rallye gerade gemeinsam unterwegs ist und wann er endet. */
+export function rallyLeg(rally: Pick<RallyDTO, 'gatherEndsAt' | 'marchDurationMs' | 'battleResult'>, nowMs: number): { leg: 'out' | 'back'; endsAt: number } | null {
+  if (rally.battleResult) return nowMs < rally.battleResult.returnEndsAt ? { leg: 'back', endsAt: rally.battleResult.returnEndsAt } : null;
+  const endsAt = rally.gatherEndsAt + rally.marchDurationMs;
+  return nowMs >= rally.gatherEndsAt && nowMs < endsAt ? { leg: 'out', endsAt } : null;
+}
+
 const pct = (tile: number, size: number) => ((tile + SETTLEMENT_FOOTPRINT_SIZE / 2) / size) * 100;
 
 /** Die Märsche, die gerade wegen Rallyes auf der Karte zu sehen sind. */

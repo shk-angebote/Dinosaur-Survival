@@ -143,6 +143,8 @@ export interface RallyDTO {
   gatherEndsAt: number;
   marchDurationMs: number;
   returnDurationMs: number;
+  /** Rallye-Tempo auf dem Hinweg / auf dem Heimweg schon eingesetzt. */
+  boosted?: { out?: true; back?: true };
   maxTroopCapacity: number;
   currentTroopCount: number;
   participants: RallyParticipantDTO[];

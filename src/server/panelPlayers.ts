@@ -2,7 +2,7 @@
 import type { EconomyLedgerDTO, PendingGiftDTO, ResourceKey } from '../shared/apiTypes.ts';
 import { accountUidOf, isSecondCharacterUid } from '../shared/characterRules.ts';
 import { RESOURCE_KEYS } from '../shared/economyClaims.ts';
-import { ADMIN_GIFT_PREFIX, GIFT_LIMITS, GIFT_ITEMS } from '../shared/giftItems.ts';
+import { ADMIN_GIFT_PREFIX, GIFT_LIMITS, PANEL_GIFTS } from '../shared/giftItems.ts';
 import type { PanelGiftCode, PanelPlayer } from '../shared/panelTypes.ts';
 import type { MailEntry } from '../shared/mailboxStore.ts';
 import { giftCodeActive, type GiftCodeRegistry, MAX_PENDING_GIFTS, trimPendingGifts } from './giftCodeRegistry.ts';
@@ -123,8 +123,8 @@ function parseRewards(body: Record<string, unknown>): Rewards | string {
   if (sapphires === null) return 'bad_amount';
   const items: Rewards['items'] = [];
   for (const [itemId, value] of Object.entries((body.items ?? {}) as Record<string, unknown>)) {
-    const item = GIFT_ITEMS.find((i) => i.id === itemId);
-    const n = amount(value, GIFT_LIMITS.item);
+    const item = PANEL_GIFTS.find((i) => i.id === itemId);
+    const n = amount(value, item?.max ?? GIFT_LIMITS.item);
     if (!item || n === null) return 'bad_amount';
     items.push({ id: item.id, label: item.name, quantity: n });
   }

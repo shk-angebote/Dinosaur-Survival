@@ -455,6 +455,10 @@ Der Server bestimmt die Dauer selbst: Entfernung vom Dorfplatz zum Ziel, Heldenb
 
 Befehl `march_boost` (`itemId`: `march_boost_25` oder `march_boost_50`, `expeditionId`: Marsch-Kennung) verbraucht ein Item und verkürzt die restliche Zeit des laufenden Marschs um 25 % bzw. 50 %. Gilt für Jagd und Sammeln (Hin- und Rückweg) sowie den Weg zum Rallye-Starter und zurück (`rj_…`), nicht für den gemeinsamen Rallye-Marsch, den Vulkan, Expeditionen oder die Zeit beim Sammeln selbst. Regeln: `src/server/marchBoost.ts`. Zum Testen: Geschenkcode `TEMPO2026` (10 + 10, nur außerhalb des Produktivbetriebs oder mit `ENABLE_ADMIN_GIFT_CODES=true`).
 
+### Rallye-Tempo
+
+Befehl `rally_boost` (`itemId`: `rally_boost_25` oder `rally_boost_50`, `expeditionId`: Rallye-Kennung) verkürzt den Rest des gemeinsamen Marschs. Nur der Starter, je Weg (`boosted.out`, `boosted.back` in der Rallye) einmal, für alle Rallye-Ziele. Von Vulkan, Nestern und Höhlen gibt es keinen gemeinsamen Heimweg. Codes: `invalid_item`, `no_item`, `not_leader`, `no_march`, `already_boosted`. Verkürzt wird `marchDurationMs` oder `battleResult.returnEndsAt`, alles andere rechnet damit weiter. Regeln: `boostJointMarch` in `src/server/marchBoost.ts`. Zu bekommen für Herrscherpunkte beim Roulette.
+
 ### Shop-Angebote
 
 Befehl `shop_buy` (`targetId`: Angebots-Kennung aus `src/shared/offersCatalog.ts`). Der Server kennt Inhalt und Kaufgrenze selbst, schreibt Saphire, Rohstoffe und Gegenstände gut und zählt die Käufe je Spieler (`shopPurchases`). Es gibt noch keine Bezahlung. Solange `SHOP_FREE` in `offersCatalog.ts` auf `true` steht, ist alles gratis, auch auf den Live-Welten (Entscheidung vom 17.12.2026). Steht es auf `false`, geht der Kauf nur noch im Testbetrieb (nicht produktiv oder `ENABLE_TEST_SHOP=true`), sonst antwortet der Server mit `shop_unavailable` (Regel `isShopOpen`). Was vor echten Zahlungen zu tun ist: `docs/shop-bezahlung.md`. `build_activate_permanent_queue` vergibt nichts mehr; die dauerhafte zweite Bauschleife kommt nur noch über den Kauf. Das Shop-Fenster benutzt diesen Befehl, sobald der Server das Konto führt; der Abgleich liefert dafür `shopPurchases` und `shopEnabled`. Die früher im Browser gezählten Käufe gelten auf dem Server nicht.
@@ -482,7 +486,8 @@ Alle Zahlen stehen in `src/shared/rouletteRules.ts`, die Befehle in `src/server/
 - `roulette_spin`: `targetId` = `red`, `black` oder `green`, `count` 1–10. Jede Drehung kostet 50 VIP-Punkte, höchstens 50 Drehungen je Tag (Weltzeit). Antwort: `rouletteSpins` (Feld, Herrscherpunkte und Fragmente je Drehung). Codes: `vip_level`, `invalid_count`, `invalid_offer`, `daily_limit`, `vip_points`, `roulette_off`.
 - Rad: 7 rote, 7 schwarze, 1 grünes Feld. Richtige Farbe: 10 Herrscherpunkte, bei Grün 70. Auf Grün gibt es immer 1 Obsidian-Fragment, ab 200 Fragmenten stattdessen 50 Herrscherpunkte.
 - Die Punkte für VIP 10 (300.000) sind nicht einsetzbar.
-- `ruler_shop_buy`: Waren für Herrscherpunkte (`targetId`, `count`), je Woche begrenzt. Codes zusätzlich: `sold_out`, `ruler_points`.
+- Geschenke der Spielleitung und Geschenkcodes können auch `rulerPoints`, `obsidianFragment` und `rulerMarchSkin` enthalten (`ROULETTE_GIFTS`). Der Server bucht sie in den Roulette-Stand statt in den Rucksack, höchstens 200 Fragmente und ein Skin.
+- `ruler_shop_buy`: Waren für Herrscherpunkte (`targetId`, `count`), je Woche begrenzt, neue Mengen jeden Montag 0 Uhr Weltzeit. Codes zusätzlich: `sold_out`, `ruler_points`.
 - Stand im Buch und in jeder Antwort: `roulette` (`day`, `spins`, `points`, `fragments`, `week`, `bought`, dazu `off`, wenn abgeschaltet).
 - **Schalter:** `ROULETTE=off` schließt das Rad nach einem Neustart. Eingelöst werden kann weiterhin.
 - `ruler_skin_buy`: Marschskin des Herrschers für 10.000 Herrscherpunkte, nur einmal. Codes: `owned`, `ruler_points`.

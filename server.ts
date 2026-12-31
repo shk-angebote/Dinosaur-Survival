@@ -163,7 +163,7 @@ import { MAX_HUNT_MARCHES } from './src/shared/huntRules.ts';
 import { homeTroops } from './src/server/economyCombat.ts';
 import { checkAllianceField, isPointOpen, testPhaseFrom, zoneStatus } from './src/shared/worldZones.ts';
 import { heroMarchPct } from './src/shared/marchRules.ts';
-import { boostRallyMarch, MARCH_BOOSTS } from './src/server/marchBoost.ts';
+import { boostJointMarch, boostRallyMarch, MARCH_BOOSTS } from './src/server/marchBoost.ts';
 import { canJoinRally, canSeeRally, rallyStartAllianceId, ralliesForAlliance } from './src/server/rallyAccess.ts';
 import { returnOutcome, settleReturns } from './src/server/rallyReturns.ts';
 import { canAddMarch,
@@ -1236,6 +1236,7 @@ async function startServer() {
         'troop_revive',
       'teleport',
       'march_boost',
+      'rally_boost',
       'shield_buy',
       'shield_use',
       'shield_spy',
@@ -1364,6 +1365,15 @@ async function startServer() {
             }
             return false;
           },
+          boostRally: (rallyId: string, pct: number) => {
+            const rally = worldStore.rallies.get(rallyId);
+            // Fehlt ein Mitstreiter, wird die Rallye gleich storniert: dann kein Item verbrauchen
+            if (!rally || (!RALLY_ALLOW_SOLO && cancelLoneRallies([rally], Date.now()).length > 0)) return { code: 'no_march', error: 'Diese Rallye ist gerade nicht unterwegs.' };
+            const next = boostJointMarch(rally, identity.uid, Date.now(), pct);
+            if ('code' in next) return next;
+            publishRally(next.rally);
+            return null;
+          },
           targetShieldUntil: type === 'shield_spy' ? worldStore.settlements.get(String(body.targetId ?? '').slice(0, 128))?.shieldUntil : undefined,
           allowTestShop: testShopAllowed(),
           allowAdminGiftCodes: process.env.NODE_ENV !== 'production' || process.env.ENABLE_ADMIN_GIFT_CODES === 'true',
@@ -1374,6 +1384,10 @@ async function startServer() {
         worldStore.nodeWorld
       );
       worldStore.setEconomyLedger(identity.uid, result.ledger);
+      if (type === 'rally_boost' && result.response.ok) {
+        worldStore.schedulePersist();
+        syncRallyMarches(Date.now());
+      }
       if (type === 'march_boost' && result.response.ok) {
         worldStore.schedulePersist();
         syncRallyMarches(Date.now());

@@ -217,6 +217,7 @@ ${kit.notes([
       T`Gegen Boss-Dinos geht ein Trupp nur dann automatisch mit, wenn die Rallye stark genug ist.`,
       T`Der Starter und alle R4 und R5 können Mitglieder entfernen, solange gesammelt wird. Wer entfernt wurde, kommt ohne Verluste heim, kann dieser Rallye aber nicht noch einmal beitreten.`,
       T`Der gemeinsame Marsch dauert ${BOSS_MARCH_BASE_MS / 1000} Sekunden und dazu ${num(BOSS_MARCH_MS_PER_TILE / 1000)} Sekunden je Feld Entfernung.`,
+      T`Mit dem Item Rallye-Tempo verkürzt der Starter den Rest des gemeinsamen Marschs um 25 oder 50 %, einmal auf dem Hinweg und einmal auf dem Heimweg.`,
       T`Vom Starter zählen alle passenden Fähigkeiten seiner drei Helden. Von den vier Mitstreitern mit den stärksten ersten Helden zählt je eine Fähigkeit.`,
       T`Greifen mehrere Rallyes denselben Boss an, bekommt ihn die erste, die siegt. Die anderen drehen ohne Kampf um.`,
       T`Ihr gewinnt, wenn ihr mindestens so stark seid wie der Boss. Bei einem Sieg fallen 5 bis 15 % der Soldaten aus, bei einer Niederlage 35 bis 60 %. Davon sterben etwa 30 %, die übrigen kommen ins Krankenzelt.`,

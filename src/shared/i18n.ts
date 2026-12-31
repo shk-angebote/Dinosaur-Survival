@@ -3132,6 +3132,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: 'Tempo 50 %',
       desc: 'Verkürzt die restliche Zeit eines laufenden Marschs um 50 % (Jagd, Sammeln, Weg zum Rallye-Starter).',
     },
+    rally_boost_25: {
+      name: 'Rallye-Tempo 25 %',
+      short: 'Rallye 25 %',
+      desc: 'Verkürzt den Rest des gemeinsamen Rallye-Marschs um 25 %, hin oder zurück. Nur für den Starter, je Weg einmal. Einsetzen: Allianz, deine laufende Rallye, ⚡.',
+    },
+    rally_boost_50: {
+      name: 'Rallye-Tempo 50 %',
+      short: 'Rallye 50 %',
+      desc: 'Verkürzt den Rest des gemeinsamen Rallye-Marschs um 50 %, hin oder zurück. Nur für den Starter, je Weg einmal. Einsetzen: Allianz, deine laufende Rallye, ⚡.',
+    },
     teleportItem: {
       name: 'Siedlungs-Teleport',
       short: 'Teleport',
@@ -3263,6 +3273,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: 'March Speed 50 %',
       short: 'Speed 50 %',
       desc: 'Cuts the remaining time of a running march by 50 % (hunt, gathering, way to the rally leader).',
+    },
+    rally_boost_25: {
+      name: 'Rally Speed 25 %',
+      short: 'Rally 25 %',
+      desc: 'Cuts the rest of the joint rally march by 25 %, there or back. Leader only, once per way. Use it in Alliance on your running rally with ⚡.',
+    },
+    rally_boost_50: {
+      name: 'Rally Speed 50 %',
+      short: 'Rally 50 %',
+      desc: 'Cuts the rest of the joint rally march by 50 %, there or back. Leader only, once per way. Use it in Alliance on your running rally with ⚡.',
     },
     teleportItem: {
       name: 'Settlement Teleport',
@@ -3396,6 +3416,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: 'Hız 50 %',
       desc: 'Devam eden yürüyüşün kalan süresini 50 % kısaltır (av, toplama, ralli liderine gidiş).',
     },
+    rally_boost_25: {
+      name: 'Ralli Hızı 25 %',
+      short: 'Ralli 25 %',
+      desc: 'Ortak ralli yürüyüşünün kalanını 25 % kısaltır, gidiş ya da dönüş. Yalnızca ralli lideri, her yol için bir kez. Kullanım: İttifak, süren rallin, ⚡.',
+    },
+    rally_boost_50: {
+      name: 'Ralli Hızı 50 %',
+      short: 'Ralli 50 %',
+      desc: 'Ortak ralli yürüyüşünün kalanını 50 % kısaltır, gidiş ya da dönüş. Yalnızca ralli lideri, her yol için bir kez. Kullanım: İttifak, süren rallin, ⚡.',
+    },
     teleportItem: {
       name: 'Yerleşim Işınlayıcı',
       short: 'Işınlanma',
@@ -3527,6 +3557,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: 'Vitesse de Marche 50 %',
       short: 'Vitesse 50 %',
       desc: 'Réduit de 50 % le temps restant d’une marche en cours (chasse, récolte, trajet vers le chef de ralliement).',
+    },
+    rally_boost_25: {
+      name: 'Vitesse de Ralliement 25 %',
+      short: 'Ralliement 25 %',
+      desc: 'Réduit de 25 % le reste de la marche commune du ralliement, à l’aller ou au retour. Chef uniquement, une fois par trajet. Utilisation : Alliance, ton ralliement en cours, ⚡.',
+    },
+    rally_boost_50: {
+      name: 'Vitesse de Ralliement 50 %',
+      short: 'Ralliement 50 %',
+      desc: 'Réduit de 50 % le reste de la marche commune du ralliement, à l’aller ou au retour. Chef uniquement, une fois par trajet. Utilisation : Alliance, ton ralliement en cours, ⚡.',
     },
     teleportItem: {
       name: 'Téléportation de Village',
@@ -3660,6 +3700,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: 'Tempo 50 %',
       desc: 'Skraca pozostały czas trwającego marszu o 50 % (polowanie, zbieranie, droga do lidera rajdu).',
     },
+    rally_boost_25: {
+      name: 'Tempo Rajdu 25 %',
+      short: 'Rajd 25 %',
+      desc: 'Skraca resztę wspólnego marszu rajdu o 25 %, tam lub z powrotem. Tylko lider, raz na każdą drogę. Użycie: Sojusz, twój trwający rajd, ⚡.',
+    },
+    rally_boost_50: {
+      name: 'Tempo Rajdu 50 %',
+      short: 'Rajd 50 %',
+      desc: 'Skraca resztę wspólnego marszu rajdu o 50 %, tam lub z powrotem. Tylko lider, raz na każdą drogę. Użycie: Sojusz, twój trwający rajd, ⚡.',
+    },
     teleportItem: {
       name: 'Teleport Osady',
       short: 'Teleport',
@@ -3791,6 +3841,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: 'Marssnelheid 50 %',
       short: 'Snelheid 50 %',
       desc: 'Verkort de resterende tijd van een lopende mars met 50 % (jacht, verzamelen, weg naar de rallyleider).',
+    },
+    rally_boost_25: {
+      name: 'Rallysnelheid 25 %',
+      short: 'Rally 25 %',
+      desc: 'Verkort de rest van de gezamenlijke rallymars met 25 %, heen of terug. Alleen de leider, één keer per weg. Gebruik: Alliantie, je lopende rally, ⚡.',
+    },
+    rally_boost_50: {
+      name: 'Rallysnelheid 50 %',
+      short: 'Rally 50 %',
+      desc: 'Verkort de rest van de gezamenlijke rallymars met 50 %, heen of terug. Alleen de leider, één keer per weg. Gebruik: Alliantie, je lopende rally, ⚡.',
     },
     teleportItem: {
       name: 'Nederzettingsteleport',
@@ -3924,6 +3984,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: '가속 50 %',
       desc: '진행 중인 행군의 남은 시간을 50 % 단축합니다 (사냥, 채집, 집결장에게 이동).',
     },
+    rally_boost_25: {
+      name: '집결 가속 25 %',
+      short: '집결 25 %',
+      desc: '집결 공동 행군의 남은 시간을 25 % 단축합니다 (갈 때 또는 돌아올 때). 집결장만 사용 가능, 편도마다 한 번. 사용: 연맹, 진행 중인 집결, ⚡.',
+    },
+    rally_boost_50: {
+      name: '집결 가속 50 %',
+      short: '집결 50 %',
+      desc: '집결 공동 행군의 남은 시간을 50 % 단축합니다 (갈 때 또는 돌아올 때). 집결장만 사용 가능, 편도마다 한 번. 사용: 연맹, 진행 중인 집결, ⚡.',
+    },
     teleportItem: {
       name: '정착지 순간이동',
       short: '순간이동',
@@ -4055,6 +4125,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: '行军加速 50 %',
       short: '加速 50 %',
       desc: '将进行中行军的剩余时间缩短 50 %（狩猎、采集、前往集结队长）。',
+    },
+    rally_boost_25: {
+      name: '集结加速 25 %',
+      short: '集结 25 %',
+      desc: '将集结共同行军的剩余时间缩短 25 %，去程或返程均可。仅限集结队长，每程一次。使用方法：联盟、进行中的集结、⚡。',
+    },
+    rally_boost_50: {
+      name: '集结加速 50 %',
+      short: '集结 50 %',
+      desc: '将集结共同行军的剩余时间缩短 50 %，去程或返程均可。仅限集结队长，每程一次。使用方法：联盟、进行中的集结、⚡。',
     },
     teleportItem: {
       name: '部落迁城令',

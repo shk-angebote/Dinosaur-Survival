@@ -69,6 +69,7 @@ const EMPTY_RALLY_TROOP_SNAPSHOT: RallyTroopSnapshot = {
   heroes: [],
   heroState: {},
   completedTechs: [],
+  rallyBoosts: [],
   rallyCapacity: 0,
   tavernLevel: 0,
   marchSpeed: 1,

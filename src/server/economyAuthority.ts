@@ -36,7 +36,7 @@ import { extractExpeditionReport, sanitizeExpeditionState } from './economyExped
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
 import { sanitizeTrader } from '../shared/traderRules.ts';
 import { sanitizeVipShop } from '../shared/shopGoods.ts';
-import { sanitizeRoulette } from '../shared/rouletteRules.ts';
+import { addRouletteGift, isRouletteGift, sanitizeRoulette } from '../shared/rouletteRules.ts';
 import { rouletteView } from './economyRoulette.ts';
 import { NAME_TOKEN_GIFT, sanitizeDropTally } from '../shared/playDrops.ts';
 import { sanitizeCompanions } from '../shared/companionRules.ts';
@@ -739,6 +739,7 @@ export function reconcileEconomy(
   // (derselbe Weg wie Handels-Gutschriften: der Browser rechnet die Meldung selbst nach, er setzt nie Serverwerte)
   const giftsDelivered: GiftRedeemDTO[] = [];
   const giftsLeft: PendingGiftDTO[] = [];
+  let finalRoulette = prev.roulette;
   let giftCodesNow = [...(adv?.ledger.giftCodes ?? prev.giftCodes ?? [])];
   const pendingGiftsIn = [...(adv?.ledger.pendingGifts ?? prev.pendingGifts ?? [])];
   if (((adv?.ledger.buildings ?? snap.state.buildings).bonfire?.level ?? 0) >= NAME_TOKEN_GIFT.bonfire && !giftCodesNow.includes(NAME_TOKEN_GIFT.code) && options.authoritative && finalInv) {
@@ -757,7 +758,11 @@ export function reconcileEconomy(
       if (wantsSap && finalSap !== undefined) finalSap += g.rewards.sapphires;
       if (wantsItems && finalInv) {
         finalInv = { ...finalInv };
-        for (const it of g.rewards.items) if (it.quantity > 0) finalInv[it.id] = (finalInv[it.id] || 0) + it.quantity;
+        for (const it of g.rewards.items) {
+          if (it.quantity <= 0) continue;
+          if (isRouletteGift(it.id)) finalRoulette = addRouletteGift(finalRoulette, it.id, it.quantity);
+          else finalInv[it.id] = (finalInv[it.id] || 0) + it.quantity;
+        }
       }
       giftCodesNow = [...giftCodesNow, g.code];
       const { grantedAt: _grantedAt, ...delivered } = g;
@@ -834,7 +839,7 @@ export function reconcileEconomy(
     ...(prev.playDrops ? { playDrops: { ...prev.playDrops } } : {}),
     ...(prev.trader ? { trader: structuredClone(prev.trader) } : {}),
     ...(prev.vipShop ? { vipShop: structuredClone(prev.vipShop) } : {}),
-    ...(prev.roulette ? { roulette: structuredClone(prev.roulette) } : {}),
+    ...(finalRoulette ? { roulette: structuredClone(finalRoulette) } : {}),
     ...(finalCave ? { heroCave: { ...finalCave } } : {}),
     ...(finalWorld ? { world: structuredClone(finalWorld) } : {}),
     ...(finalHeroes ? { heroes: structuredClone(finalHeroes) } : {}),

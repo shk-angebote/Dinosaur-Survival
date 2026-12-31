@@ -246,6 +246,8 @@ export interface RallyTroopSnapshot {
   heroes: { id: string; name: string; power: number }[];
   heroState: Record<string, HeroStateDTO>;
   completedTechs: string[];
+  /** Rallye-Tempo im Rucksack. */
+  rallyBoosts: { id: string; pct: number; have: number }[];
   rallyCapacity: number;
   tavernLevel: number;
   marchSpeed: number;

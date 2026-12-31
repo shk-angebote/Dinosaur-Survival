@@ -4,7 +4,7 @@
  * HIER ANPASSEN: Einsatz, Gewinne, Tagesgrenze und die Waren für Herrscherpunkte.
  */
 import { VIP_LEVEL_RULES } from './vipRules.ts';
-import { weekIndex } from './weeklyRules.ts';
+import { weekEndsAt, weekIndex } from './weeklyRules.ts';
 
 export type RouletteColor = 'red' | 'black' | 'green';
 
@@ -59,10 +59,31 @@ export const RULER_GOODS: readonly RulerGood[] = [
   { item: 'gearChest', n: 1, price: 80, limit: 5 },
   { item: 'hero_shard_epic', n: 1, price: 80, limit: 10 },
   { item: 'teleportItem', n: 1, price: 120, limit: 2 },
+  { item: 'rally_boost_25', n: 1, price: 150, limit: 5 },
+  { item: 'rally_boost_50', n: 1, price: 300, limit: 3 },
 ];
+/** Dann gelten alle Wochengrenzen neu (Montag 0 Uhr Weltzeit). */
+export const rulerShopEndsAt = (nowMs: number): number => weekEndsAt(weekIndex(nowMs));
+
+/** Was die Spielleitung aus dem Roulette verschenken kann. Es liegt im Roulette-Stand, nie im Rucksack. */
+export const ROULETTE_GIFTS = [
+  { id: 'rulerPoints', name: 'Herrscherpunkte', max: 100_000 },
+  { id: 'obsidianFragment', name: 'Obsidian-Fragmente', max: ROULETTE.fragments },
+  { id: 'rulerMarchSkin', name: 'Marschskin des Herrschers', max: 1 },
+] as const;
+export const isRouletteGift = (id: string): boolean => ROULETTE_GIFTS.some((g) => g.id === id);
 
 const dayOf = (nowMs: number): number => Math.floor(nowMs / 86_400_000);
 export const emptyRoulette = (): RouletteState => ({ day: 0, spins: 0, points: 0, fragments: 0, week: 0, bought: {} });
+
+/** Bucht ein Geschenk. Mehr als 200 Fragmente und einen zweiten Marschskin gibt es nicht. */
+export function addRouletteGift(s: RouletteState | undefined, id: string, n: number): RouletteState {
+  const next = { ...(s ?? emptyRoulette()) };
+  if (id === 'rulerPoints') next.points += n;
+  if (id === 'obsidianFragment') next.fragments = Math.min(ROULETTE.fragments, next.fragments + n);
+  if (id === 'rulerMarchSkin' && n > 0) next.ownsMarch = true;
+  return next;
+}
 
 export const rouletteSpinsLeft = (s: RouletteState | undefined, nowMs: number): number =>
   Math.max(0, ROULETTE.dailySpins - (s?.day === dayOf(nowMs) ? s.spins : 0));

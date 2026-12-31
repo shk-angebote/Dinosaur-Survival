@@ -1,10 +1,10 @@
 /**
  * Tempo-Items: Sie verkürzen die restliche Zeit eines laufenden Marschs um 25 % oder 50 %.
  * Gilt für Jagd, Sammeln und Dino-Höhlen (Hin- und Rückweg) und den Weg zum Rallye-Starter samt Heimweg,
- * nicht für den gemeinsamen Marsch einer Rallye und nicht für den Vulkan.
+ * nicht für den gemeinsamen Marsch einer Rallye: Dafür gibt es Rallye-Tempo (`boostJointMarch`).
  */
 import type { DelveJobDTO, GatherJobDTO, HuntJobDTO } from '../shared/apiTypes.ts';
-import { isLateJoiner, joinerArrivesAt, participantReturnAt, turnsBackAt } from '../shared/rallyJoin.ts';
+import { isLateJoiner, joinerArrivesAt, participantReturnAt, rallyLeg, turnsBackAt } from '../shared/rallyJoin.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
 
 export const MARCH_BOOSTS: Record<string, number> = { march_boost_25: 0.25, march_boost_50: 0.5 };
@@ -59,4 +59,17 @@ export function boostRallyMarch(rally: RallyDTO, uid: string, marchId: string, n
     }
   }
   return changed ? { ...rally, participants: rally.participants.map((x) => (x === p ? changed! : x)) } : null;
+}
+
+/** Rallye-Tempo auf den gemeinsamen Marsch. Ankunft und Heimkehr aller Mitstreiter folgen aus den geänderten Zeiten. */
+export function boostJointMarch(rally: RallyDTO, uid: string, nowMs: number, pct: number): { rally: RallyDTO } | { code: string; error: string } {
+  if (rally.leaderId !== uid) return { code: 'not_leader', error: 'Rallye-Tempo kann nur der Starter der Rallye einsetzen.' };
+  const now = rallyLeg(rally, nowMs);
+  if (!now) return { code: 'no_march', error: 'Diese Rallye ist gerade nicht unterwegs.' };
+  if (rally.boosted?.[now.leg]) return { code: 'already_boosted', error: 'Auf diesem Weg ist schon ein Rallye-Tempo eingesetzt.' };
+  const cut = cutOf(now.endsAt, nowMs, pct);
+  const next: RallyDTO = { ...rally, boosted: { ...rally.boosted, [now.leg]: true } };
+  if (now.leg === 'out') next.marchDurationMs -= cut;
+  else next.battleResult = { ...rally.battleResult!, returnEndsAt: now.endsAt - cut };
+  return { rally: next };
 }

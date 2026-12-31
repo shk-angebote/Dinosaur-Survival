@@ -33,7 +33,7 @@ import { getVipRule, VIP_SAPPHIRE_PACKAGES } from '../shared/vipRules';
 import { isTraderFresh, traderFreeLeft } from '../shared/traderRules';
 import { SHOP_MAX_COUNT, SAPPHIRE_GOODS, VIP_GOODS, vipGoodLeft, vipShopEndsAt } from '../shared/shopGoods';
 import { chooseSkin, obsidianAuraPct, ownsObsidianVolcano, wornSkins } from '../shared/skinRules';
-import { ROULETTE, RULER_GOODS, rulerGoodLeft } from '../shared/rouletteRules';
+import { ROULETTE, RULER_GOODS, isRouletteGift, rulerGoodLeft, rulerShopEndsAt } from '../shared/rouletteRules';
 import { buildShopHTML, shopClock, wheelAngleFor } from './shopView';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { rallyReturnMail } from '../shared/rallyReport.ts';
@@ -274,6 +274,7 @@ import { huntWarningHtml } from './huntWarning';
 import { COMPANION_ITEM_NAMES, FIRE_CHUNK_SUPPLY, companionAttackPct, companionLossFactor, companionsPower, withCompanionCapacity, withCompanionSpeed } from '../shared/companionRules';
 import { companionReport } from '../shared/companionReport';
 import { connectRallyAuto, rallyAutoChanged } from './rallyAutoStore';
+import { RALLY_BOOSTS } from '../shared/rallyJoin.ts';
 import { COMPANION_ITEM_DESC, COMPANION_ITEM_SHORT, COMPANION_NAMES, COMPANIONS_EVENT, OPEN_STABLE_EVENT, companionReportHtml, companionRowHtml, companionsChanged, companionView, connectCompanions, currentBonus, stableSupplyList } from './companionStore';
 
 // Extrahierte Spiel-Engine aus dem ursprünglichen Monolithen — sauber eingebunden in die React/TypeScript-Struktur.
@@ -748,6 +749,22 @@ export function initGameRuntime(hooks = {}) {
             accent: '#ef4444',
             desc: 'Verkürzt die restliche Zeit eines laufenden Marschs um 50 % (Jagd, Sammeln, Weg zum Rallye-Starter).',
             actionType: 'march_boost'
+          },
+          {
+            id: 'rally_boost_25',
+            name: 'Rallye-Tempo 25 %',
+            category: 'boosts',
+            accent: '#a78bfa',
+            desc: '', // steht in i18n.ts
+            actionType: 'rally_boost'
+          },
+          {
+            id: 'rally_boost_50',
+            name: 'Rallye-Tempo 50 %',
+            category: 'boosts',
+            accent: '#e879f9',
+            desc: '', // steht in i18n.ts
+            actionType: 'rally_boost'
           },
           {
             id: 'shamanTotem',
@@ -1325,6 +1342,8 @@ export function initGameRuntime(hooks = {}) {
             teleportItem: 0,
             march_boost_25: 0,
             march_boost_50: 0,
+            rally_boost_25: 0,
+            rally_boost_50: 0,
             ...Object.fromEntries(Object.keys(SHIELD_ITEMS).map((id) => [id, 0])),
             shamanTotem: 0,
             amethystSmall: 0,
@@ -3166,6 +3185,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const resp = await runServerCommand(command, (r) => {
               if (!r.ok) return;
               for (const id of Object.keys(COMPANION_ITEM_NAMES)) if (r.inventory) state.inventory[id] = r.inventory[id] || 0;
+              if (command.type === 'rally_boost') state.inventory[command.itemId] = Math.max(0, (state.inventory[command.itemId] || 0) - 1);
               applyServerEconomy(r);
               companionsChanged();
             });
@@ -3414,7 +3434,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             }
             if (rewards.sapphires > 0) addSapphires(rewards.sapphires, false);
             for (const it of rewards.items || []) {
-              if (it && it.quantity > 0) addInventoryItem(String(it.id), it.quantity, false);
+              if (it && it.quantity > 0 && !isRouletteGift(it.id)) addInventoryItem(String(it.id), it.quantity, false);
             }
             state.redeemedGiftCodes = Array.from(new Set([...(state.redeemedGiftCodes || []), String(g.code)]));
             addMailEntry({
@@ -4587,6 +4607,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             SoundFX.play('tap');
             switchTab('worldmap');
             showToast(t('boost.useHint'), 'ok');
+            return;
+          }
+          if (itemDef.actionType === 'rally_boost') {
+            if (have <= 0) return;
+            SoundFX.play('tap');
+            switchTab('alliance');
             return;
           }
           if (itemDef.actionType === 'teleport') {
@@ -10451,7 +10477,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (clock) clock.textContent = shopClock(left);
             return;
           }
-          if (shopTab === 'roulette') renderShopTab(); // Tageswechsel
+          if (shopTab === 'roulette') {
+            renderShopTab(); // Tages- und Wochenwechsel
+            const clock = document.getElementById('shopRulerClock');
+            if (clock) clock.textContent = shopClock(rulerShopEndsAt(now) - now);
+          }
           if (shopTab !== 'trader') return;
           if (isTraderFresh(state.trader, now)) {
             const clock = document.getElementById('shopTraderClock');
@@ -10503,7 +10533,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             fmtInt
           });
           // Die Uhr zählt für sich weiter (updateShopLive), sonst nur bei Änderungen neu zeichnen
-          const key = html.replace(/id="shop(Trader|Vip)Clock">[^<]*/, '');
+          const key = html.replace(/id="shop(Trader|Vip|Ruler)Clock">[^<]*/, '');
           if (key === shopHtml && container.firstChild) return;
           shopHtml = key;
           container.innerHTML = html;
@@ -11139,6 +11169,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
           if (itemId === 'teleportItem') {
             return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z"/><circle cx="12" cy="10" r="3"/></svg>`;
+          }
+          if (RALLY_BOOSTS[itemId]) {
+            return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22V3M5 4h13l-3 4 3 4H5"/><path d="m14 14-3 4h5l-3 4"/></svg>`;
           }
           if (itemId === 'march_boost_25' || itemId === 'march_boost_50') {
             return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>`;
@@ -14399,7 +14432,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           } else {
             const tabCategoryMap = {
               resources: (it) => it.category === 'resources',
-              boosts: (it) => it.actionType === 'speedup' || it.actionType === 'march_boost' || it.actionType === 'shield',
+              boosts: (it) => it.actionType === 'speedup' || it.actionType === 'march_boost' || it.actionType === 'rally_boost' || it.actionType === 'shield',
               bonus: (it) =>
                 it.id === 'teleportItem' ||
                 it.id === 'shamanTotem' ||
@@ -26990,7 +27023,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   }
                   if (g.rewards.sapphires > 0) addSapphires(g.rewards.sapphires, false);
                   for (const it of g.rewards.items || []) {
-                    if (it.quantity > 0) addInventoryItem(String(it.id), it.quantity, false);
+                    if (it.quantity > 0 && !isRouletteGift(it.id)) addInventoryItem(String(it.id), it.quantity, false);
                   }
                   state.redeemedGiftCodes = Array.from(new Set([...(state.redeemedGiftCodes || []), g.code]));
                   addMailEntry({
@@ -28850,6 +28883,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           .sort((a, b) => b.power - a.power),
         heroState: state?.heroes || {},
         completedTechs: [...(state?.completedTechs || [])],
+        rallyBoosts: Object.keys(RALLY_BOOSTS).map((id) => ({ id, pct: RALLY_BOOSTS[id] * 100, have: state?.inventory?.[id] || 0 })),
         rallyCapacity: rallyCapacity(hasTech, tavernLevel(state?.buildings)),
         tavernLevel: tavernLevel(state?.buildings),
         pvpMinBonfire,

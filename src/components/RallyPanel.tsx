@@ -5,6 +5,7 @@ import { isLateJoiner, joinerArrivesAt, onTimeParticipants, rallyMembers } from 
 import { gameNow } from '../game/gameClock';
 import { rallyPowerNow, specialResult } from '../game/rallyView';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
+import { RallyBoostButtons } from './RallyBoostButtons';
 import {
   formatRallyCountdown,
   getRallyVisualPhase,
@@ -366,6 +367,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                       >
                         {tm('Rally-Bonus', lang)}
                       </button>
+                      <RallyBoostButtons rally={rally} playerId={playerId} nowMs={nowMs} boosts={troopSnap.rallyBoosts} />
                       {rally.battleResult && (
                         <button
                           type="button"
