@@ -232,7 +232,8 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 ## Heldenhöhle (M5 Teil 3a)
 
 - Regeln (Cooldown des Gratis-Knochens, Ziehungs-Wahrscheinlichkeiten für Normal/Gold, Beute-Tabelle, Heldenpools nach Seltenheit) stehen einmal in `src/shared/heroCaveRules.ts`; `gameRuntime.js` benutzt `calcFreeBoneCooldownMs`. Server-Logik in `src/server/economyHeroCave.ts` und `economyCommands.ts`.
-- Ledger `heroCave { freeAt }`. Erster Bericht (`heroCaveFreeAt`) wird einmalig übernommen und auf höchstens 10 Minuten in die Zukunft begrenzt; danach kann der Browser den Cooldown nicht zurücksetzen.
+- Höchstens 5 Gratis-Knochen pro Tag (`FREE_BONES_PER_DAY`, Tageswechsel 0 Uhr Weltzeit): Nach dem fünften liegt `freeAt` auf dem nächsten Tag.
+- Ledger `heroCave { freeAt, day, found }`. Erster Bericht (`heroCaveFreeAt`) wird einmalig übernommen und auf höchstens 10 Minuten in die Zukunft begrenzt; danach kann der Browser den Cooldown nicht zurücksetzen.
 - Befehle: `cave_free_bone` (nur wenn bereit; +1 Knochen; neuer Cooldown nach Höhlenstufe) und `cave_summon` (`banner` normal|golden, `count` 1–10; der Server zieht Knochen bzw. Goldene Knochen ab, würfelt jede Ziehung selbst und bucht Gegenstände und Ressourcen im Buch; Antwort `summonResults`). Fehlercodes: `no_cave`, `cooldown`, `invalid_banner`, `invalid_count`, `no_item`.
 - Der Browser bucht Gegenstände und Ressourcen ohne Claim (der Server hat sie schon). Zieht er Knochen nicht ab oder erfindet er welche, korrigiert der nächste Abgleich über `inventoryCorrections`.
 - Grenze: Helden-Treffer (neuer Held oder +10 Splitter) liefert der Server nur als Ergebnis (`kind: 'hero'`). Freischaltung und Splitter liegen noch im Browser (Helden-Zustand = Teil 3b), weil Stern-Aufstieg und Umwandlung allgemeiner Splitter am selben Zustand hängen. Die Quelle `hero_cave` im Claim-System bleibt deshalb vorerst bestehen.

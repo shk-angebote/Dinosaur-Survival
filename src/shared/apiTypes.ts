@@ -1,4 +1,5 @@
 import type { BuilderReturn, ConstructionBuilder, ConstructionDTO } from './allianceConstruction.ts';
+import type { HeroCaveState } from './heroCaveRules.ts';
 import type { VolcanoContribution } from './volcanoGarrison.ts';
 import type { PlannedEvents } from './eventCalendar.ts';
 import type { FireChunkDTO, FireRainDTO, FireRainTally } from './fireRain.ts';
@@ -231,7 +232,7 @@ export interface EconomyLedgerDTO {
   /** Wochenziele: Zähler der laufenden Woche (siehe weeklyRules.ts). */
   weekly?: { week: number; counts: Record<string, number>; claimed?: number[] };
   /** Heldenhöhle (M5 Teil 3a): Zeitpunkt, ab dem der Gratis-Knochen wieder bereit ist. */
-  heroCave?: { freeAt: number };
+  heroCave?: HeroCaveState;
   /** Ausdauer und laufende Dinojagden (Aufgabe 10 B). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
   world?: WorldStateDTO;
   /** Helden (M5 Teil 3b). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
@@ -670,7 +671,7 @@ export interface EconomyCommandResponse {
   exploration?: ExplorationStateDTO;
   explorationResult?: ExplorationBattleResponse;
   /** Heldenhöhle: Zeitpunkt des nächsten Gratis-Knochens und Ziehungsergebnisse. Helden-Treffer bucht der Browser (bis Teil 3b). */
-  heroCave?: { freeAt: number };
+  heroCave?: HeroCaveState;
   /** Ausdauer und Jagden (nach jedem Befehl und Abgleich). */
   world?: WorldStateDTO;
   /** hunt_collect: gutgeschriebene Beute. */
@@ -764,7 +765,7 @@ export interface EconomySyncResponse {
   /** Expeditionen (laufend/fertig, M5 Etappe 2a). */
   expeditions?: ExpeditionJobDTO[];
   exploration?: ExplorationStateDTO;
-  heroCave?: { freeAt: number };
+  heroCave?: HeroCaveState;
   world?: WorldStateDTO;
   heroes?: Record<string, HeroStateDTO>;
   gear?: Record<string, GearItemDTO>;

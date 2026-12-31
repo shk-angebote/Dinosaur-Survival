@@ -802,5 +802,6 @@
  "Vergrößert deine Märsche und die Rallyes, die du startest.": "扩大你的行军规模和你发起的集结规模。",
  "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "行军规模还会按百分比叠加研究和伙伴加成。",
  "Soldaten je Marsch": "每次行军士兵",
- "Plätze je Rallye": "每次集结名额"
+ "Plätze je Rallye": "每次集结名额",
+ "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "每天最多{0}根免费骨头。新的一天从世界时间0点开始。"
 }

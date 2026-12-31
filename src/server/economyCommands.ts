@@ -69,7 +69,7 @@ import { boostDelve, boostGather, boostHunt, MARCH_BOOSTS } from './marchBoost.t
 import { EXPEDITION_RULES, MAX_HERO_MARCH_BONUS, MAX_VOLCANO_MARCH_BONUS, calcExpeditionDuration, getMaxExpeditions, EXPEDITION_RECOVERY_MS } from '../shared/expeditionRules.ts';
 import { calcExplorationIdle, getExplorationStage, EXPLORATION_MAX_STAGE } from '../shared/explorationConfig.ts';
 import { resolveExplorationBattle } from '../shared/gameEngine.ts';
-import { FREE_BONE_COOLDOWN_MS, MAX_SUMMON_COUNT, calcFreeBoneCooldownMs, rollSummon } from '../shared/heroCaveRules.ts';
+import { FREE_BONE_COOLDOWN_MS, MAX_SUMMON_COUNT, rollSummon, takeFreeBone } from '../shared/heroCaveRules.ts';
 import { sanitizeExplorationState } from './economyExploration.ts';
 import { applySummonHit, isEquippedAnywhere } from './economyHeroes.ts';
 import { buildExplorationSquad } from './economyCombat.ts';
@@ -977,7 +977,7 @@ function runEconomyCommand(
     if (command.type === 'cave_free_bone') {
       if (nowMs < ledger.heroCave.freeAt) return reject(ledger, completed, nowMs, 'cooldown', 'Der Gratis-Knochen ist noch nicht bereit.');
       inv.bones = (inv.bones || 0) + 1;
-      ledger.heroCave = { freeAt: nowMs + calcFreeBoneCooldownMs(caveLevel) };
+      ledger.heroCave = takeFreeBone(ledger.heroCave, caveLevel, nowMs);
       return { ledger, response: snapshot(ledger, completed, nowMs) };
     }
     const banner = command.banner === 'golden' ? 'golden' : command.banner === 'normal' ? 'normal' : null;

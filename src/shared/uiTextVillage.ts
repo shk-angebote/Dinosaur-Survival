@@ -292,6 +292,7 @@ export const BUILDING_TEXT_ROWS: string[][] = [
   ['Ausrüstungskisten', 'gear chests', 'ekipman sandığı', 'des coffres d’équipement', 'skrzynie ekwipunku', 'uitrustingskisten', '장비 상자', '装备宝箱'],
   ['oder reine Ressourcen-Funde erhalten.', 'or plain resource finds.', 'ya da kaynak bulabilirsin.', 'ou simplement des ressources.', 'albo same surowce.', 'of alleen grondstoffen krijgen.', '또는 자원을 얻을 수 있습니다.', '或纯资源。'],
   ['Gratis-Knochenfund (Höhle St. {num})', 'Free bone find (cave Lv. {num})', 'Ücretsiz kemik (mağara Sv. {num})', 'Os gratuit (grotte niv. {num})', 'Darmowa kość (jaskinia poz. {num})', 'Gratis botvondst (grot nv. {num})', '무료 뼈 (동굴 Lv.{num})', '免费骨头（洞窟{num}级）'],
+  ['Heute gefunden: {num} von {num2}', 'Found today: {num} of {num2}', 'Bugün bulunan: {num} / {num2}', 'Trouvés aujourd’hui : {num} sur {num2}', 'Znalezione dzisiaj: {num} z {num2}', 'Vandaag gevonden: {num} van {num2}', '오늘 발견: {num}/{num2}', '今日已找到：{num}/{num2}'],
   ['Bereit zum Einsammeln (+{num} Knochen)', 'Ready to collect (+{num} bone)', 'Toplanmaya hazır (+{num} kemik)', 'Prêt à récupérer (+{num} os)', 'Gotowe do zebrania (+{num} kość)', 'Klaar om op te halen (+{num} bot)', '수령 가능 (뼈 +{num})', '可领取（+{num}骨头）'],
   ['Nächster Fund in {time}', 'Next find in {time}', 'Sonraki buluntu: {time}', 'Prochain os dans {time}', 'Następne znalezisko za {time}', 'Volgende vondst over {time}', '다음 발견까지 {time}', '{time}后再次发现'],
   ['Abholen', 'Collect', 'Topla', 'Récupérer', 'Odbierz', 'Ophalen', '받기', '领取'],

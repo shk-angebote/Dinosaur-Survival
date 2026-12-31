@@ -6,7 +6,7 @@ import { BUILDING_RULES, STABLE_BONFIRE } from '../src/shared/buildingRules.ts';
 import { getBonfireSecondReq } from '../src/shared/buildingRequirements.ts';
 import { getMaxExpeditions } from '../src/shared/expeditionRules.ts';
 import { calcInfirmaryCapacity, graveyardRevivePerTotem, healSpeedMult } from '../src/shared/healRules.ts';
-import { calcFreeBoneCooldownMs } from '../src/shared/heroCaveRules.ts';
+import { FREE_BONES_PER_DAY, calcFreeBoneCooldownMs } from '../src/shared/heroCaveRules.ts';
 import { calcStaminaRegenIntervalMs, MARKET_STAMINA_REWARD, STAMINA_REGEN_CAP } from '../src/shared/huntRules.ts';
 import { tavernBonus } from '../src/shared/marchSize.ts';
 import { pvpBarricade } from '../src/shared/pvpRules.ts';
@@ -67,7 +67,7 @@ export const buildingFacts = (): Record<string, BuildingFacts> => ({
   dinorider: barracks('dinorider', T`Bildet Dinoreiter aus, die schweren Kämpfer deines Stammes.`),
   hero_cave: {
     does: T`Hier rufst du mit Knochen neue Helden. In regelmäßigen Abständen gibt es einen Urzeit-Knochen gratis.`,
-    notes: [T`Mit höherer Stufe findest du bei Beschwörungen auch mehr Rohstoffe und Helden-XP.`], columns: [{ head: T`Gratis-Knochen alle`, at: (l) => fmtTime(calcFreeBoneCooldownMs(l) / 1000) }],
+    notes: [T`Höchstens ${FREE_BONES_PER_DAY} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.`, T`Mit höherer Stufe findest du bei Beschwörungen auch mehr Rohstoffe und Helden-XP.`], columns: [{ head: T`Gratis-Knochen alle`, at: (l) => fmtTime(calcFreeBoneCooldownMs(l) / 1000) }],
   },
   workshop: {
     does: T`Hier forschst du. Höhere Stufen schalten weitere Forschungen frei.`,

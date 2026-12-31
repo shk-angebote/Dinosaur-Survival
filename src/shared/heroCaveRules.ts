@@ -5,6 +5,8 @@
 import type { ResourceKey } from './apiTypes.ts';
 
 export const FREE_BONE_COOLDOWN_MS = 600_000;
+/** So viele Gratis-Knochen gibt es am Tag (Weltzeit). */
+export const FREE_BONES_PER_DAY = 5;
 export const MAX_SUMMON_COUNT = 10;
 
 export type BannerType = 'normal' | 'golden';
@@ -21,6 +23,27 @@ const RES_KEYS: readonly ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 export function calcFreeBoneCooldownMs(caveLevel: number): number {
   const lvl = Math.max(1, Math.floor(caveLevel) || 1);
   return Math.max(240_000, FREE_BONE_COOLDOWN_MS - (lvl - 1) * 35_000);
+}
+
+export interface HeroCaveState {
+  /** Ab dann ist der nächste Gratis-Knochen bereit. */
+  freeAt: number;
+  /** Tag (Weltzeit), zu dem `found` gehört. */
+  day?: number;
+  found?: number;
+}
+
+const DAY_MS = 86_400_000;
+
+export const freeBonesToday = (cave: HeroCaveState | undefined, nowMs: number): number =>
+  cave?.day === Math.floor(nowMs / DAY_MS) ? cave.found ?? 0 : 0;
+
+/** Stand nach dem Einsammeln. Nach dem letzten Knochen des Tages geht es frühestens am nächsten Tag weiter. */
+export function takeFreeBone(cave: HeroCaveState | undefined, caveLevel: number, nowMs: number): HeroCaveState {
+  const day = Math.floor(nowMs / DAY_MS);
+  const found = freeBonesToday(cave, nowMs) + 1;
+  const next = nowMs + calcFreeBoneCooldownMs(caveLevel);
+  return { freeAt: found >= FREE_BONES_PER_DAY ? Math.max(next, (day + 1) * DAY_MS) : next, day, found };
 }
 
 export type SummonResult =

@@ -802,5 +802,6 @@
  "Vergrößert deine Märsche und die Rallyes, die du startest.": "Increases the size of your marches and of the rallies you start.",
  "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "For marches, research and companions add a percentage on top.",
  "Soldaten je Marsch": "Soldiers per march",
- "Plätze je Rallye": "Places per rally"
+ "Plätze je Rallye": "Places per rally",
+ "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "At most {0} free bones per day. A new day starts at 00:00 world time."
 }

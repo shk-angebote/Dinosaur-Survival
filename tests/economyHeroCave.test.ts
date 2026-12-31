@@ -70,6 +70,28 @@ test('Gratis-Knochen: nur wenn bereit, Cooldown nach Höhlenstufe', () => {
   assert.equal(cmd(r.ledger, { type: 'cave_free_bone' }, T0 + 1000 + 530_000).response.ok, true);
 });
 
+test('Gratis-Knochen: höchstens 5 am Tag, auch nach Neuladen des Buchs, morgen geht es weiter', () => {
+  const DAY = 86_400_000;
+  const midnight = (Math.floor(Date.now() / DAY) + 1) * DAY;
+  let l = first();
+  let now = midnight - DAY + 1000;
+  l.heroCave = { freeAt: 0 };
+  for (let i = 1; i <= 5; i++) {
+    const r = cmd(l, { type: 'cave_free_bone' }, now);
+    assert.equal(r.response.ok, true, `Knochen ${i}`);
+    assert.equal(r.response.heroCave.found, i);
+    l = r.ledger;
+    now = Math.max(now, i < 5 ? l.heroCave!.freeAt : now);
+  }
+  assert.equal(l.heroCave!.freeAt, midnight);
+  l = sanitizeLedger(JSON.parse(JSON.stringify(l)))!;
+  assert.equal(l.heroCave!.freeAt, midnight, 'Neustart verkürzt die Wartezeit nicht');
+  assert.equal(cmd(l, { type: 'cave_free_bone' }, midnight - 1000).response.code, 'cooldown');
+  const next = cmd(l, { type: 'cave_free_bone' }, midnight);
+  assert.equal(next.response.ok, true);
+  assert.equal(next.response.heroCave.found, 1);
+});
+
 test('Ziehung: Server zieht Knochen ab und bucht Beute, ungültige Eingaben abgelehnt', () => {
   const l = first();
   const r = cmd(l, { type: 'cave_summon', banner: 'normal', count: 5 });

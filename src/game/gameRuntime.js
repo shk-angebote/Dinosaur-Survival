@@ -80,7 +80,7 @@ import { EXPEDITION_RULES, calcExpeditionRisk, rollExpeditionInjured, EXPEDITION
 import * as HealRules from '../shared/healRules';
 import { HUNT_HOPELESS_RATIO, HUNT_SAFE_RATIO, huntWinChance, pickHuntTarget } from '../shared/huntRules';
 import { gatherTierBonusPct, gatherYieldBonus } from '../shared/gatherRules';
-import { FREE_BONE_COOLDOWN_MS as CAVE_FREE_BONE_COOLDOWN_MS, calcFreeBoneCooldownMs } from '../shared/heroCaveRules';
+import { FREE_BONES_PER_DAY, FREE_BONE_COOLDOWN_MS as CAVE_FREE_BONE_COOLDOWN_MS, calcFreeBoneCooldownMs, freeBonesToday, takeFreeBone } from '../shared/heroCaveRules';
 import { TROOP_RULES, TROOP_TIER_RULES } from '../shared/troopRules';
 import {
   computeVolcanoAllianceBuffs,
@@ -3138,6 +3138,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         function mirrorHeroCave(resp) {
           if (!resp || !state || !resp.heroCave) return false;
           state.heroCaveFreeAt = Math.max(0, Math.floor(Number(resp.heroCave.freeAt) || 0));
+          state.heroCaveToday = { day: resp.heroCave.day || 0, found: resp.heroCave.found || 0 };
           return true;
         }
 
@@ -3849,8 +3850,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             return;
           }
           const caveLvl = Math.max(1, state.buildings.hero_cave.level);
-          const cooldown = calcFreeBoneCooldownMs(caveLvl);
-          state.heroCaveFreeAt = now + cooldown;
+          const { freeAt, day, found } = takeFreeBone(state.heroCaveToday, caveLvl, now);
+          state.heroCaveFreeAt = freeAt;
+          state.heroCaveToday = { day, found };
           addInventoryItem('bones', 1, 'hero_cave');
           SoundFX.play('complete');
           showToast('+1 Urzeit-Knochen in der Heldenhöhle geborgen!', 'ok');
@@ -14544,6 +14546,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 <div class="stat-value" style="font-size:12.5px;color:${freeReady ? '#4ade80' : 'var(--text-secondary)'};">
                   ${freeReady ? 'Bereit zum Einsammeln (+1 Knochen)' : `Nächster Fund in ${fmtClock(freeRem)}`}
                 </div>
+                <div class="stat-label">Heute gefunden: ${freeBonesToday(state.heroCaveToday, now)} von ${FREE_BONES_PER_DAY}</div>
               </div>
               <button class="inv-use-btn" data-claim-free-bone="1" ${freeReady ? '' : 'disabled'}>${freeReady ? 'Abholen' : 'Lädt...'}</button>
             </div>

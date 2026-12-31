@@ -244,7 +244,7 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   if (r.ashDaily && Number(r.ashDaily.day) > 0 && Number(r.ashDaily.count) >= 0) ledger.ashDaily = { day: Math.floor(Number(r.ashDaily.day)), count: Math.floor(Number(r.ashDaily.count)) };
   const drops = sanitizeDropTally(r.playDrops);
   if (drops) ledger.playDrops = drops;
-  if (r.heroCave && typeof r.heroCave === 'object') ledger.heroCave = sanitizeHeroCave((r.heroCave as { freeAt?: unknown }).freeAt, Date.now());
+  if (r.heroCave && typeof r.heroCave === 'object') ledger.heroCave = sanitizeHeroCave(r.heroCave, Date.now());
   if (r.world && typeof r.world === 'object') ledger.world = sanitizeWorld(r.world, Date.now());
   if (r.heroes && typeof r.heroes === 'object') ledger.heroes = sanitizeHeroes(r.heroes);
   if (r.gear && typeof r.gear === 'object') ledger.gear = sanitizeGearRegistry(r.gear);
@@ -457,7 +457,7 @@ export function reconcileEconomy(
       if (report.research) ledger.research = report.research;
       if (report.expeditions) ledger.expeditions = report.expeditions;
       if (report.exploration) ledger.exploration = sanitizeExplorationState(report.exploration, nowMs);
-      if (report.heroCave) ledger.heroCave = sanitizeHeroCave(report.heroCave.freeAt, nowMs);
+      if (report.heroCave) ledger.heroCave = sanitizeHeroCave(report.heroCave, nowMs);
       if (report.world) { ledger.world = worldFromReport(report.world, nowMs); tickWorld(ledger, nowMs); }
       if (report.heroes) ledger.heroes = report.heroes;
       if (report.gear) { ledger.gear = report.gear; adoptGearStats(ledger.gear, undefined); }
@@ -766,7 +766,7 @@ export function reconcileEconomy(
   const weekly = adv?.ledger.weekly ?? prev.weekly;
   const baseExp = adv?.ledger.expeditions ?? prev.expeditions;
   const finalExp = options.authoritative ? (baseExp ?? report.expeditions) : prev.expeditions;
-  const finalCave = options.authoritative ? ((adv?.ledger.heroCave ?? prev.heroCave) ?? (report.heroCave ? sanitizeHeroCave(report.heroCave.freeAt, nowMs) : undefined)) : prev.heroCave;
+  const finalCave = options.authoritative ? ((adv?.ledger.heroCave ?? prev.heroCave) ?? (report.heroCave ? sanitizeHeroCave(report.heroCave, nowMs) : undefined)) : prev.heroCave;
   const finalWorld = options.authoritative ? ((adv?.ledger.world ?? prev.world) ?? (report.world ? worldFromReport(report.world, nowMs) : undefined)) : prev.world;
   const finalHeroes = options.authoritative ? ((adv?.ledger.heroes ?? prev.heroes) ?? report.heroes) : prev.heroes;
   const finalGear = options.authoritative ? ((adv?.ledger.gear ?? prev.gear) ?? report.gear) : prev.gear;

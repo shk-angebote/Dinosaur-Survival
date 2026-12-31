@@ -803,5 +803,6 @@
  "Vergrößert deine Märsche und die Rallyes, die du startest.": "행군과 직접 시작한 집결의 규모를 키웁니다.",
  "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "행군에는 연구와 동료 효과가 백분율로 더해집니다.",
  "Soldaten je Marsch": "행군당 병사",
- "Plätze je Rallye": "집결당 정원"
+ "Plätze je Rallye": "집결당 정원",
+ "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "무료 뼈는 하루 최대 {0}개입니다. 새로운 날은 세계 시간 0시에 시작됩니다."
 }
