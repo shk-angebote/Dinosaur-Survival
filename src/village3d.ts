@@ -1,7 +1,7 @@
 import { labelUnderBar, pickTapped, placeActionBar, placeLabel } from './game/buildingActions';
 import { isDrag } from './game/tapGuard';
 import * as THREE from 'three';
-import { releaseSceneTextures } from './services/gpuMemory';
+import { releaseSceneTextures, texturesToUpload, uploadNext } from './services/gpuMemory';
 import { buildGrassTufts, createGroundTexture, type GroundSpot } from './villageGround';
 import { createFireEffects } from './villageFire';
 import { applyVillageOverride, mountVillageTestPanel, villageOverride, villageTestModeRequested } from './villageTestMode';
@@ -9,6 +9,7 @@ import {
   bonfireTierLoaded,
   cloneBonfireModel,
   cloneSiteModel,
+  dropOtherSiteTiers,
   type SiteModelInstance,
   isSiteModelId,
   loadBonfireTier,
@@ -3151,6 +3152,7 @@ class Village3DController implements Village3DAPI {
   private visible = true;
   private initialized = false;
   private rafHandle = 0;
+  private uploadQueue: THREE.Texture[] = [];
   private lastTime = 0;
   private elapsed = 0;
 
@@ -3395,6 +3397,7 @@ class Village3DController implements Village3DAPI {
     // Gebäude mit 3D-Modell (villageModels.ts): der Stufe, sonst die alten Formen als Notlauf
     const site = isSiteModelId(id) ? cloneSiteModel(id, epicTier) : null;
     const built = site ? buildSiteModel(mats, site) : builders[id]();
+    if (site) built.group.userData.siteTier = site.tier;
     // Das Signalfeuer-Modell bringt seine Details selbst mit, die Zusatzringe der Ausbaustufen passen nicht dazu
     const hasModel = site !== null || (id === 'bonfire' && cloneBonfireModel(epicTier) !== null);
     const epicUpgrade = hasModel ? { tiers: [] as THREE.Group[], update: () => {} } : buildEpicUpgradeRig(id, lay, mats);
@@ -3588,6 +3591,8 @@ class Village3DController implements Village3DAPI {
       if (isSiteModelId(b.id)) {
         this.fitSiteToModel(b.id, rig);
         if (isBuilt) this.ensureSiteTier(b.id, epicTier);
+        // Alte Ausbaustufen freigeben, sobald die neue wirklich steht
+        if (isBuilt && rig.builtGroup.userData.siteTier === epicTier) dropOtherSiteTiers(b.id, epicTier);
       }
 
       const replaceWithCustomSkin = b.id === 'bonfire' && hasCustomBonfireSkin && isBuilt;
@@ -3968,8 +3973,10 @@ class Village3DController implements Village3DAPI {
     if (visible && !wasVisible && this.initialized) {
       this.resize();
       this.lastTime = performance.now();
+      this.uploadQueue = this.scene ? texturesToUpload(this.scene) : [];
       this.scheduleNextFrame();
     } else if (!visible && wasVisible && this.scene) {
+      this.uploadQueue = [];
       releaseSceneTextures(this.scene);
     }
   }
@@ -4305,6 +4312,11 @@ class Village3DController implements Village3DAPI {
 
   private renderFrame(): void {
     if (!this.visible || !this.renderer || !this.scene || !this.camera) return;
+    // Nach dem Zurückwechseln: erst alle Bilder nacheinander hochladen, dann zeichnen
+    if (this.uploadQueue.length && !uploadNext(this.renderer, this.uploadQueue)) {
+      this.scheduleNextFrame();
+      return;
+    }
 
     const now = performance.now();
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));

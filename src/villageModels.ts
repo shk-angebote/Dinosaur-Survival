@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { disposeModel, shrinkModelTextures } from './services/gpuMemory';
 
 export interface BonfireTierModel {
   file: string;
@@ -100,6 +101,7 @@ async function loadModelFile(file: string): Promise<THREE.Object3D | null> {
         const mat = m.material as THREE.MeshStandardMaterial;
         if (mat.map) mat.map.anisotropy = 4;
       });
+      await shrinkModelTextures(gltf.scene);
       return gltf.scene;
     } catch {
       // nächsten Pfad versuchen
@@ -256,8 +258,22 @@ export function loadSiteTier(id: SiteModelId, tier: number): Promise<THREE.Objec
   return p;
 }
 
+/** Gibt alle Stufen außer `keep` frei. Nur aufrufen, wenn das Gebäude im Dorf schon die Stufe `keep` zeigt. */
+export function dropOtherSiteTiers(id: SiteModelId, keep: number): void {
+  for (let tier = 0; tier < SITE_MODELS[id].length; tier++) {
+    const key = `${id}:${tier}`;
+    const old = siteTemplates.get(key);
+    if (tier === keep || !old) continue;
+    siteTemplates.delete(key);
+    siteLoading.delete(key);
+    disposeModel(old);
+  }
+}
+
 export interface SiteModelInstance {
   object: THREE.Object3D;
+  /** tatsächlich gezeigte Stufe */
+  tier: number;
   width: number;
   /** Feuerstellen im Dorfmaß (schon vergrößert) */
   firePits: Array<{ x: number; y: number; z: number }>;
@@ -275,6 +291,7 @@ export function cloneSiteModel(id: SiteModelId, wantedTier: number): SiteModelIn
   object.scale.setScalar(def.scale);
   return {
     object,
+    tier,
     width: 1.9 * def.scale,
     firePits: def.firePits.map(([x, y, z]) => ({ x: x * def.scale, y: y * def.scale, z: z * def.scale })),
     flameScale: 0.15 * (def.scale / 2.5)

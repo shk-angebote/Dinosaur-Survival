@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { shrinkModelTextures } from './services/gpuMemory';
 import { distanceToPath, groundPaths, type GroundSpot } from './villageGround';
 
 export const VOLCANO = { x: -7.6, z: -21.4, radius: 5, height: 4.6 };
@@ -287,6 +288,7 @@ async function upgradeTreesToModel(group: THREE.Group, simple: THREE.Object3D[],
       // nächsten Pfad versuchen
     }
   }
+  if (gltf) await shrinkModelTextures(gltf.scene);
   if (!gltf || !group.parent) return;
   try {
     gltf.scene.updateMatrixWorld(true);

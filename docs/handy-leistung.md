@@ -67,3 +67,18 @@ Anlass: Ein iPhone lud das Spiel mehrmals neu (Startbild), meist beim Losschicke
 - Die unsichtbare Ansicht gibt ihre Bilder frei und lädt sie beim Zurückwechseln neu (`src/services/gpuMemory.ts`).
 - Dino-Vorschauen (Kampf, Jagdfenster, Bestiarium) wurden nie ganz beendet, jede ließ eine 3D-Fläche zurück. Immer `closeRenderer()` benutzen.
 - Modelldateien, die sich ändern, brauchen eine neue Nummer in der Adresse (`?v=2`).
+
+## Weit ausgebautes Dorf auf Handys (31.12.2026, Patch 0.29.5)
+
+Anlass: Nach 0.29.3 startete das Spiel auf einem iPhone noch einmal neu, zuletzt beim Wechsel von der Weltkarte ins Dorf. Gemessen am PC im Handyformat (390 × 760, Zeichenfläche mit Pixeldichte 2), alle Gebäude auf Stufe 25 (`?dorftest=1`). Gezählt sind Bilder, Formen und Zeichenflächen im Grafikspeicher (Zeichenfläche geschätzt) plus entpackte Bilder im Arbeitsspeicher, ohne den Spielcode:
+
+| Lage | vorher | nachher |
+|---|---|---|
+| Dorf, alle Gebäude einmal gesehen (Höchststand) | 541 MB | 245 MB |
+| Weltkarte offen | 406 MB | 194 MB |
+| Zurück im Dorf | 468 MB | 224 MB |
+
+- Handys und Tablets verkleinern die Bilder der Gebäude und der Palme beim Laden von 1024 auf 512 Pixel (`shrinkModelTextures` in `src/services/gpuMemory.ts`, Größen `PHONE_COLOR_SIZE` und `PHONE_DETAIL_SIZE`). Mit 768 statt 512 für die Farbbilder wären es rund 50 MB mehr. Der PC behält 1024.
+- Alte Ausbaustufen eines Gebäudes werden freigegeben, sobald die neue steht (`dropOtherSiteTiers`). Vorher blieben sie bis zum Neuladen liegen.
+- Beim Zurückwechseln ins Dorf wird erst die Karte freigegeben, dann kommen die Bilder zu je vier hoch, statt alle auf einmal (`uploadNext`).
+- Nicht geprüft: ein echtes iPhone. Dass der Speicher die Ursache der Neustarts ist, ist wahrscheinlich, aber nicht bewiesen.

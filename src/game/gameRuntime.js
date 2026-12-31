@@ -22059,11 +22059,15 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             heroSubTab = 'heroes';
             selectedGearHeroId = null;
           }
-          if (window.Village3D) {
-            window.Village3D.setVisible(tabName === 'village');
-          }
-          if (window.WorldMap3D) {
-            window.WorldMap3D.setVisible(tabName === 'worldmap');
+          // Erst die alte Ansicht ausblenden (gibt Grafikspeicher frei), dann die neue einblenden
+          const showVillage = () => window.Village3D?.setVisible(tabName === 'village');
+          const showWorldMap = () => window.WorldMap3D?.setVisible(tabName === 'worldmap');
+          if (tabName === 'village') {
+            showWorldMap();
+            showVillage();
+          } else {
+            showVillage();
+            showWorldMap();
           }
           if (tabName === 'village') resizeVillageScene();
           if (tabName === 'worldmap' && window.WorldMap3D) window.WorldMap3D.resize();

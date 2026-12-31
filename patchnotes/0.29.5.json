@@ -1,0 +1,10 @@
+{
+  "version": "0.29.5",
+  "kind": "hotfix",
+  "date": "2026-12-31",
+  "title": "Weniger Speicher auf Handys",
+  "points": [
+    "Ein weit ausgebautes Dorf braucht auf Handys und Tablets deutlich weniger Speicher. Das soll verhindern, dass das Spiel beim Wechsel zwischen Weltkarte und Dorf neu startet.",
+    "Gebäude sehen auf Handys ganz nah herangezoomt etwas weicher aus. Am PC bleibt alles wie bisher."
+  ]
+}
