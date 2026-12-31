@@ -44,7 +44,8 @@ export type BuildingId =
   | 'marketplace'
   | 'warehouse'
   | 'barricade'
-  | 'stable';
+  | 'stable'
+  | 'tavern';
 
 export interface BuildingSnapshot {
   id: BuildingId;
@@ -139,6 +140,7 @@ const BASE_LAYOUTS: Record<BuildingId, BuildingLayout> = {
   infirmary: { x: -14.2, z: 12.2, radius: 2.15, hitHeight: 2.5, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   graveyard: { x: 14.2, z: 12.0, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   stable: { x: 15.0, z: 2.4, radius: 2.2, hitHeight: 2.6, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
+  tavern: { x: -15.0, z: 2.4, radius: 2.2, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   barricade: { x: 0.0, z: 21.5, radius: 2.5, hitHeight: 2.9, labelOffsetY: 0.3, labelOffsetZ: 1.75 }
 };
 
@@ -1964,6 +1966,152 @@ function buildStable(mats: SharedMaterials): {
   };
 }
 
+/**
+ * Die Taverne: offene Halle, davor der große Kessel und Tische mit Kriegern. Mit den Stufen wird es voller:
+ * 3 Fässer, 7 zweiter Tisch, 12 Laternen, 17 Hörner über dem Eingang, 22 Banner.
+ */
+function buildTavern(mats: SharedMaterials): {
+  group: THREE.Group;
+  update: (t: number, dt: number, snap: BuildingSnapshot | undefined, g: VillageSnapshot) => void;
+} {
+  const group = new THREE.Group();
+  addTerracePad(group, 4.9, 4.1, mats, true);
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = group) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+
+  // Halle hinten: Steinsockel, Holzwände, vorn offen, mit Satteldach
+  add(new THREE.BoxGeometry(3.9, 0.34, 1.7), mats.basalt, 0, 0.32, -1.02);
+  add(new THREE.BoxGeometry(3.7, 1.15, 0.12), mats.wood, 0, 1.02, -1.75);
+  for (const s of [-1, 1]) {
+    add(new THREE.BoxGeometry(0.12, 1.15, 1.45), mats.wood, s * 1.8, 1.02, -1.05);
+    add(new THREE.CylinderGeometry(0.09, 0.11, 1.6, 6), mats.woodDark, s * 1.8, 1.0, -0.26);
+    add(new THREE.CylinderGeometry(0.075, 0.09, 1.55, 6), mats.woodDark, s * 0.72, 1.0, -0.26);
+  }
+  for (const s of [-1, 1]) {
+    const half = add(new THREE.BoxGeometry(4.35, 0.15, 1.25), mats.thatch, 0, 2.0, -1.02 + s * 0.5);
+    half.rotation.x = s * 0.62;
+  }
+  add(new THREE.CylinderGeometry(0.09, 0.09, 4.6, 6), mats.woodDark, 0, 2.38, -1.02).rotation.z = Math.PI / 2;
+  // Theke mit Krügen und warmes Licht darin
+  add(new THREE.BoxGeometry(2.5, 0.5, 0.34), mats.woodDark, 0, 0.74, -0.75);
+  for (const x of [-0.9, -0.3, 0.45, 0.95]) add(new THREE.CylinderGeometry(0.075, 0.09, 0.18, 7), mats.clayPot, x, 1.08, -0.75);
+  add(new THREE.SphereGeometry(0.12, 8, 6), mats.amberGlow, 0, 1.52, -1.1).castShadow = false;
+
+  // Schild: ein Trinkhorn am Galgen
+  add(new THREE.CylinderGeometry(0.06, 0.08, 1.9, 6), mats.woodDark, 2.2, 1.0, 0.35);
+  add(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 5), mats.woodDark, 1.9, 1.85, 0.35).rotation.z = Math.PI / 2;
+  const sign = new THREE.Group();
+  sign.position.set(1.72, 1.82, 0.35);
+  add(new THREE.BoxGeometry(0.56, 0.5, 0.06), mats.wood, 0, -0.38, 0, sign);
+  add(new THREE.ConeGeometry(0.12, 0.38, 7), mats.bone, 0, -0.4, 0.07, sign).rotation.z = Math.PI * 0.8;
+  add(new THREE.TorusGeometry(0.1, 0.03, 5, 10), mats.bronze, -0.1, -0.24, 0.09, sign);
+  group.add(sign);
+
+  // Großer Kessel über dem Feuer
+  const kettle = new THREE.Group();
+  kettle.position.set(0, 0.16, 0.72);
+  group.add(kettle);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    add(new THREE.DodecahedronGeometry(0.15, 0), mats.stoneLight, Math.cos(a) * 0.62, 0.08, Math.sin(a) * 0.62, kettle);
+  }
+  const flames = [0, 1, 2].map((i) => {
+    const a = (i / 3) * Math.PI * 2;
+    const f = add(new THREE.ConeGeometry(0.15, 0.42, 5), i ? mats.flameOuter : mats.flameInner, Math.cos(a) * 0.24, 0.24, Math.sin(a) * 0.24, kettle);
+    f.castShadow = false;
+    return f;
+  });
+  add(new THREE.SphereGeometry(0.52, 12, 8, 0, Math.PI * 2, Math.PI * 0.32, Math.PI * 0.68), mats.basaltDark, 0, 0.82, 0, kettle);
+  add(new THREE.TorusGeometry(0.45, 0.055, 6, 16), mats.bronze, 0, 1.1, 0, kettle).rotation.x = Math.PI / 2;
+  add(new THREE.CylinderGeometry(0.43, 0.43, 0.04, 14), mats.amberGlow, 0, 1.06, 0, kettle).castShadow = false;
+  for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.05, 0.065, 1.75, 5), mats.woodDark, s * 0.78, 0.85, 0, kettle);
+  add(new THREE.CylinderGeometry(0.045, 0.045, 1.8, 5), mats.woodDark, 0, 1.68, 0, kettle).rotation.z = Math.PI / 2;
+  const steam = [0, 1, 2].map((i) => {
+    const p = add(new THREE.DodecahedronGeometry(0.15 + i * 0.03, 0), mats.smoke, 0, 1.2, 0, kettle);
+    p.castShadow = false;
+    return p;
+  });
+
+  // Krieger am Tisch: heben ab und zu den Krug
+  const arms: { arm: THREE.Group; phase: number }[] = [];
+  const guest = (parent: THREE.Object3D, x: number, z: number, turn: number, tunic: THREE.Material) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0.3, z);
+    g.rotation.y = turn;
+    add(new THREE.ConeGeometry(0.21, 0.58, 7), tunic, 0, 0.3, 0, g);
+    add(new THREE.SphereGeometry(0.14, 8, 7), mats.skin, 0, 0.7, 0, g);
+    add(new THREE.SphereGeometry(0.155, 8, 7), mats.woodDark, 0, 0.76, -0.04, g);
+    const arm = new THREE.Group();
+    arm.position.set(0.17, 0.48, 0.02);
+    add(new THREE.CylinderGeometry(0.04, 0.04, 0.3, 5), mats.skin, 0, 0, 0.14, arm).rotation.x = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.055, 0.065, 0.14, 7), mats.clayPot, 0, 0.05, 0.31, arm);
+    g.add(arm);
+    arms.push({ arm, phase: arms.length * 1.7 });
+    parent.add(g);
+  };
+  const table = (parent: THREE.Object3D, x: number, z: number, a: THREE.Material, b: THREE.Material) => {
+    add(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 10), mats.wood, x, 0.62, z, parent);
+    add(new THREE.CylinderGeometry(0.1, 0.16, 0.46, 7), mats.woodDark, x, 0.38, z, parent);
+    add(new THREE.CylinderGeometry(0.14, 0.1, 0.07, 8), mats.clayPot, x, 0.69, z, parent);
+    for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.17, 0.19, 0.24, 8), mats.woodDark, x, 0.28, z + s * 0.62, parent);
+    guest(parent, x, z - 0.62, 0, a);
+    guest(parent, x, z + 0.62, Math.PI, b);
+  };
+  table(group, -1.6, 0.85, mats.tunicA, mats.tunicB);
+
+  // Sichtbare Ausbauten je Stufe
+  const extras: { level: number; g: THREE.Group }[] = [];
+  const extra = (level: number, build: (g: THREE.Group) => void) => {
+    const g = new THREE.Group();
+    build(g);
+    g.visible = false;
+    group.add(g);
+    extras.push({ level, g });
+  };
+  extra(3, (g) => {
+    for (const [x, y, z] of [[-2.2, 0.42, -0.55], [-2.2, 0.42, -1.1], [-2.2, 0.88, -0.82]]) {
+      add(new THREE.CylinderGeometry(0.25, 0.25, 0.5, 10), mats.wood, x, y, z, g).rotation.z = Math.PI / 2;
+      add(new THREE.TorusGeometry(0.255, 0.025, 5, 12), mats.bronze, x, y, z, g).rotation.y = Math.PI / 2;
+    }
+  });
+  extra(7, (g) => table(g, 1.55, 1.05, mats.clothRed, mats.tunicA));
+  extra(12, (g) => {
+    for (const x of [-1.8, -0.72, 0.72, 1.8]) add(new THREE.OctahedronGeometry(0.12, 0), mats.amberGlow, x, 1.6, -0.1, g).castShadow = false;
+  });
+  extra(17, (g) => {
+    add(new THREE.SphereGeometry(0.2, 8, 7), mats.bone, 0, 1.95, -0.02, g).scale.z = 1.4;
+    for (const s of [-1, 1]) add(new THREE.ConeGeometry(0.07, 0.75, 6), mats.bone, s * 0.42, 2.12, -0.05, g).rotation.z = -s * 0.95;
+  });
+  extra(22, (g) => {
+    for (const s of [-1, 1]) {
+      add(new THREE.CylinderGeometry(0.045, 0.055, 2.5, 6), mats.woodDark, s * 2.3, 1.3, 1.85, g);
+      add(new THREE.BoxGeometry(0.44, 0.85, 0.03), mats.clothRed, s * 2.06, 2.0, 1.85, g);
+      add(new THREE.OctahedronGeometry(0.11, 0), mats.bronze, s * 2.3, 2.62, 1.85, g);
+    }
+  });
+
+  return {
+    group,
+    update: (t, _dt, snap) => {
+      const level = snap?.level ?? 0;
+      for (const e of extras) e.g.visible = level >= e.level;
+      flames.forEach((f, i) => f.scale.setScalar(0.9 + Math.sin(t * 9 + i * 2.1) * 0.16));
+      steam.forEach((p, i) => {
+        const u = (t * 0.35 + i / 3) % 1;
+        p.position.set(Math.sin(t * 1.6 + i * 2) * 0.1, 1.15 + u * 1.1, 0);
+        p.scale.setScalar(0.5 + u * 0.8);
+      });
+      for (const a of arms) a.arm.rotation.x = -Math.max(0, Math.sin(t * 0.9 + a.phase)) * 0.95;
+      sign.rotation.x = Math.sin(t * 1.1) * 0.07;
+    }
+  };
+}
+
 function buildDinorider(mats: SharedMaterials): {
   group: THREE.Group;
   update: (t: number, dt: number, snap: BuildingSnapshot | undefined, g: VillageSnapshot) => void;
@@ -3391,6 +3539,7 @@ class Village3DController implements Village3DAPI {
       marketplace: () => buildMarketplace(mats),
       warehouse: () => buildWarehouse(mats),
       stable: () => buildStable(mats),
+      tavern: () => buildTavern(mats),
       barricade: () => buildBarricade(mats)
     };
 

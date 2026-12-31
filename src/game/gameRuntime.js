@@ -21620,9 +21620,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               stat2Val = v.companions.active ? COMPANION_NAMES[v.companions.active] : 'niemand';
             } else if (buildingId === 'tavern') {
               stat1Label = 'Marschgröße';
-              stat1Val = `+${fmtNum(tavernBonus('march', bState.level))} Soldaten`;
+              stat1Val = `+${fmtNum(tavernBonus('march', bState.level))}`;
               stat2Label = 'Rallye-Größe';
-              stat2Val = `+${fmtNum(tavernBonus('rally', bState.level))} Soldaten`;
+              stat2Val = `+${fmtNum(tavernBonus('rally', bState.level))}`;
             } else if (buildingId === 'graveyard') {
               stat1Label = 'Gefallene Einheiten';
               stat1Val = `${getTotalFallenTroops()} auf dem Friedhof`;
@@ -21697,6 +21697,15 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const cost = getBuildingCost(buildingId, target);
             const dur = getBuildingDuration(buildingId, target);
 
+            if (buildingId === 'tavern') {
+              const gain = (kind) => `+${fmtNum(tavernBonus(kind, bState.level))} → +${fmtNum(tavernBonus(kind, target))}`;
+              html += `
+                <div class="stat-grid">
+                  <div class="stat-box"><div class="stat-label">Marschgröße</div><div class="stat-value">${gain('march')}</div></div>
+                  <div class="stat-box"><div class="stat-label">Rallye-Größe</div><div class="stat-value">${gain('rally')}</div></div>
+                </div>
+              `;
+            }
             html += `<div><p class="sheet-section-title">Voraussetzungen für Stufe ${target}</p><div class="req-list">`;
             for (const chk of evalReq.checks) {
               html += `
