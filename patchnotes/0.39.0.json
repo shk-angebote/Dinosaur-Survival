@@ -1,0 +1,10 @@
+{
+  "version": "0.39.0",
+  "kind": "patch",
+  "date": "2027-01-01",
+  "title": "Viele Kisten auf einmal öffnen",
+  "points": [
+    "Beim Öffnen von Ausrüstungskisten stellt ihr jetzt mit einem Schieberegler ein, wie viele auf einmal aufgehen: bis zu 100 statt bisher 10.",
+    "Danach seht ihr auf einen Blick, wie viele Teile welcher Seltenheit dabei waren."
+  ]
+}

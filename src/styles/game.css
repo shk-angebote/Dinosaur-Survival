@@ -19300,3 +19300,88 @@
 .cal-detail ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
 .cal-detail li { display: flex; gap: 8px; }
 .queue-drawer .events-terr-title { font-size: 13px; }
+
+/* Ausrüstungskisten öffnen: Anzahl wählen und Ausbeute */
+.chest-pick {
+  display: grid;
+  gap: 14px;
+}
+
+.chest-amount {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.chest-amount strong {
+  min-width: 2.2ch;
+  color: #fef3c7;
+  font-size: 34px;
+  line-height: 1;
+  text-align: right;
+}
+
+.chest-icon svg {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+
+.chest-slider {
+  width: 100%;
+  height: 10px;
+  margin: 9px 0;
+}
+
+.chest-slider::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+}
+
+.chest-slider::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+}
+
+.chest-presets {
+  display: flex;
+  gap: 6px;
+}
+
+.chest-presets .barracks-preset-btn {
+  flex: 1;
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.chest-note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.chest-found {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chest-found .hd-drop-chip {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+/* Bis zu 100 neue Teile auf einmal: die Liste rollt, statt die Seite zu füllen */
+.hd-gear-drops-list {
+  max-height: 132px;
+  overflow-y: auto;
+}

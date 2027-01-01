@@ -246,6 +246,16 @@ Zu {name} springen|Go to {name}|Şuraya git: {name}|Aller à : {name}|Przejdź d
 Dein Gerät zeigt die 3D-Ansicht gerade nicht mehr an. Lade das Spiel neu, dein Dorf ist gespeichert.|Your device has stopped showing the 3D view. Reload the game, your village is saved.|Cihazın 3D görünümü artık göstermiyor. Oyunu yeniden yükle, köyün kayıtlı.|Ton appareil n’affiche plus la vue 3D. Recharge le jeu, ton village est sauvegardé.|Twoje urządzenie przestało wyświetlać widok 3D. Wczytaj grę ponownie, twoja wioska jest zapisana.|Je apparaat toont de 3D-weergave niet meer. Laad het spel opnieuw, je dorp is opgeslagen.|기기에서 3D 화면을 더 이상 표시하지 못합니다. 게임을 새로 고침하세요. 마을은 저장되어 있습니다.|你的设备已无法显示 3D 画面。请重新加载游戏，你的村庄已保存。
 Neu laden|Reload|Yeniden yükle|Recharger|Wczytaj ponownie|Opnieuw laden|새로 고침|重新加载
 Lager-Ansicht neu laden|Reload the camp view|Kamp görünümünü yeniden yükle|Recharger la vue du camp|Wczytaj ponownie widok obozu|Kampweergave opnieuw laden|거점 화면 새로 고침|重新加载营地画面
+Ausrüstungskisten öffnen|Open gear chests|Ekipman sandıklarını aç|Ouvrir des coffres d’équipement|Otwórz skrzynie z ekwipunkiem|Uitrustingskisten openen|장비 상자 열기|开启装备宝箱
+von {num} Kisten|of {num} chests|/ {num} sandık|sur {num} coffres|z {num} skrzyń|van {num} kisten|/ 상자 {num}개|/ {num}个宝箱
+Anzahl der Kisten|Number of chests|Sandık sayısı|Nombre de coffres|Liczba skrzyń|Aantal kisten|상자 수|宝箱数量
+Max ({num})|Max ({num})|Maks. ({num})|Max ({num})|Maks. ({num})|Max ({num})|최대 ({num})|最多 ({num})
+Du kannst höchstens {num} auf einmal öffnen.|You can open up to {num} at once.|Tek seferde {num} sandık açılabilir.|Tu peux ouvrir {num} coffres à la fois.|Naraz można otworzyć {num} skrzyń.|Je kunt {num} kisten tegelijk openen.|한 번에 {num}개까지 열 수 있습니다.|一次可开启{num}个宝箱。
+Deine Ausrüstungstasche ist voll. Zerlege zuerst Ausrüstung, die du nicht brauchst.|Your gear bag is full. Dismantle gear you don’t need first.|Ekipman çantan dolu. Önce gereksiz ekipmanları parçala.|Ton sac d’équipement est plein. Démonte d’abord l’équipement inutile.|Twoja torba na ekwipunek jest pełna. Najpierw rozłóż niepotrzebny ekwipunek.|Je uitrustingstas is vol. Ontmantel eerst uitrusting die je niet nodig hebt.|장비 가방이 가득 찼습니다. 필요 없는 장비를 먼저 분해하세요.|你的装备袋已满。请先分解不需要的装备。
+Neue Ausrüstung|New gear|Yeni ekipman|Nouvel équipement|Nowy ekwipunek|Nieuwe uitrusting|새 장비|新装备
+Weitere öffnen|Open more|Daha fazla aç|En ouvrir d’autres|Otwórz kolejne|Meer openen|더 열기|继续开启
+Ungewöhnlich|Uncommon|Sıra dışı|Peu commun|Niezwykły|Ongewoon|고급|优秀
+Mythisch|Mythic|Mitik|Mythique|Mityczny|Mythisch|신화|神话
 Reset {time}|Reset {time}|Sıfırlama {time}|Réinit. {time}|Reset {time}|Reset {time}|초기화 {time}|重置 {time}
 `;
 

@@ -257,7 +257,7 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 
 - Regeln (Seltenheits-Tabelle mit Gewichten und Zerlege-XP, Namen, Würfeln) stehen in `src/shared/gearRules.ts`; Server-Logik in `src/server/economyGear.ts` und `economyCommands.ts`.
 - Ledger `gear { <id>: {id, slot, role, rarity, name} }`: Verzeichnis aller Gegenstände (Tasche und angelegt, nur die festen Eigenschaften). Erster Bericht (`equipmentBag` + `heroes[].equipped`) wird einmalig übernommen, danach ignoriert der Server erfundene Gegenstände. Maximal 500.
-- Befehle: `gear_open_chest` (`count` 1–10, begrenzt auf Vorrat; ab Signalfeuer Stufe 10; Server würfelt, Antwort `gearDrops`) und `gear_dismantle` (`itemId`; Helden-XP nach Seltenheit vom Server, Antwort `gearXp`). Fehlercodes: `no_gear`, `locked`, `no_item`, `bag_full`, `unknown_item`.
+- Befehle: `gear_open_chest` (`count` 1–100, begrenzt auf Vorrat; ab Signalfeuer Stufe 10; Server würfelt, Antwort `gearDrops`) und `gear_dismantle` (`itemId`; Helden-XP nach Seltenheit vom Server, Antwort `gearXp`). Fehlercodes: `no_gear`, `locked`, `no_item`, `bag_full`, `unknown_item`.
 - Grenzen: Anlegen/Ablegen (3c-2) und Verstärken, Meisterschaft, Neu-Schmieden (3c-3) laufen noch im Browser. Beim Verstärken geopferte Teile bleiben deshalb vorerst im Server-Verzeichnis, bis 3c-3 sie dort entfernt. Der Zerlege-Knopf ist im Spiel derzeit nicht sichtbar verdrahtet (Code vorhanden, aber ohne Schaltfläche).
 
 ## Ausrüstung: Anlegen und Ablegen (M5 Teil 3c-2)

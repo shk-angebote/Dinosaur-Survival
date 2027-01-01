@@ -274,6 +274,7 @@ import { currentMission } from '../shared/missionRules';
 import { huntWarningHtml } from './huntWarning';
 import { clipToScreen } from './screenLine';
 import { patchButtons, patchSvg } from './patchList';
+import { chestErrorMarkup, chestPickMarkup, chestResultMarkup, chestsOpenable, clampChests } from './chestMarkup';
 import { COMPANION_ITEM_NAMES, FIRE_CHUNK_SUPPLY, companionAttackPct, companionLossFactor, companionsPower, withCompanionCapacity, withCompanionSpeed } from '../shared/companionRules';
 import { companionReport } from '../shared/companionReport';
 import { connectRallyAuto, rallyAutoChanged } from './rallyAutoStore';
@@ -4151,7 +4152,22 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return ((state?.buildings?.bonfire?.level) || 0) >= reqLv;
         }
 
-        function openGearChest(openAll = false) {
+        /** Kisten, die jetzt auf einmal gehen. Angelegte Teile zählen für den Platz mit, wie auf dem Server. */
+        function openableChests() {
+          const worn = Object.values(state.heroes || {}).reduce((n, h) => n + Object.values(h.equipped || {}).filter(Boolean).length, 0);
+          return chestsOpenable(state.inventory?.gearChest || 0, (state.equipmentBag || []).length + worn);
+        }
+
+        function showChestResult() {
+          const found = [...GEAR_RARITIES]
+            .reverse()
+            .map((r) => ({ key: r.key, label: r.label, count: lastGearDrops.filter((d) => d.rarity === r.key).length }))
+            .filter((f) => f.count > 0);
+          openCenterModal(chestResultMarkup({ found, left: state.inventory?.gearChest || 0 }));
+        }
+
+        /** Fenster mit Schieberegler: Wie viele Kisten sollen auf einmal aufgehen? */
+        function openChestPicker(startAtMax = false) {
           const reqLv = getFeatureUnlockBonfireLevel('gearChest') || 10;
           if (!isGearChestUnlocked()) {
             SoundFX.play('error');
@@ -4167,14 +4183,22 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             showToast('Keine Ausrüstungskisten vorhanden! Finde welche in der Wildnis oder Heldenhöhle.', 'warn');
             return;
           }
+          SoundFX.play('tap');
+          const max = openableChests();
+          openCenterModal(chestPickMarkup({ have, max, chosen: startAtMax ? max : 1, icon: getInventoryIconSVG('gearChest', '#fbbf24') }));
+        }
+
+        function openGearChests(wanted) {
+          const max = openableChests();
+          if (max < 1 || !isGearChestUnlocked()) return;
+          const count = clampChests(wanted, max);
           if (!Array.isArray(state.equipmentBag)) state.equipmentBag = [];
 
           if (isServerManaged()) {
             // M5 Teil 3c-1: Der Server zieht die Kisten ab, würfelt die Gegenstände und führt das Verzeichnis.
             if (buildCommandBusy) return;
             buildCommandBusy = true;
-            const wantCount = openAll ? Math.min(have, 10) : 1;
-            runServerCommand({ type: 'gear_open_chest', count: wantCount }, (resp) => {
+            runServerCommand({ type: 'gear_open_chest', count }, (resp) => {
               if (!resp.ok || !Array.isArray(resp.gearDrops)) return;
               state.inventory.gearChest = Math.max(0, (state.inventory.gearChest || 0) - resp.gearDrops.length);
               const dropped = [];
@@ -4193,9 +4217,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               .then((resp) => {
                 if (resp.ok) {
                   saveState();
+                  SoundFX.play('complete');
+                  showChestResult();
                 } else {
                   SoundFX.play('error');
-                  showToast(describeCommandError(resp), 'warn');
+                  openCenterModal(chestErrorMarkup(escapeHtmlMp(describeCommandError(resp))));
                 }
               })
               .finally(() => {
@@ -4204,7 +4230,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               });
             return;
           }
-          const count = openAll ? Math.min(have, 10) : 1;
           state.inventory.gearChest -= count;
           const dropped = [];
           for (let i = 0; i < count; i++) {
@@ -4215,6 +4240,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
           lastGearDrops = dropped;
           saveState();
+          showChestResult();
           renderAll();
         }
 
@@ -4538,7 +4564,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (!itemDef) return;
           const have = (state.inventory && state.inventory[itemId]) || 0;
           if (itemDef.actionType === 'open_gear_chest') {
-            openGearChest(useAll);
+            openChestPicker(useAll);
             return;
           }
           if (itemDef.actionType === 'goto_skills') {
@@ -12700,7 +12726,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       <div class="hd-bag-head-btns">
                         ${
                           gearChests > 0
-                            ? `<button type="button" class="hd-mini-pill-btn ${gearChestUnlockedNow ? 'is-gold' : ''}" data-open-gear-chest="all" title="${chestBtnTooltip}">${gearChestUnlockedNow ? '' : '🔒 '}${t('hd.chestsCount', { count: Math.min(gearChests, 10) })}</button>`
+                            ? `<button type="button" class="hd-mini-pill-btn ${gearChestUnlockedNow ? 'is-gold' : ''}" data-open-gear-chest="all" title="${chestBtnTooltip}">${gearChestUnlockedNow ? '' : '🔒 '}${t('hd.chestsCount', { count: fmtInt(gearChests) })}</button>`
                             : ''
                         }
                         <button type="button" class="hd-mini-pill-btn" data-gear-toggle-all="1">
@@ -26017,7 +26043,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             }
             const chestBtn = e.target.closest('[data-open-gear-chest]');
             if (chestBtn) {
-              openGearChest(chestBtn.dataset.openGearChest === 'all');
+              openChestPicker(chestBtn.dataset.openGearChest === 'all');
               return;
             }
             const dismissDrop = e.target.closest('[data-dismiss-gear-drop]');
@@ -27046,7 +27072,31 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             }
           });
 
+          const setChestCount = (value) => {
+            const range = document.getElementById('chestRange');
+            range.value = String(value);
+            document.getElementById('chestCount').textContent = fmtInt(Number(range.value));
+          };
+          document.getElementById('centerModalContent')?.addEventListener('input', (e) => {
+            if (e.target.id === 'chestRange') setChestCount(e.target.value);
+          });
+
           document.getElementById('centerModalContent')?.addEventListener('click', async (e) => {
+            const chestPreset = e.target.closest('[data-chest-set]');
+            if (chestPreset) {
+              SoundFX.play('tap');
+              setChestCount(chestPreset.dataset.chestSet);
+              return;
+            }
+            const openChests = e.target.closest('#btnOpenChests');
+            if (openChests) {
+              openGearChests(document.getElementById('chestRange').value);
+              return;
+            }
+            if (e.target.closest('#btnChestsAgain')) {
+              openChestPicker();
+              return;
+            }
             if (e.target.closest('#btnRedeemGiftCode')) {
               const inp = document.getElementById('giftCodeInput');
               const rawVal = inp ? inp.value : '';

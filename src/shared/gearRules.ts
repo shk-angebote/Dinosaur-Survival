@@ -10,7 +10,8 @@ export type GearRarity = 'grey' | 'green' | 'blue' | 'purple' | 'gold';
 export const GEAR_ROLES: readonly GearRole[] = ['melee', 'tank', 'ranged'];
 export const GEAR_SLOT_KEYS: readonly GearSlot[] = ['waffe', 'ruestung', 'helm', 'amulett'];
 export const GEAR_CHEST_UNLOCK_BONFIRE_LEVEL = 10;
-export const MAX_CHESTS_PER_OPEN = 10;
+/** So viele Kisten öffnet ein Befehl höchstens. */
+export const MAX_CHESTS_PER_OPEN = 100;
 export const MAX_GEAR_ITEMS = 500;
 
 export const GEAR_RARITY_TABLE: readonly { key: GearRarity; label: string; weight: number; bonus: number; xpValue: number }[] = [

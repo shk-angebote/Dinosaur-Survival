@@ -1,3 +1,4 @@
+import { chestsOpenable, clampChests } from '../src/game/chestMarkup.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { executeEconomyCommand } from '../src/server/economyCommands.ts';
@@ -65,11 +66,24 @@ test('Kiste: Server würfelt, zieht Kisten ab, bucht in Verzeichnis', () => {
   for (const d of r.response.gearDrops) assert.ok(r.ledger.gear[d.id]);
 });
 
-test('Kiste: Obergrenze 10, begrenzt auf Vorrat, Signalfeuer-Stufe, keine Kisten', () => {
-  assert.equal(cmd(first(), { type: 'gear_open_chest', count: 99 }).response.gearDrops.length, 10);
+test('Kiste: Obergrenze 100, begrenzt auf Vorrat, Signalfeuer-Stufe, keine Kisten', () => {
+  const many = cmd(first({ inventory: { gearChest: 250, heroXp: 0 } }), { type: 'gear_open_chest', count: 9999 });
+  assert.equal(many.response.gearDrops.length, 100);
+  assert.equal(new Set(many.response.gearDrops.map((d: { id: string }) => d.id)).size, 100);
+  assert.equal(many.ledger.inventory.gearChest, 150);
   assert.equal(cmd(first({ inventory: { gearChest: 2, heroXp: 0 } }), { type: 'gear_open_chest', count: 10 }).response.gearDrops.length, 2);
   assert.equal(cmd(first({}, 9), { type: 'gear_open_chest', count: 1 }).response.code, 'locked');
   assert.equal(cmd(first({ inventory: { gearChest: 0, heroXp: 0 } }), { type: 'gear_open_chest', count: 1 }).response.code, 'no_item');
+});
+
+test('Kistenfenster: höchstens Vorrat, 100 und freier Platz; Eingabe bleibt im Rahmen', () => {
+  assert.equal(chestsOpenable(7, 0), 7);
+  assert.equal(chestsOpenable(300, 0), 100);
+  assert.equal(chestsOpenable(300, 480), 20);
+  assert.equal(chestsOpenable(5, 510), 0);
+  assert.equal(clampChests('40', 20), 20);
+  assert.equal(clampChests('0', 20), 1);
+  assert.equal(clampChests('quatsch', 20), 1);
 });
 
 test('Zerlegen: XP nach Seltenheit vom Server, Gegenstand weg, zweites Mal abgelehnt', () => {
