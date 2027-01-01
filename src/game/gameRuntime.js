@@ -271,6 +271,7 @@ import heroBrakImg from '../assets/images/hero_brak_portrait_1795960813978.jpg';
 import heroKragImg from '../assets/images/hero_krag_portrait_1795960814573.jpg';
 import { currentMission } from '../shared/missionRules';
 import { huntWarningHtml } from './huntWarning';
+import { clipToScreen } from './screenLine';
 import { COMPANION_ITEM_NAMES, FIRE_CHUNK_SUPPLY, companionAttackPct, companionLossFactor, companionsPower, withCompanionCapacity, withCompanionSpeed } from '../shared/companionRules';
 import { companionReport } from '../shared/companionReport';
 import { connectRallyAuto, rallyAutoChanged } from './rallyAutoStore';
@@ -16345,17 +16346,17 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
         function worldSegmentToScreen(wx1, wy1, wx2, wy2, vw, vh) {
           if (isWorldMap3DReady() && typeof window.WorldMap3D.projectWorldSegment === 'function') {
-            return window.WorldMap3D.projectWorldSegment(wx1, wy1, wx2, wy2, 0);
+            return clipToScreen(window.WorldMap3D.projectWorldSegment(wx1, wy1, wx2, wy2, 0), vw, vh);
           }
           const p1 = worldToScreen(wx1, wy1, vw, vh);
           const p2 = worldToScreen(wx2, wy2, vw, vh);
-          return {
+          return clipToScreen({
             x1: p1.sx,
             y1: p1.sy,
             x2: p2.sx,
             y2: p2.sy,
             visible: p1.visible && p2.visible
-          };
+          }, vw, vh);
         }
 
         function resolveMarchTargetWorldCoords(march) {
@@ -16859,9 +16860,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const activeMarchSkinId = getEffectiveMarchSkinId();
           const activeMarchSkin = getMarchSkinById(activeMarchSkinId);
           const ownColor = MARCH_LINE_COLORS.own;
-          const ownLineAttr = ` style="stroke:${ownColor};stroke-width:3px;filter:drop-shadow(0 0 4px ${ownColor});"${
-            activeMarchSkin.lineDashArray ? ` stroke-dasharray="${activeMarchSkin.lineDashArray}"` : ''
-          }`;
+          const ownDash = activeMarchSkin.lineDashArray ? ` stroke-dasharray="${activeMarchSkin.lineDashArray}"` : '';
+          // Leuchtschein als breite, blasse Linie: ein Filter kostet auf Handys bei jedem Bild viel Speicher
+          const ownLineSvg = (seg, cls) =>
+            [`stroke-width:9px;opacity:0.28`, `stroke-width:3px`].map((look) =>
+              `<line class="wm-march-line ${cls}" style="stroke:${ownColor};${look}"${ownDash} x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`
+            ).join('');
 
           for (const march of state.worldMarches || []) {
             // Marschroute & Timer-Badge werden NUR angezeigt, solange der 3D-Trupp unterwegs ist,
@@ -16887,7 +16891,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               const curPt = worldToScreen(curWx, curWy, vw, vh);
               const lineCls = isVolcano ? 'volcano-out' : isHunt ? 'hunt-out' : 'out';
               if (seg.visible) {
-                svgHtml += `<line class="wm-march-line ${lineCls}"${ownLineAttr} x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
+                svgHtml += ownLineSvg(seg, lineCls);
               }
               if (curPt.visible) {
                 if (!has3dMap) {
@@ -16911,7 +16915,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               const curWy = targetWy + (home.wy - targetWy) * prog;
               const curPt = worldToScreen(curWx, curWy, vw, vh);
               if (seg.visible) {
-                svgHtml += `<line class="wm-march-line ${isHunt ? 'hunt-back' : 'back'}"${ownLineAttr} x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
+                svgHtml += ownLineSvg(seg, isHunt ? 'hunt-back' : 'back');
               }
               if (curPt.visible) {
                 if (!has3dMap) {

@@ -98,3 +98,13 @@ Anlass: Ein iPhone startete das Spiel neu, kurz nachdem das Profilfenster geschl
 - Die Karte legte ihre Zeichenfläche beim Start in voller Größe an und gab sie erst nach dem ersten Besuch frei. Änderte sich im Dorf die Fenstergröße, holte sie sich die Fläche zurück. Beides ist behoben (`setVisible` und `resize` in `src/worldmap3d.ts`).
 - Das Profil selbst räumt nach dem Schließen auf. Offen kostet es rund 26 MB zusätzlich (eigene 3D-Ansicht), der Reiter Skins rund 16 MB für Bilder.
 - Nicht bewiesen: dass der Speicher die Ursache dieses Neustarts war. Nicht geprüft: ein echtes iPhone.
+
+## Marschlinien auf der Weltkarte (01.01.2027, Patch 0.38.3)
+
+Anlass: fünf Neustarts eines iPhones auf oder kurz nach der Weltkarte (01:52 bis 02:19 Uhr), meist nachdem ein Trupp losgeschickt wurde.
+
+- Lag das Marschziel hinter der Kamera (Richtung unterer Bildrand), wurde die Linie durch die Perspektive rund 190.000 Punkte lang. Sie ist gestrichelt, bewegt und hatte einen Leuchtschein als Filter, und wird etwa zwölfmal pro Sekunde neu gezeichnet.
+- `clipToScreen` (`src/game/screenLine.ts`) kürzt jede Linie auf den Bildschirm: im selben Fall 346 Punkte. Der Leuchtschein ist jetzt eine breite, blasse zweite Linie ohne Filter.
+- Der 3D-Speicher war dabei unauffällig: 161 MB vor und nach dem Losschicken. Auch Heldenbilder waren im Entsenden-Fenster nicht geladen.
+- Nicht bewiesen: dass die Linie die Ursache der Neustarts war. Dafür müsste man es auf einem iPhone messen.
+- Absturzmeldungen nennen ab jetzt im Feld `note` die Spielversion, in der es passiert ist (kommt beim Build aus `patchnotes/`).

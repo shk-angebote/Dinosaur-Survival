@@ -4,6 +4,9 @@
  */
 import { TRAIL_MAX, reportsFromLastRun, type ClientReport, type RunRecord } from '../shared/clientReport';
 
+/** Setzt der Build ein (vite.config.ts): neueste Version aus patchnotes/. */
+declare const __GAME_VERSION__: string | undefined;
+
 const RUN_KEY = 'ashvale_diag_run';
 const PENDING_KEY = 'ashvale_diag_pending';
 const PENDING_MAX = 5;
@@ -81,6 +84,7 @@ export function startClientDiag(): void {
   run.startedAt = performance.timeOrigin;
   run.state = document.visibilityState === 'hidden' ? 'hidden' : 'visible';
   run.trail = [];
+  run.version = typeof __GAME_VERSION__ === 'string' ? __GAME_VERSION__ : undefined;
   write(RUN_KEY, run);
 
   const setState = (state: RunRecord['state']) => {

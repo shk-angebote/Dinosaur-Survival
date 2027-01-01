@@ -18,6 +18,8 @@ export interface RunRecord {
   startedAt: number;
   state: 'visible' | 'hidden' | 'closed';
   trail: string[];
+  /** Spielversion dieses Laufs, fehlt bei Läufen vor 0.38.3. */
+  version?: string;
 }
 
 /**
@@ -26,5 +28,6 @@ export interface RunRecord {
  */
 export function reportsFromLastRun(last: RunRecord | null): ClientReport[] {
   if (!last || last.state !== 'visible') return [];
-  return [{ kind: 'crash', trail: Array.isArray(last.trail) ? last.trail.slice(-TRAIL_MAX) : [] }];
+  const trail = Array.isArray(last.trail) ? last.trail.slice(-TRAIL_MAX) : [];
+  return [{ kind: 'crash', trail, ...(last.version ? { note: `v${last.version}` } : {}) }];
 }

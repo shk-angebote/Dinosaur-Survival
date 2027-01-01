@@ -4,8 +4,17 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+/** Neueste Version aus patchnotes/, steht in Absturzmeldungen. */
+const gameVersion = fs
+  .readdirSync(path.resolve(__dirname, 'patchnotes'))
+  .filter((f) => /^\d+\.\d+\.\d+\.json$/.test(f))
+  .map((f) => f.slice(0, -5))
+  .sort((a, b) => a.localeCompare(b, undefined, {numeric: true}))
+  .at(-1);
+
 export default defineConfig(() => {
   return {
+    define: {__GAME_VERSION__: JSON.stringify(gameVersion ?? '')},
     plugins: [
       react(),
       tailwindcss(),

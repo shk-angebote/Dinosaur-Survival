@@ -1,0 +1,9 @@
+{
+  "version": "0.38.3",
+  "kind": "hotfix",
+  "date": "2027-01-01",
+  "title": "Marschlinien entlasten das Handy",
+  "points": [
+    "Marschlinien zu weit entfernten Zielen werden nur noch auf dem sichtbaren Kartenstück gezeichnet. Das entlastet vor allem Handys auf der Weltkarte."
+  ]
+}

@@ -57,3 +57,9 @@ test('Server-Vorlagen komprimieren die Auslieferung', () => {
     assert.match(fs.readFileSync(f, 'utf8'), /^\tencode zstd gzip\s*$/m, f);
   }
 });
+
+test('Absturzmeldung nennt die Spielversion, in der es passiert ist', () => {
+  const run = { startedAt: 1, state: 'visible' as const, trail: ['1s visible'] };
+  assert.equal(reportsFromLastRun({ ...run, version: '0.38.3' })[0].note, 'v0.38.3');
+  assert.equal(reportsFromLastRun(run)[0].note, undefined);
+});
