@@ -3718,7 +3718,8 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
       // Release transient march 3D instances & AnimationMixers when leaving worldmap view
       this.clearMarchEntries();
-      if (wasVisible && this.scene && this.renderer) {
+      // Auch beim Start, wenn die Karte noch nie offen war: init() legt die Fläche schon in voller Größe an
+      if (!this.surfaceReleased && this.scene && this.renderer) {
         releaseSceneTextures(this.scene);
         this.renderer.setSize(1, 1, false); // die Zeichenfläche selbst belegt auch Speicher
         this.surfaceReleased = true;
@@ -3728,6 +3729,7 @@ class WorldMap3DController implements WorldMap3DAPI {
 
   public resize(): void {
     if (!this.mountEl || !this.renderer || !this.camera) return;
+    if (this.surfaceReleased) return; // unsichtbar: setVisible(true) passt die Größe an
     const w = Math.max(1, this.mountEl.clientWidth || 380);
     const h = Math.max(1, this.mountEl.clientHeight || 600);
     if (w !== this.width || h !== this.height) {

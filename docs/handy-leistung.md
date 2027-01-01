@@ -90,3 +90,11 @@ Handys können einer Seite die 3D-Grafik entziehen, bei knappem Speicher oder im
 - `src/services/contextGuard.ts` sieht alle 1,5 Sekunden nach und baut die Zeichenfläche neu auf, wenn das Gerät sie nicht selbst zurückgibt. Nach drei Fehlversuchen kommt ein Hinweis mit „Neu laden“.
 - Jeder Fall geht als Meldung `gpu` an den Server, mit den letzten Schritten.
 - Geprüft am PC mit absichtlich entzogener Grafik. Nicht geprüft: ein echtes iPhone, und warum es die Grafik entzieht.
+
+## Unsichtbare Weltkarte im Dorf (01.01.2027, Patch 0.38.2)
+
+Anlass: Ein iPhone startete das Spiel neu, kurz nachdem das Profilfenster geschlossen wurde. Die Weltkarte war seit dem Start nicht offen.
+
+- Die Karte legte ihre Zeichenfläche beim Start in voller Größe an und gab sie erst nach dem ersten Besuch frei. Änderte sich im Dorf die Fenstergröße, holte sie sich die Fläche zurück. Beides ist behoben (`setVisible` und `resize` in `src/worldmap3d.ts`).
+- Das Profil selbst räumt nach dem Schließen auf. Offen kostet es rund 26 MB zusätzlich (eigene 3D-Ansicht), der Reiter Skins rund 16 MB für Bilder.
+- Nicht bewiesen: dass der Speicher die Ursache dieses Neustarts war. Nicht geprüft: ein echtes iPhone.

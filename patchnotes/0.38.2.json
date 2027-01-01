@@ -1,0 +1,9 @@
+{
+  "version": "0.38.2",
+  "kind": "hotfix",
+  "date": "2027-01-01",
+  "title": "Weniger Speicher im Dorf",
+  "points": [
+    "Im Dorf und im Profil braucht das Spiel auf Handys weniger Speicher. Das kann Neustarts beim Spielen seltener machen."
+  ]
+}
