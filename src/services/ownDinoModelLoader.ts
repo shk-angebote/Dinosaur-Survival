@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { cloneRigged, releaseRig } from './sharedSkeleton';
 
 /**
  * Selbst gebaute Dino-Modelle (Blender-Quellen in art/<name>/, Bewegungen "Idle" und "Run").
@@ -74,7 +74,7 @@ export function createOwnDinoInstance(template: OwnDinoTemplate): {
   group: THREE.Group;
   mixer: THREE.AnimationMixer | null;
 } {
-  const model = SkeletonUtils.clone(template.scene) as THREE.Group;
+  const model = cloneRigged(template.scene);
   model.scale.setScalar(template.baseScale);
   model.position.copy(template.offset);
 
@@ -93,5 +93,6 @@ export function createOwnDinoInstance(template: OwnDinoTemplate): {
 export function releaseOwnDinoInstance(mixer: THREE.AnimationMixer | null): void {
   if (!mixer) return;
   mixer.stopAllAction();
+  releaseRig(mixer.getRoot() as THREE.Object3D);
   mixer.uncacheRoot(mixer.getRoot());
 }

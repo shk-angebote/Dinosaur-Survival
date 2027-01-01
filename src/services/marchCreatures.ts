@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { cloneRigged, releaseRig } from './sharedSkeleton';
 
 interface Spot {
   x: number;
@@ -129,7 +129,7 @@ export function buildMarchCreature(
   const mixers: THREE.AnimationMixer[] = [];
 
   const bodies = spec.spots.map((spot, i) => {
-    const body = SkeletonUtils.clone(template.scene);
+    const body = cloneRigged(template.scene);
     body.scale.setScalar(spec.scale * spot.size);
     body.position.set(spot.x, spot.y, spot.z);
     // Flügel und Beine ragen über die Startmaße hinaus, sonst verschwinden Figuren am Bildrand zu früh
@@ -165,6 +165,7 @@ export function buildMarchCreature(
         mixer.stopAllAction();
         mixer.uncacheRoot(mixer.getRoot());
       }
+      bodies.forEach(releaseRig);
       shadowGeo.dispose(); // Modell und Schattenfarbe sind geteilt und bleiben
     }
   };

@@ -3769,6 +3769,12 @@ class WorldMap3DController implements WorldMap3DAPI {
     this.frameId = requestAnimationFrame(() => this.tick());
   }
 
+  /** Auf dem Bildschirm oder knapp daneben? Dinos anderswo auf der Karte müssen sich nicht bewegen. */
+  private isNearScreen(position: THREE.Vector3): boolean {
+    const p = _vec3.copy(position).project(this.camera!);
+    return Math.abs(p.x) < 1.4 && Math.abs(p.y) < 1.4 && p.z < 1;
+  }
+
   private tick(): void {
     if (!this.visible || !this.renderer || !this.scene || !this.camera) return;
     const now = performance.now();
@@ -3874,7 +3880,7 @@ class WorldMap3DController implements WorldMap3DAPI {
 
     // Gentle living animation on wild dinosaurs (GLB mixer or procedural sway)
     for (const d of this.dinoEntries.values()) {
-      if (!d.root.visible) continue;
+      if (!d.root.visible || !this.isNearScreen(d.root.position)) continue;
       if (d.renderMode === 'own_glb') {
         d.mixer?.update(dt);
       } else {

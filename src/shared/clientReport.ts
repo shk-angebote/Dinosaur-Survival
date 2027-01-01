@@ -20,6 +20,8 @@ export interface RunRecord {
   trail: string[];
   /** Spielversion dieses Laufs, fehlt bei Läufen vor 0.38.3. */
   version?: string;
+  /** Letztes Lebenszeichen: Sekunden seit dem Start und einige Messwerte. Zeigt, wann und in welchem Zustand es passierte. */
+  alive?: string;
 }
 
 /**
@@ -29,5 +31,6 @@ export interface RunRecord {
 export function reportsFromLastRun(last: RunRecord | null): ClientReport[] {
   if (!last || last.state !== 'visible') return [];
   const trail = Array.isArray(last.trail) ? last.trail.slice(-TRAIL_MAX) : [];
-  return [{ kind: 'crash', trail, ...(last.version ? { note: `v${last.version}` } : {}) }];
+  const note = [last.version && `v${last.version}`, last.alive].filter(Boolean).join(' · ');
+  return [{ kind: 'crash', trail, ...(note ? { note } : {}) }];
 }

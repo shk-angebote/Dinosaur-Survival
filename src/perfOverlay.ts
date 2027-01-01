@@ -102,7 +102,19 @@ function start(): void {
   }, 500);
 }
 
-/** Meldet einen 3D-Renderer an. Tut nichts, solange die Anzeige aus ist. */
+/** Kurzfassung der Ansicht, die gerade zeichnet, für die Absturzmeldung. `seen` merkt sich die Bildzähler zwischen zwei Aufrufen. */
+export function activeViewLine(seen: Map<string, number>, seconds: number): string {
+  let line = '';
+  for (const [name, r] of renderers) {
+    const s = sample(name, r);
+    const frames = s.frame - (seen.get(name) ?? s.frame);
+    seen.set(name, s.frame);
+    if (frames > 0) line = `${name} ${Math.round(frames / seconds)}fps ${s.calls}c ${s.textures}tex ${s.geometries}geo`;
+  }
+  return line;
+}
+
+/** Meldet einen 3D-Renderer an. Die Anzeige startet nur, wenn sie eingeschaltet ist. */
 export function registerPerfRenderer(name: string, renderer: WebGLRenderer): void {
   if (typeof window === 'undefined') return;
   let stored: string | null = null;
@@ -119,7 +131,6 @@ export function registerPerfRenderer(name: string, renderer: WebGLRenderer): voi
       /* egal */
     }
   }
-  if (!on) return;
   renderers.set(name, renderer);
-  start();
+  if (on) start();
 }

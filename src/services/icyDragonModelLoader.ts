@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { cloneRigged, releaseRig } from './sharedSkeleton';
 
 /** Die Nummer hinten hochzählen, wenn sich die Datei ändert: Handys behalten sonst die alte Fassung. */
 export const ICY_DRAGON_CANDIDATE_SOURCES: readonly { url: string; resourcePath: string }[] = [
@@ -455,7 +456,7 @@ export function createIcyDragonModelInstance(
 ): IcyDragonModelCloneResult {
   let cloned: THREE.Group;
   try {
-    cloned = SkeletonUtils.clone(template.scene) as THREE.Group;
+    cloned = cloneRigged(template.scene);
   } catch {
     cloned = template.scene.clone(true);
   }
@@ -521,6 +522,7 @@ export function releaseIcyDragonModelInstance(
   try {
     if (!mixer) return;
     mixer.stopAllAction();
+    releaseRig(mixer.getRoot() as THREE.Object3D);
     mixer.uncacheRoot(mixer.getRoot());
   } catch {
     // Ignore cleanup errors on already-released mixers

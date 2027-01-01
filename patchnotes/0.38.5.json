@@ -1,0 +1,10 @@
+{
+  "version": "0.38.5",
+  "kind": "hotfix",
+  "date": "2027-01-01",
+  "title": "Weltkarte schont das Handy",
+  "points": [
+    "Die Weltkarte zeichnet nur noch neu, was sich wirklich geändert hat. Das entlastet vor allem Handys, auf denen das Spiel beim Losschicken von Trupps neu gestartet ist.",
+    "Dinos bewegen sich nur noch dort, wo ihr gerade hinschaut, und brauchen weniger Grafikleistung."
+  ]
+}

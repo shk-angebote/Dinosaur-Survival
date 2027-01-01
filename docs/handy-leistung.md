@@ -108,3 +108,20 @@ Anlass: fünf Neustarts eines iPhones auf oder kurz nach der Weltkarte (01:52 bi
 - Der 3D-Speicher war dabei unauffällig: 161 MB vor und nach dem Losschicken. Auch Heldenbilder waren im Entsenden-Fenster nicht geladen.
 - Nicht bewiesen: dass die Linie die Ursache der Neustarts war. Dafür müsste man es auf einem iPhone messen.
 - Absturzmeldungen nennen ab jetzt im Feld `note` die Spielversion, in der es passiert ist (kommt beim Build aus `patchnotes/`).
+
+## Dauerlast der Weltkarte (01.01.2027, Patch 0.38.5)
+
+Anlass: Auch mit 0.38.3 startete ein iPhone auf der Weltkarte neu (13:05 Uhr). Der Speicherstand war mit rund 165 MB unauffällig, darum wurde diesmal gemessen, was laufend neu erzeugt wird. Gemessen am PC im Handyformat (390 × 844), Karte offen, ohne Eingaben:
+
+| Messwert | vorher | nachher |
+|---|---|---|
+| Neu gebaute Elemente der Namensschilder je Sekunde | rund 1.700 | praktisch 0 |
+| Neu gebaute Elemente der kleinen Karte je Sekunde | rund 230 | praktisch 0 |
+| Skelett-Uploads an die Grafik je Bild | 77 (bei 5 Dinos im Bild) | 9 |
+| Bilder im Grafikspeicher der Karte (Anzahl) | 80 | 20 |
+
+- Alle Schilder wurden jede Sekunde weggeworfen und neu gebaut, jedes mit eigener Grafikebene. `patchButtons` und `patchSvg` (`src/game/patchList.ts`) tauschen nur noch geänderte Einträge aus, auch bei den Marschlinien.
+- `SkeletonUtils.clone` gibt jedem Körperteil ein eigenes Skelett. Bewegliche Figuren auf der Karte immer mit `cloneRigged` kopieren und mit `releaseRig` freigeben (`src/services/sharedSkeleton.ts`), vorher blieben die Skelette im Grafikspeicher liegen.
+- Dinos außerhalb des Bildschirms bewegen sich nicht mehr.
+- Absturzmeldungen nennen im Feld `note` jetzt auch das letzte Lebenszeichen (alle 3 Sekunden): Sekunden seit dem Start, offene Ansicht, Bilder je Sekunde, Zeichenaufrufe, Texturen, Formen und Zahl der Seitenelemente.
+- Nicht bewiesen: dass diese Last die Ursache der Neustarts war. Nicht geprüft: ein echtes iPhone.

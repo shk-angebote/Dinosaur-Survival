@@ -23,6 +23,12 @@ test('Absturz: letzter Lauf endete sichtbar und ohne Abschied', () => {
   assert.deepEqual(reportsFromLastRun(null), []);
 });
 
+test('Absturzmeldung nennt Version und letztes Lebenszeichen', () => {
+  const run = { startedAt: 1, state: 'visible' as const, trail: [], version: '0.38.5', alive: 'lebte bis 93s' };
+  assert.equal(reportsFromLastRun(run)[0].note, 'v0.38.5 · lebte bis 93s');
+  assert.equal(reportsFromLastRun({ ...run, version: undefined })[0].note, 'lebte bis 93s');
+});
+
 test('Server nimmt nur bekannte, gekürzte Angaben an', () => {
   assert.equal(sanitizeClientReport(null), null);
   assert.equal(sanitizeClientReport({ kind: 'irgendwas' }), null);

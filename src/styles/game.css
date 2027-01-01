@@ -1304,7 +1304,7 @@
         stroke-width: 3;
         stroke-linecap: round;
         stroke-dasharray: 8 6;
-        animation: marchDashFlow 1.1s linear infinite;
+        animation: marchDashFlow 1.1s steps(14) infinite; /* rund 13 statt 60 Bilder je Sekunde, schont Handys */
       }
 
       .wm-march-line.out {

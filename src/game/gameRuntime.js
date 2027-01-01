@@ -273,6 +273,7 @@ import heroKragImg from '../assets/images/hero_krag_portrait_1795960814573.jpg';
 import { currentMission } from '../shared/missionRules';
 import { huntWarningHtml } from './huntWarning';
 import { clipToScreen } from './screenLine';
+import { patchButtons, patchSvg } from './patchList';
 import { COMPANION_ITEM_NAMES, FIRE_CHUNK_SUPPLY, companionAttackPct, companionLossFactor, companionsPower, withCompanionCapacity, withCompanionSpeed } from '../shared/companionRules';
 import { companionReport } from '../shared/companionReport';
 import { connectRallyAuto, rallyAutoChanged } from './rallyAutoStore';
@@ -16972,7 +16973,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, sideColor, remSec);
             }
           }
-          svgEl.innerHTML = svgHtml;
+          patchSvg(svgEl, svgHtml);
           if (anyMoving && activeTab === 'worldmap') {
             ensureWorldMarchAnimLoop();
           }
@@ -18699,7 +18700,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               </button>
             `;
           }
-          markersEl.innerHTML = markersHtml;
+          patchButtons(markersEl, markersHtml);
 
           // 2. Interaktive quadratische 1:1 Minimap (1200×1200 -> 120×120)
           const miniSvg = document.getElementById('wmMinimapSvg');
@@ -18779,7 +18780,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
           miniHtml += `<circle cx="${(home.wx * mScale).toFixed(1)}" cy="${(home.wy * mScale).toFixed(1)}" r="3.4" fill="#4ade80" stroke="#052e16" stroke-width="1" />`;
           miniHtml += `<rect id="wmMiniViewportRect" x="0" y="0" width="24" height="24" fill="rgba(245,239,230,0.1)" stroke="#f5efe6" stroke-width="1.2" rx="1.5" />`;
-          miniSvg.innerHTML = miniHtml;
+          // Ändert sich nur bei Bewegung auf der Karte, das Rechteck für den Ausschnitt setzt applyWorldCamera
+          if (miniSvg.shownHtml !== miniHtml) {
+            miniSvg.innerHTML = miniHtml;
+            miniSvg.shownHtml = miniHtml;
+          }
 
           // 3. Kamera anwenden (zeichnet Canvas, projiziert Marker, Marsch-SVG & Minimap-Rechteck)
           if (!worldCam.initialized && vp.clientWidth > 0) {

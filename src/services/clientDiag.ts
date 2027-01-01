@@ -2,6 +2,7 @@
  * Merkt sich die letzten Schritte auf dem Gerät. Stürzt die Seite ab, geht die Spur beim nächsten Start an den Server.
  * Gespeichert werden nur Kennzeichen von Knöpfen und technische Ereignisse, keine Texte oder Namen.
  */
+import { activeViewLine } from '../perfOverlay';
 import { TRAIL_MAX, reportsFromLastRun, type ClientReport, type RunRecord } from '../shared/clientReport';
 
 /** Setzt der Build ein (vite.config.ts): neueste Version aus patchnotes/. */
@@ -10,6 +11,8 @@ declare const __GAME_VERSION__: string | undefined;
 const RUN_KEY = 'ashvale_diag_run';
 const PENDING_KEY = 'ashvale_diag_pending';
 const PENDING_MAX = 5;
+/** So oft wird das Lebenszeichen für eine spätere Absturzmeldung erneuert. */
+const ALIVE_EVERY_S = 3;
 
 function read<T>(key: string): T | null {
   try {
@@ -86,6 +89,13 @@ export function startClientDiag(): void {
   run.trail = [];
   run.version = typeof __GAME_VERSION__ === 'string' ? __GAME_VERSION__ : undefined;
   write(RUN_KEY, run);
+
+  const frames = new Map<string, number>();
+  window.setInterval(() => {
+    if (run.state !== 'visible') return;
+    run.alive = `lebte bis ${Math.round(performance.now() / 1000)}s · ${activeViewLine(frames, ALIVE_EVERY_S)} · ${document.getElementsByTagName('*').length} Elemente`;
+    write(RUN_KEY, run);
+  }, ALIVE_EVERY_S * 1000);
 
   const setState = (state: RunRecord['state']) => {
     run.state = state;
