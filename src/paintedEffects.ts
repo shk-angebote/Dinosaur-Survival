@@ -22,6 +22,14 @@ export interface PaintedCrop {
   height: number;
 }
 
+/** Wo das Gemälde den Boden berührt, als Anteil der Bildhöhe von oben: Mitte der Grundfläche und Drehpunkt knapp unter der vorderen Spitze. */
+export const PAINTED_GROUND = { center: 0.64, pivot: 0.93 };
+
+/** So weit muss der Drehpunkt nach vorn, damit die Mitte der Grundfläche auf der Feldmitte liegt (`pitch` = Blickwinkel der Kamera). */
+export function paintedGroundShift(planeHeight: number, pitch: number): number {
+  return ((PAINTED_GROUND.pivot - PAINTED_GROUND.center) * planeHeight) / Math.sin(pitch);
+}
+
 export const LAVA_CITADEL_CROP: PaintedCrop = { x: 40, y: 170, width: 1520, height: 1350 };
 
 export const LAVA_CITADEL_EFFECTS: PaintedEffects = {

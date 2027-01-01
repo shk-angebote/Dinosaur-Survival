@@ -9,7 +9,8 @@ import { ROULETTE, emptyRoulette, type RouletteState } from '../src/shared/roule
 import { obsidianAuraPct, wornSkins } from '../src/shared/skinRules.ts';
 import { getTroopTrainingDurationSec } from '../src/shared/troopRules.ts';
 import { calcHealing } from '../src/shared/healRules.ts';
-import { recolorObsidian } from '../src/obsidianAura.ts';
+import { auraWave, recolorObsidian } from '../src/obsidianAura.ts';
+import { PAINTED_GROUND, paintedGroundShift } from '../src/paintedEffects.ts';
 import { buildPreviewPayload } from '../src/shared/worldPreview.ts';
 import { MARCH_SKINS, SETTLEMENT_SKINS, normalizeMarchSkinId, normalizeSettlementSkinId } from '../src/shared/settlementSkins.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
@@ -56,14 +57,16 @@ test('Marschskin: einmal kaufen, dann frei wechseln', () => {
   assert.equal(run(l, 'skin_select', 'lava_citadel').code, 'invalid_offer');
 });
 
-test('Umkreis: 10 Felder, auch das eigene Dorf, mehrere Ringe zählen nicht mehrfach', () => {
+test('Umkreis: Viereck mit 10 Feldern nach jeder Seite, auch das eigene Dorf, mehrere zählen nicht mehrfach', () => {
   const v = (tileX: number, tileY: number, skin?: 'obsidian_volcano') => ({ tileX, tileY, skin });
   const ring = v(100, 100, 'obsidian_volcano');
   assert.equal(obsidianAuraPct(ring, [ring]), 5);
   assert.equal(obsidianAuraPct(v(110, 100), [ring]), 5);
   assert.equal(obsidianAuraPct(v(106, 108), [ring]), 5);
   assert.equal(obsidianAuraPct(v(111, 100), [ring]), 0);
-  assert.equal(obsidianAuraPct(v(108, 108), [ring]), 0);
+  assert.equal(obsidianAuraPct(v(110, 90), [ring]), 5); // Ecke
+  assert.equal(obsidianAuraPct(v(110, 111), [ring]), 0);
+  assert.equal(obsidianAuraPct(v(89, 100), [ring]), 0);
   assert.equal(obsidianAuraPct(v(101, 100), [ring, v(102, 100, 'obsidian_volcano')]), 5);
   assert.equal(obsidianAuraPct(v(101, 100), [v(100, 100)]), 0);
 });
@@ -91,6 +94,20 @@ test('Beide Skins sind wählbar und in der Kartenvorschau zu sehen', () => {
   } as any, null, 500);
   assert.deepEqual(p.settlements.map((s) => [s.skinId, s.aura]), [['obsidian_volcano', true], [undefined, false]]);
   assert.equal(p.marches![0].marchSkinId, 'ruler_march');
+});
+
+test('Lavawelle: startet am Dorf, erreicht den Rand, das Viereck bleibt, dann kommt die nächste', () => {
+  assert.deepEqual(auraWave(0), { front: 0, area: 0 });
+  assert.deepEqual(auraWave(1.5), { front: 1, area: 1 });
+  const next = auraWave(4.6);
+  assert.ok(next.front < 0.1 && next.area === 1);
+});
+
+test('Gemalte Festung steht mit der Mitte ihrer Grundfläche auf dem Feld', () => {
+  const pitch = Math.atan2(1.08, 0.94);
+  // Von der Kamera aus liegt die Mitte der Grundfläche so weit über dem Drehpunkt, wie dieser nach vorn geschoben ist
+  assert.ok(Math.abs(paintedGroundShift(6.8, pitch) * Math.sin(pitch) - (PAINTED_GROUND.pivot - PAINTED_GROUND.center) * 6.8) < 1e-9);
+  assert.ok(paintedGroundShift(6.8, pitch) > 2);
 });
 
 test('Umfärben: Stein wird violett, Lava bleibt glühend, Durchsichtiges bleibt', () => {

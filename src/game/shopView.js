@@ -178,7 +178,7 @@ function rouletteHTML(ctx) {
     <div class="shop-week"><span>Neue Waren in</span><strong class="mono" id="shopRulerClock">${shopClock(rulerShopEndsAt(ctx.now) - ctx.now)}</strong></div>
     <div class="shop-wares">${goods.join('')}</div>
     ${skinRow('obsidian', 'Siedlungsskin Obsidianvulkan', `${s.fragments} von ${ROULETTE.fragments} Fragmenten`, s.fragments / ROULETTE.fragments, ownsObsidianVolcano(s) && wearButton(s.wearsVolcano, 'obsidian_volcano', 'settlement_off', ctx.busy))}
-    <p class="shop-note">Der Obsidianvulkan hilft allen Siedlungen im Umkreis von ${OBSIDIAN_AURA.radius} Feldern: Ausbildung, Heilung und Marsch ${OBSIDIAN_AURA.pct} % schneller. Mehrere Ringe zählen nicht mehrfach.</p>
+    <p class="shop-note">Der Obsidianvulkan hilft allen Siedlungen im Umkreis von ${OBSIDIAN_AURA.radius} Feldern: Ausbildung, Heilung und Marsch ${OBSIDIAN_AURA.pct} % schneller. Mehrere Obsidianvulkane zählen nicht mehrfach.</p>
     ${skinRow('ruler', 'Obsidian-Tyrann des Herrschers', s.ownsMarch ? 'Marschskin freigeschaltet' : `${ctx.fmtInt(ROULETTE.marchSkin)} Herrscherpunkte`, s.ownsMarch ? 1 : s.points / ROULETTE.marchSkin, s.ownsMarch ? wearButton(s.wearsMarch, 'ruler_march', 'march_off', ctx.busy) : skinButton('data-ruler-skin-buy="1"', 'Kaufen', ctx.busy))}`;
 }
 

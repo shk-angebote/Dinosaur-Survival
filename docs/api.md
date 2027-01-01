@@ -493,7 +493,7 @@ Alle Zahlen stehen in `src/shared/rouletteRules.ts`, die Befehle in `src/server/
 - `ruler_skin_buy`: Marschskin des Herrschers für 10.000 Herrscherpunkte, nur einmal. Codes: `owned`, `ruler_points`.
 - `skin_select`: `targetId` = `obsidian_volcano`, `settlement_off`, `ruler_march` oder `march_off`. Der Obsidianvulkan gehört einem ab 200 Fragmenten. Codes: `skin_locked`, `invalid_offer`. Beide Befehle gehen auch bei `ROULETTE=off` und unter VIP 10.
 - Im Buch stehen dafür `ownsMarch`, `wearsVolcano` und `wearsMarch`. Die Siedlung auf der Karte (`WorldSettlementDTO`) trägt `skin` und `marchSkin`, beides füllt nur der Server.
-- **Umkreis des Obsidianvulkans** (`src/shared/skinRules.ts`): Alle Siedlungen bis 10 Felder Abstand, auch die eigene und fremde, bekommen 5 % Tempo für Ausbildung, Heilung und Märsche. Der Wert wird zu den anderen Tempo-Boni addiert und zählt nie mehrfach. Es gilt der Stand beim Start; laufende Aufträge ändern sich nicht. Trägt der Feuerfürst seine Lava-Zitadelle, sieht man diese, der Vorteil bleibt.
+- **Umkreis des Obsidianvulkans** (`src/shared/skinRules.ts`): Alle Siedlungen in einem Viereck von 10 Feldern nach jeder Seite (von Dorfmitte zu Dorfmitte), auch die eigene und fremde, bekommen 5 % Tempo für Ausbildung, Heilung und Märsche. Der Wert wird zu den anderen Tempo-Boni addiert und zählt nie mehrfach. Es gilt der Stand beim Start; laufende Aufträge ändern sich nicht. Trägt der Feuerfürst seine Lava-Zitadelle, sieht man diese, der Vorteil bleibt.
 - Das Aussehen beider Skins ist vorläufig: die umgefärbte Lava-Zitadelle (`src/obsidianAura.ts`) und der Boss-T-Rex.
 
 ### Beitrittsanfragen und Mindestvoraussetzungen

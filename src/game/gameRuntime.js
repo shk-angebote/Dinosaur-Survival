@@ -19211,6 +19211,21 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }, 60);
         }
 
+        /**
+         * Siedlung angetippt: Trägt sie den Obsidianvulkan, läuft zuerst die Lavawelle los und das Fenster kommt
+         * kurz danach, sonst würde es die Welle verdecken. `id` = 'home', Spieler-Kennung oder null (Welle aus).
+         */
+        let auraOpenTimer = 0;
+        function tapSettlement(id, open) {
+          clearTimeout(auraOpenTimer);
+          const fresh = isWorldMap3DReady() && window.WorldMap3D.selectAura(id);
+          if (!open) return;
+          if (!fresh) open();
+          else auraOpenTimer = setTimeout(() => {
+            if (activeTab === 'worldmap') open();
+          }, 1300);
+        }
+
         function openOwnSettlementSheet() {
           openSheet = { type: 'ownSettlement', id: 'home' };
           document.getElementById('detailBackdrop')?.classList.add('open');
@@ -25276,7 +25291,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               if (!wasMoved && !e.target.closest('#wmPreviewBar') && !e.target.closest('.wm-top-bar') && isWorldMap3DReady()) {
                 const rect = wmViewport.getBoundingClientRect();
                 const pick = window.WorldMap3D.pickEntityAt(e.clientX - rect.left, e.clientY - rect.top);
-                if (pick && pick.kind === 'player') showPreviewPlayerCard(String(pick.id));
+                if (pick && pick.kind === 'player') tapSettlement(String(pick.id), () => showPreviewPlayerCard(String(pick.id)));
+                else tapSettlement(null);
               }
               return;
             }
@@ -25316,6 +25332,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               const pick = isWorldMap3DReady()
                 ? window.WorldMap3D.pickEntityAt(e.clientX - rect.left, e.clientY - rect.top)
                 : null;
+              if (!pick || (pick.kind !== 'home' && pick.kind !== 'player')) tapSettlement(null);
               if (pick) {
                 clearEmptyTileSelection();
                 SoundFX.play('tap');
@@ -25327,7 +25344,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   openCaveSheet(pick.id);
                 } else if (pick.kind === 'home') {
                   clearWorldNodePreview();
-                  openOwnSettlementSheet();
+                  tapSettlement('home', openOwnSettlementSheet);
                 } else if (pick.kind === 'player') {
                   clearWorldNodePreview();
                   const pl = (mpWorld.settlements || []).find((s) => String(s.uid) === String(pick.id));
@@ -25339,7 +25356,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       ownUid: mpWorld.session?.uid || null
                     });
                     if (resolved && typeof hooks.onSelectPlayerSettlement === 'function') {
-                      hooks.onSelectPlayerSettlement(resolved);
+                      tapSettlement(String(pl.uid), () => hooks.onSelectPlayerSettlement(resolved));
                     } else {
                       showToast(`${pl.tribeName} · Signalfeuer St. ${pl.bonfireLevel} · Macht ${pl.power} · Grid [${pl.tileX}, ${pl.tileY}]`, 'info');
                     }
@@ -25405,7 +25422,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const homeBtn = e.target.closest('[data-wm-home]');
             if (homeBtn) {
               SoundFX.play('tap');
-              openOwnSettlementSheet();
+              tapSettlement('home', openOwnSettlementSheet);
               return;
             }
             const aliNodeBtn = e.target.closest('[data-wm-ali-node]');
@@ -25438,7 +25455,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   ownUid: mpWorld.session?.uid || null
                 });
                 if (resolved && typeof hooks.onSelectPlayerSettlement === 'function') {
-                  hooks.onSelectPlayerSettlement(resolved);
+                  tapSettlement(String(pl.uid), () => hooks.onSelectPlayerSettlement(resolved));
                 } else {
                   showToast(`${pl.tribeName} · Signalfeuer St. ${pl.bonfireLevel} · Macht ${pl.power} · Grid [${pl.tileX}, ${pl.tileY}]`, 'info');
                 }

@@ -9,8 +9,8 @@ import {
   isMarchCreatureId,
   loadMarchCreature
 } from './services/marchCreatures';
-import { OBSIDIAN_MARK, animateObsidianAura, buildObsidianAura, loadObsidianTexture } from './obsidianAura';
-import { createPaintedEffects, showPaintedColors, skinEffects } from './paintedEffects';
+import { OBSIDIAN_MARK, animateObsidianAura, buildObsidianAura, loadObsidianTexture, type ObsidianAura } from './obsidianAura';
+import { PAINTED_GROUND, createPaintedEffects, paintedGroundShift, showPaintedColors, skinEffects } from './paintedEffects';
 import { registerPerfRenderer } from './perfOverlay';
 import { type NestArt, NEST_ART_URL, createNestArtFactory, createPaintedArtFactory } from './worldNestArt';
 import { VILLAGE_ART_SPEC, VILLAGE_ART_URL } from './worldVillageArt';
@@ -81,7 +81,7 @@ export interface WorldMapSettlementItem {
   skinId?: string;
   /** Feuerwall um die Siedlung bis (Serverzeit, ms). */
   shieldUntil?: number;
-  /** Ring des Obsidianvulkans zeigen. */
+  /** Trägt den Obsidianvulkan: Lavawelle beim Antippen. */
   aura?: boolean;
 }
 
@@ -212,6 +212,8 @@ export interface WorldMap3DAPI {
   unprojectScreen: (sx: number, sy: number) => { wx: number; wy: number };
   pickEntityAt: (sx: number, sy: number) => WorldMapPickResult | null;
   getIsoYScale: () => number;
+  /** Lavawelle um eine angetippte Siedlung mit Obsidianvulkan ('home' oder Spieler-Kennung), null = aus. Wahr, wenn sie gerade neu startet. */
+  selectAura: (id: string | null) => boolean;
 }
 
 declare global {
@@ -689,6 +691,11 @@ function buildSkinnedSettlementModel(
   // 3. Bottom-anchored 2.5D pivot group (exact foundation origin at local (0, 0, 0) — rock-solid on zoom/pan)
   const skinPivot = new THREE.Group();
   skinPivot.position.set(0, 0.05, 0.1);
+  // Gemalte Festung: Mitte der Grundfläche auf die Feldmitte, dazu ein Stück zur Kamera, damit Bodenwellen sie nicht abschneiden
+  if (skinEffects(skinId)) {
+    skinPivot.position.z += paintedGroundShift(planeHeight, camPitch);
+    skinPivot.position.addScaledVector(FIXED_CAM_DIR, 0.8);
+  }
   g.add(skinPivot);
 
   // Subtle dark edge-depth silhouette behind the main sprite for refined 2.5D thickness
@@ -732,7 +739,7 @@ function buildSkinnedSettlementModel(
   const painted = skinEffects(skinId);
   if (painted) {
     const { crop } = painted;
-    const effects = createPaintedEffects(painted.effects, crop.x + crop.width / 2, crop.y + crop.height * 0.93, planeHeight / crop.height);
+    const effects = createPaintedEffects(painted.effects, crop.x + crop.width / 2, crop.y + crop.height * PAINTED_GROUND.pivot, planeHeight / crop.height);
     skinMesh.add(effects.group);
     showPaintedColors(skinMat);
     skinPivot.userData.paintedEffects = effects;
@@ -1994,8 +2001,11 @@ class WorldMap3DController implements WorldMap3DAPI {
   private volcanoBannerMat: THREE.MeshStandardMaterial | null = null;
   private volcanoRingMat: THREE.MeshBasicMaterial | null = null;
   private volcanoShieldDome: THREE.Mesh | null = null;
-  /** Ringe der Obsidianvulkane. Eigene Objekte, weil Siedlungen beim Zoomen ihre Größe ändern, der Umkreis aber nicht. */
-  private readonly auraRings = new Map<string, THREE.Group>();
+  /** Siedlungen mit Obsidianvulkan und die eine, die gerade angetippt ist. */
+  private readonly auraVillages = new Map<string, { x: number; z: number }>();
+  private aura: ObsidianAura | null = null;
+  private auraId: string | null = null;
+  private auraStart = 0;
   private volcanoBattleBeam: THREE.Mesh | null = null;
   private volcanoHitMesh: THREE.Mesh | null = null;
   private caveHitMeshes: THREE.Mesh[] = [];
@@ -3090,6 +3100,7 @@ class WorldMap3DController implements WorldMap3DAPI {
 
     // 1. Sync settlements (own + multiplayer) — rebuilds 3D Signalfeuer & village miniature whenever 5-level epicTier or active skin changes
     const activeSettleKeys = new Set<string>();
+    this.auraVillages.clear();
     for (const s of payload.settlements) {
       const key = s.isOwn ? 'home' : `pl:${s.id}`;
       // Testfeld (?dorftest=1): die eigene Siedlung zeigt auch auf der Karte die gewählte Stufe
@@ -3186,23 +3197,9 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
       entry.shieldUntil = Number(s.shieldUntil) || 0;
       entry.root.position.set(s.wx - HALF_WORLD, 0, s.wy - HALF_WORLD);
-      let ring = this.auraRings.get(key);
-      if (s.aura && !ring) {
-        ring = buildObsidianAura();
-        scene.add(ring);
-        this.auraRings.set(key, ring);
-      }
-      if (ring) {
-        ring.visible = Boolean(s.aura);
-        ring.position.x = s.wx - HALF_WORLD;
-        ring.position.z = s.wy - HALF_WORLD;
-      }
+      if (s.aura) this.auraVillages.set(s.id, { x: s.wx - HALF_WORLD, z: s.wy - HALF_WORLD });
     }
-    for (const [key, ring] of this.auraRings) {
-      if (activeSettleKeys.has(key)) continue;
-      scene.remove(ring);
-      this.auraRings.delete(key);
-    }
+    this.placeAura();
     for (const [key, entry] of this.settlementEntries.entries()) {
       if (!activeSettleKeys.has(key)) {
         scene.remove(entry.root);
@@ -3667,6 +3664,29 @@ class WorldMap3DController implements WorldMap3DAPI {
     return { kind: ud.pickKind, id: String(ud.pickId) };
   }
 
+  public selectAura(id: string | null): boolean {
+    const next = id !== null && this.auraVillages.has(id) ? id : null;
+    const fresh = next !== null && next !== this.auraId;
+    this.auraId = next;
+    if (fresh) this.auraStart = performance.now() * 0.001;
+    this.placeAura();
+    return fresh;
+  }
+
+  private placeAura(): void {
+    const at = this.auraId === null ? undefined : this.auraVillages.get(this.auraId);
+    if (!at) {
+      this.auraId = null;
+      if (this.aura) this.aura.visible = false;
+      return;
+    }
+    if (!this.aura && this.scene) this.scene.add((this.aura = buildObsidianAura()));
+    if (!this.aura) return;
+    this.aura.visible = true;
+    this.aura.position.x = at.x;
+    this.aura.position.z = at.z;
+  }
+
   public focusCoordinates(wx: number, wy: number, zoom?: number): void {
     const clampedX = Math.max(0, Math.min(WORLD_GRID_COLS, Number(wx || 0)));
     const clampedY = Math.max(0, Math.min(WORLD_GRID_ROWS, Number(wy || 0)));
@@ -3754,7 +3774,7 @@ class WorldMap3DController implements WorldMap3DAPI {
     this.lastTime = now;
     const t = now * 0.001;
 
-    for (const ring of this.auraRings.values()) if (ring.visible) animateObsidianAura(ring, t);
+    if (this.aura?.visible) animateObsidianAura(this.aura, t - this.auraStart);
     // Flickering bonfire flames, higher-tier Signalfeuer crowns & calm 2.5D skin idle motion on settlements
     let idx = 0;
     for (const entry of this.settlementEntries.values()) {
@@ -3768,7 +3788,7 @@ class WorldMap3DController implements WorldMap3DAPI {
           ? buildFirewall(entry.model.width * 0.5 + 0.3, 1.45)
           : entry.art
           ? buildFirewall(2.7, 1.45)
-          : entry.skinPivot ? buildFirewall(2.05, 1.45) : buildFirewall(1.62 + entry.epicTier * 0.07);
+          : entry.skinPivot ? buildFirewall(skinEffects(entry.skinId) ? 3.95 : 2.05, 1.45) : buildFirewall(1.62 + entry.epicTier * 0.07);
         entry.root.add(entry.firewall);
       }
       if (entry.firewall) {

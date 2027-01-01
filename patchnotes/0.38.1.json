@@ -1,0 +1,11 @@
+{
+  "version": "0.38.1",
+  "kind": "hotfix",
+  "date": "2027-01-01",
+  "title": "Obsidianvulkan mit Lavawelle",
+  "points": [
+    "Obsidianvulkan und Lava-Zitadelle stehen auf der Weltkarte jetzt fest auf ihrem Feld und schweben nicht mehr darüber.",
+    "Der Umkreis des Obsidianvulkans ist jetzt ein Viereck: 10 Felder nach jeder Seite. Auch Siedlungen in den Ecken bekommen den Vorteil.",
+    "Der Umkreis ist nur noch zu sehen, wenn du die Siedlung antippst. Dann läuft eine Lavawelle vom Dorf bis an den Rand."
+  ]
+}

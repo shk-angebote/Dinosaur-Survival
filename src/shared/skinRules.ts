@@ -6,9 +6,9 @@
 import { ROULETTE, type RouletteState } from './rouletteRules.ts';
 
 export const OBSIDIAN_AURA = {
-  /** Umkreis in Feldern, gemessen von Dorf zu Dorf. */
+  /** Umkreis in Feldern von Dorfmitte zu Dorfmitte, als Viereck: nach jeder Seite so weit. */
   radius: 10,
-  /** Ausbildung, Heilung und Marsch so viel Prozent schneller. Mehrere Ringe zählen nicht mehrfach. */
+  /** Ausbildung, Heilung und Marsch so viel Prozent schneller. Mehrere Umkreise zählen nicht mehrfach. */
   pct: 5,
 } as const;
 
@@ -41,7 +41,7 @@ interface AuraVillage extends EarnedSkins { tileX: number; tileY: number }
 /** Vorteil in Prozent für ein Dorf an dieser Stelle (0 oder 5). Zählt auch für das eigene und für fremde Dörfer. */
 export function obsidianAuraPct(tile: { tileX: number; tileY: number }, villages: Iterable<AuraVillage>): number {
   for (const v of villages) {
-    if (v.skin === 'obsidian_volcano' && Math.hypot(v.tileX - tile.tileX, v.tileY - tile.tileY) <= OBSIDIAN_AURA.radius) return OBSIDIAN_AURA.pct;
+    if (v.skin === 'obsidian_volcano' && Math.max(Math.abs(v.tileX - tile.tileX), Math.abs(v.tileY - tile.tileY)) <= OBSIDIAN_AURA.radius) return OBSIDIAN_AURA.pct;
   }
   return 0;
 }
