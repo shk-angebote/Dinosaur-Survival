@@ -6,6 +6,7 @@
  * Gebäudestufen, Voraussetzungen, Bauschleifen, Kosten und Bauzeit. Fertige Ausbauten schließt der Server
  * nach Serverzeit ab, auch wenn der Spieler offline war.
  */
+import { RENAME_SAPPHIRES } from '../shared/renameRules.ts';
 import { researchBonus } from '../shared/researchTree.ts';
 import { SHIELD_ITEMS, SHIELD_WARNING, dropShieldForAttack, shieldRemainingMs } from '../shared/shieldRules.ts';
 import { ASH_ITEM, grantExpeditionAsh } from '../shared/volcanicAsh.ts';
@@ -1643,6 +1644,24 @@ function runEconomyCommand(
     const have = ledger.inventory?.teleportItem ?? 0;
     if (!ledger.inventory || have < 1) return reject(ledger, completed, nowMs, 'no_teleport', 'Kein Siedlungs-Teleport im Rucksack.');
     ledger.inventory.teleportItem = have - 1;
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
+  if (command.type === 'rename') {
+    // Name und `free` prüft der Server vorher (checkRename), hier geht es nur ums Bezahlen
+    if (command.payment === 'token') {
+      const have = ledger.inventory?.nameToken ?? 0;
+      if (!ledger.inventory || have < 1) return reject(ledger, completed, nowMs, 'no_item', 'Kein Namens-Token im Inventar vorhanden. Nutze stattdessen 500 Saphire.');
+      ledger.inventory.nameToken = have - 1;
+      return { ledger, response: snapshot(ledger, completed, nowMs) };
+    }
+    if (command.payment === 'sapphires') {
+      const have = ledger.sapphires ?? 0;
+      if (have < RENAME_SAPPHIRES) return reject(ledger, completed, nowMs, 'sapphires', 'Nicht genügend Saphire.');
+      ledger.sapphires = have - RENAME_SAPPHIRES;
+      return { ledger, response: { ...snapshot(ledger, completed, nowMs), sapphiresSpent: RENAME_SAPPHIRES } };
+    }
+    if (command.payment !== 'free') return reject(ledger, completed, nowMs, 'invalid_payment', 'Unbekannte Zahlungsart.');
     return { ledger, response: snapshot(ledger, completed, nowMs) };
   }
 

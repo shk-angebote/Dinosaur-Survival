@@ -36,7 +36,7 @@ interface PlayerProfileModalProps {
   onChangeDisplayName: (
     newName: string,
     paymentMethod: 'sapphires' | 'token'
-  ) => NeighborActionResult;
+  ) => Promise<NeighborActionResult>;
   onSelectSettlementSkin: (skinId: SettlementSkinId) => NeighborActionResult;
   onSelectMarchSkin: (skinId: MarchSkinId) => NeighborActionResult;
   onOpenSettings?: () => void;
@@ -66,6 +66,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   const [busy, setBusy] = useState(false);
   const [skinSubTab, setSkinSubTab] = useState<SkinSubTab>('settlement');
   const [nameDraft, setNameDraft] = useState<string>('');
+  const [renaming, setRenaming] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'token' | 'sapphires'>('token');
   const [copiedId, setCopiedId] = useState<boolean>(false);
   const [brokenSkinImages, setBrokenSkinImages] = useState<Record<string, boolean>>({});
@@ -219,9 +220,11 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   const canAffordSelected =
     paymentMethod === 'token' ? canAffordToken : canAffordSapphires;
 
-  const handleConfirmNameChange = (e: React.FormEvent) => {
+  const handleConfirmNameChange = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = onChangeDisplayName(trimmedDraft, paymentMethod);
+    if (renaming) return;
+    setRenaming(true);
+    const res = await onChangeDisplayName(trimmedDraft, paymentMethod).finally(() => setRenaming(false));
     setFeedback({ tone: res.ok ? 'ok' : 'err', text: res.message });
   };
 
@@ -477,7 +480,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
             <button
               type="submit"
               disabled={
-                trimmedDraft.length < 2 || isNameUnchanged || !canAffordSelected
+                renaming || trimmedDraft.length < 2 || isNameUnchanged || !canAffordSelected
               }
               className="w-full rounded-xl bg-gradient-to-r from-amber-600 via-orange-600 to-amber-600 px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-md hover:from-amber-500 hover:to-orange-500 disabled:opacity-40 disabled:pointer-events-none transition"
             >

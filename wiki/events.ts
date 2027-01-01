@@ -189,7 +189,7 @@ ${kit.notes([
     ])}
 <h2>${T`Boni für die Siegerseite`}</h2>
 <p>${T`Die Sieger bekommen bis zur nächsten Schlacht mehr Rohstoffe aus ihren Gebäuden und schnellere Märsche. Wie viel, hängt von den Soldaten und Helden ab, die im Vulkan saßen. Es zählt der beste Stand während der Schlacht. Mehr als ${VOLCANO_BUFF_CAPS.maxResourceProdPct} % Rohstoffe und ${VOLCANO_BUFF_CAPS.maxTroopSpeedPct} % Marschtempo sind nicht möglich.`}</p>
-${kit.table(T`Bonus durch Soldaten im Vulkan`, [T`Soldaten`, T`Rohstoffe`, T`Marschtempo`], VOLCANO_GARRISON_TIERS.filter((t) => t.tier > 0).map((t) => [`ab ${num(t.minTroops)}`, `+${t.resourceProdPct} %`, `+${t.troopSpeedPct} %`]))}
+${kit.table(T`Bonus durch Soldaten im Vulkan`, [T`Soldaten`, T`Rohstoffe`, T`Marschtempo`], VOLCANO_GARRISON_TIERS.filter((t) => t.tier > 0).map((t) => [T`ab ${num(t.minTroops)}`, `+${t.resourceProdPct} %`, `+${t.troopSpeedPct} %`]))}
 <p>${T`Dazu kommt ein kleiner Bonus je nach Truppenart. Mehr als ${num(top.minTroops)} Soldaten machen die Besatzung stärker, die Stufe steigt aber nicht weiter.`}</p>
 ${kit.table(T`Bonus durch Helden im Vulkan`, [T`Held`, T`Rohstoffe`, T`Marschtempo`], [
       ...VOLCANO_HERO_BUFF_PROFILES.map((h) => [link(`helden/${slug(HERO_NAMES[h.heroId])}`, esc(getHeroDisplayName({ id: h.heroId }))), h.resourceProdPct ? `+${h.resourceProdPct} %` : '–', h.troopSpeedPct ? `+${h.troopSpeedPct} %` : '–']),

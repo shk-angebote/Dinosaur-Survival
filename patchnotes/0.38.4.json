@@ -1,0 +1,13 @@
+{
+  "version": "0.38.4",
+  "kind": "hotfix",
+  "date": "2027-01-01",
+  "title": "Vulkan-Beute, Umbenennen und Anzeigen",
+  "points": [
+    "Die Beute aus gewonnenen Vulkan-Kämpfen kommt jetzt sicher an, auch nach einer Allianz-Rallye.",
+    "Den Anzeigenamen ändert ihr nur noch im Profil für 1 Namens-Token oder 500 Saphire. Wer noch den zugeteilten Namen trägt, kann ihn in den Einstellungen einmal kostenlos ändern.",
+    "Zahlen und Tage erscheinen in der Schreibweise der gewählten Sprache.",
+    "Keulenschwinger und Dinoreiter heißen jetzt überall gleich.",
+    "Im Fenster verbündeter Spieler steht nicht mehr „Fremde Stammes-Siedlung“."
+  ]
+}

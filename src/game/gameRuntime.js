@@ -63,6 +63,7 @@ import { escapeHtml as escapeHtmlMp } from './escapeHtml';
 import { createTapGuard, isDrag } from './tapGuard';
 import { isWelcomeDue } from './welcome';
 import { serverLockView } from './serverLockView';
+import { RENAME_SAPPHIRES, checkRename } from '../shared/renameRules.ts';
 import { ADMIN_GIFT_PREFIX } from '../shared/giftItems.ts';
 import { watchPortraits } from './portraitFallback';
 import { catchUpEconomy } from '../shared/economyCatchUp';
@@ -3030,6 +3031,18 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             });
         }
 
+        /** Name über den Server ändern. Bezahlt wird mit der Antwort, nie vorher. */
+        function renameOnServer(name, payment) {
+          if (!window.DinoMultiplayer) return Promise.resolve({ ok: false, backendUnavailable: true });
+          return window.DinoMultiplayer.renameTribe(name, payment, (resp) => {
+            if (payment === 'token') state.inventory.nameToken = Math.max(0, (state.inventory.nameToken || 0) - 1);
+            else state.sapphires = Math.max(0, getSapphireBalance() - (Number(resp.sapphiresSpent) || 0));
+            state.tribeName = window.DinoMultiplayer.getSession().tribeName;
+            saveState();
+            renderAll();
+          });
+        }
+
         function describeCommandError(resp) {
           if (resp && resp.backendUnavailable) return 'Server nicht erreichbar. Bitte erneut versuchen.';
           return (resp && resp.error) || 'Der Server hat die Aktion abgelehnt.';
@@ -3438,6 +3451,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               if (it && it.quantity > 0 && !isRouletteGift(it.id)) addInventoryItem(String(it.id), it.quantity, false);
             }
             state.redeemedGiftCodes = Array.from(new Set([...(state.redeemedGiftCodes || []), String(g.code)]));
+            any = true;
+            if (g.quiet) continue;
             addMailEntry({
               category: 'reward',
               title: g.title,
@@ -3455,7 +3470,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             });
             if (String(g.code).startsWith(ADMIN_GIFT_PREFIX) || String(g.code).startsWith('ERKUNDUNG-')) pendingNotices.push({ key: g.code, kind: 'fire', title: g.title, detail: g.summary, ms: 8000 });
             else showToast(`Geschenkcode „${g.code}“ erhalten! Beleg im Postfach (Tab „System“).`, 'ok');
-            any = true;
           }
           if (any) {
             SoundFX.play('complete');
@@ -9133,9 +9147,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   const casNote = cas ? formatCasualtyNote(cas) : '';
 
                   if (resp.loot) {
-                    // Der Server hat die Beute schon gebucht (reason false = keine eigene Meldung)
-                    for (const [rk, n] of Object.entries(resp.loot.resources || {})) state.resources[rk] = (state.resources[rk] || 0) + n;
-                    for (const [itemId, n] of Object.entries(resp.loot.items || {})) addInventoryItem(itemId, n, false);
+                    // Die Beute liegt beim Server bereit und kommt mit dem nächsten Abgleich (samt Nachricht)
+                    void window.DinoMultiplayer.requestEconomySync();
                   } else {
                     addInventoryItem('goldenBones', 3, 'volcano_loot');
                     addInventoryItem('heroXp', 450, 'volcano_loot');
@@ -15254,8 +15267,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const maxSlots = Math.min(6, safeTotal);
           const entries = [
             { key: 'slinger', label: 'Schleuderer', count: Math.max(0, Math.floor(Number(troops?.slinger || 0))) },
-            { key: 'clubman', label: 'Keulenkämpfer', count: Math.max(0, Math.floor(Number(troops?.clubman || 0))) },
-            { key: 'dinorider', label: 'Dino-Reiter', count: Math.max(0, Math.floor(Number(troops?.dinorider || 0))) }
+            { key: 'clubman', label: 'Keulenschwinger', count: Math.max(0, Math.floor(Number(troops?.clubman || 0))) },
+            { key: 'dinorider', label: 'Dinoreiter', count: Math.max(0, Math.floor(Number(troops?.dinorider || 0))) }
           ].filter((e) => e.count > 0);
           if (entries.length === 0) {
             return [{ key: 'clubman', label: 'Krieger' }];
@@ -15837,7 +15850,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           gatherSpeed: 'Sammeltempo', carry: 'Tragkraft', researchSpeed: 'Forschungstempo',
           trainSpeed: 'Ausbildungstempo', trainCost: 'Ausbildungskosten', batch: 'Truppen je Ausbildung',
           healSpeed: 'Heiltempo', beds: 'Betten im Krankenzelt', march: 'Marschgröße', rally: 'Rallye-Plätze',
-          slingerPower: 'Kraft der Schleuderer', clubmanPower: 'Kraft der Keulenkämpfer', riderPower: 'Kraft der Saurierreiter',
+          slingerPower: 'Kraft der Schleuderer', clubmanPower: 'Kraft der Keulenschwinger', riderPower: 'Kraft der Dinoreiter',
           heroPower: 'Heldenkraft', lossCut: 'Verluste im Kampf', marchSpeed: 'Marschtempo',
           buildSpeed: 'Bautempo', revive: 'Wiederbelebte je Totem', dinoLoot: 'Beute aus der Dinojagd', expeditionLoot: 'Beute aus Expeditionen'
         };
@@ -20462,7 +20475,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                           <span class="mono" style="font-size:11.5px; font-weight:700; color:#fde68a;">${fmtNum(gSnap.totalTroops)} Soldaten · ${gSnap.heroIds.length}/3 Helden</span>
                         </div>
                         <div class="mono" style="font-size:11px; color:var(--text-secondary); margin-top:4px;">
-                          ${gSnap.troops.slinger} Steinschleuderer · ${gSnap.troops.clubman} Keulenkämpfer · ${gSnap.troops.dinorider} Dino-Reiter
+                          ${gSnap.troops.slinger} Steinschleuderer · ${gSnap.troops.clubman} Keulenschwinger · ${gSnap.troops.dinorider} Dinoreiter
                         </div>
                         <div style="font-size:10.5px; color:var(--text-muted); margin-top:4px; line-height:1.4;">
                           Deine Helden und Soldaten bleiben im Vulkan, bis die Besatzung vertrieben wird. Verletzte aus abgewehrten Angriffen landen direkt im Krankenzelt.
@@ -24455,7 +24468,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               hasGooglePhoto,
               sapphires: getSapphireBalance(),
               nameTokens: Math.max(0, Math.floor(Number(state.inventory.nameToken || 0))),
-              renameSapphireCost: 500,
+              renameSapphireCost: RENAME_SAPPHIRES,
               heroPresets,
               activeSettlementSkin: getEffectiveSettlementSkinId(),
               activeMarchSkin: getEffectiveMarchSkinId(),
@@ -24715,7 +24728,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           `;
 
           // Geschenke und Weltboss-Beute haben eigene Kennungen, die kein Spieler eingegeben hat
-          const redeemedList = getRedeemedGiftCodesForPlayer(playerId, state.redeemedGiftCodes).filter((c) => !c.startsWith(ADMIN_GIFT_PREFIX) && !c.startsWith('WELTBOSS-'));
+          const redeemedList = getRedeemedGiftCodesForPlayer(playerId, state.redeemedGiftCodes).filter((c) => !c.startsWith(ADMIN_GIFT_PREFIX) && !c.startsWith('WELTBOSS-') && !c.startsWith('VULKAN-'));
           const feedbackHtml = giftFeedback
             ? `
               <div style="padding:9px 11px; border-radius:10px; font-size:12px; line-height:1.4; border:1px solid ${
@@ -27125,11 +27138,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (e.target.id === 'btnMpSaveTribeName') {
               const inp = document.getElementById('mpTribeNameInput');
               if (inp && window.DinoMultiplayer) {
-                const updated = window.DinoMultiplayer.setTribeName(inp.value);
                 SoundFX.play('tap');
-                inp.value = updated;
-                showAccountNote('Name gespeichert');
-                renderWorldMap();
+                const res = await renameOnServer(inp.value, 'free');
+                showAccountNote(res.ok ? 'Name gespeichert' : describeCommandError(res));
+                if (res.ok) renderWorldMap();
               }
               return;
             }
@@ -29205,77 +29217,20 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         return { ok: false, message: "Profilbild konnte nicht gespeichert werden." };
       }
     },
-    changePlayerDisplayName(newName, paymentMethod) {
-      try {
-        const cleaned = String(newName || "")
-          .replace(/[\r\n\t]+/g, " ")
-          .trim()
-          .slice(0, 28);
-        if (cleaned.length < 2) {
-          if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
-            SoundFX.play("error");
-          }
-          return { ok: false, message: "Der Anzeigename muss mindestens 2 Zeichen lang sein." };
-        }
-        const currentName =
-          (mpWorld && mpWorld.session && mpWorld.session.tribeName) ||
-          state.tribeName ||
-          "Glutstamm";
-        if (cleaned === currentName) {
-          return { ok: false, message: "Bitte gib einen neuen Anzeigenamen ein." };
-        }
-
-        if (!state.inventory) state.inventory = createInitialInventory();
-        const RENAME_SAPPHIRE_COST = 500;
-        if (paymentMethod === "token") {
-          const tokens = Math.max(0, Math.floor(Number(state.inventory.nameToken || 0)));
-          if (tokens < 1) {
-            if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
-              SoundFX.play("error");
-            }
-            return {
-              ok: false,
-              message: "Kein Namens-Token im Inventar vorhanden. Nutze stattdessen 500 Saphire."
-            };
-          }
-          state.inventory.nameToken = tokens - 1;
-        } else {
-          const haveSap = getSapphireBalance();
-          if (haveSap < RENAME_SAPPHIRE_COST) {
-            if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
-              SoundFX.play("error");
-            }
-            return {
-              ok: false,
-              message: `Nicht genügend Saphire (${haveSap} / ${RENAME_SAPPHIRE_COST}).`
-            };
-          }
-          state.sapphires = haveSap - RENAME_SAPPHIRE_COST;
-        }
-
-        state.tribeName = cleaned;
-        if (mpWorld && mpWorld.session) {
-          mpWorld.session.tribeName = cleaned;
-        }
-        if (window.DinoMultiplayer && typeof window.DinoMultiplayer.setTribeName === "function") {
-          window.DinoMultiplayer.setTribeName(cleaned);
-        }
-
-        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
-          SoundFX.play("complete");
-        }
-        const costNote = paymentMethod === "token" ? "1 Namens-Token" : "500 Saphire";
-        const msg = `Anzeigename auf „${cleaned}“ geändert (-${costNote}).`;
-        if (typeof showToast === "function") {
-          showToast(msg, "ok");
-        }
-        if (typeof saveState === "function") saveState();
-        if (typeof renderAll === "function") renderAll();
-        emitSnapshot();
-        return { ok: true, message: msg };
-      } catch {
-        return { ok: false, message: "Anzeigename konnte nicht geändert werden." };
+    async changePlayerDisplayName(newName, paymentMethod) {
+      const payment = paymentMethod === "token" ? "token" : "sapphires";
+      const check = checkRename(newName, (mpWorld && mpWorld.session && mpWorld.session.tribeName) || state.tribeName || "Glutstamm", payment);
+      if (!check.ok) {
+        SoundFX.play("error");
+        return { ok: false, message: check.error };
       }
+      // Der Server prüft, kassiert und trägt den Namen ein
+      const res = await renameOnServer(check.name, payment);
+      SoundFX.play(res.ok ? "complete" : "error");
+      if (!res.ok) return { ok: false, message: describeCommandError(res) };
+      emitSnapshot();
+      const costNote = payment === "token" ? "1 Namens-Token" : `${fmtInt(RENAME_SAPPHIRES)} Saphire`;
+      return { ok: true, message: `Anzeigename auf „${check.name}“ geändert (-${costNote}).` };
     },
     setSettlementSkin(skinId) {
       try {

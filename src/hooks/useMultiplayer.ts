@@ -100,8 +100,8 @@ export function useMultiplayer() {
     return bridge.signOut();
   }, []);
 
-  const setTribeName = useCallback((name: string) => {
-    return bridge.setTribeName(name);
+  const renameTribe = useCallback((name: string) => {
+    return bridge.renameTribe(name, 'free');
   }, []);
 
   const runDiagnostics = useCallback(async () => {
@@ -276,7 +276,7 @@ export function useMultiplayer() {
     sendChat,
     signInWithGoogle,
     signOut,
-    setTribeName,
+    renameTribe,
     runDiagnostics,
     clearLogs,
     refreshVolcanoState,

@@ -195,9 +195,9 @@ const ROWS: Record<string, Row> = {
   'ev.bonus.heroPrefix': ['Held: {name}', 'Hero: {name}', 'Kahraman: {name}', 'Héros : {name}', 'Bohater: {name}', 'Held: {name}', '영웅: {name}', '英雄：{name}'],
   'ev.bonus.noHeroesEmpty': ['Kein Held stationiert.', 'No hero stationed.', 'Konuşlu kahraman yok.', 'Aucun héros en garnison.', 'Brak stacjonującego bohatera.', 'Geen held gestationeerd.', '주둔 영웅이 없습니다.', '没有驻扎的英雄。'],
   'ev.bonus.stationedTroopsHead': ['Stationierte Truppen ({count})', 'Stationed troops ({count})', 'Konuşlu birlikler ({count})', 'Troupes en garnison ({count})', 'Stacjonujące wojska ({count})', 'Gestationeerde troepen ({count})', '주둔 부대 ({count})', '驻扎部队（{count}）'],
-  'ev.bonus.clubmanSpec': ['Keulenkämpfer: mehr Ertrag', 'Clubmen: more output', 'Topuzlular: daha fazla üretim', 'Massues : plus de production', 'Pałkarze: większa produkcja', 'Knotsvechters: meer opbrengst', '곤봉병: 생산 증가', '棍棒兵：产量提升'],
+  'ev.bonus.clubmanSpec': ['Keulenschwinger: mehr Ertrag', 'Clubmen: more output', 'Topuzlular: daha fazla üretim', 'Massues : plus de production', 'Pałkarze: większa produkcja', 'Knotsvechters: meer opbrengst', '곤봉병: 생산 증가', '棍棒兵：产量提升'],
   'ev.bonus.slingerSpec': ['Schleuderer: Ertrag und Tempo', 'Slingers: output and speed', 'Sapancılar: üretim ve hız', 'Frondeurs : production et vitesse', 'Procarze: produkcja i tempo', 'Slingeraars: opbrengst en snelheid', '투석병: 생산과 속도', '投石兵：产量与速度'],
-  'ev.bonus.riderSpec': ['Dino-Reiter: mehr Tempo', 'Dino riders: more speed', 'Dino süvarileri: daha fazla hız', 'Cavaliers dino : plus de vitesse', 'Jeźdźcy dinozaurów: większe tempo', 'Dinoruiters: meer snelheid', '공룡 기수: 속도 증가', '恐龙骑兵：速度提升'],
+  'ev.bonus.riderSpec': ['Dinoreiter: mehr Tempo', 'Dino riders: more speed', 'Dino süvarileri: daha fazla hız', 'Cavaliers dino : plus de vitesse', 'Jeźdźcy dinozaurów: większe tempo', 'Dinoruiters: meer snelheid', '공룡 기수: 속도 증가', '恐龙骑兵：速度提升'],
   'ev.bonus.viewAllDetailsBtn': ['Alle Einzelheiten ansehen', 'View all details', 'Tüm ayrıntıları gör', 'Voir tous les détails', 'Zobacz wszystkie szczegóły', 'Alle details bekijken', '모든 상세 보기', '查看全部详情'],
 
   // Vulkan: Mobilmachung

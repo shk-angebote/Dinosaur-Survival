@@ -174,7 +174,12 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 
 - Claims dürfen `sapphires` enthalten (Limits pro Grund-Code und Stunde: `SAPPHIRE_CLAIM_LIMITS_PER_HOUR`). Der Browser meldet `state.sapphires`: weniger = Ausgabe, mehr ohne Gutschrift = abgelehnt. Antwort: `sapphireCorrection` (Serverwert minus gemeldeter Wert, nie positiv, ohne Bau-Belohnungen). Der Browser wendet nur die Differenz an.
 - Bau-Belohnungen (Saphire) schreibt der Server selbst gut (`addSapphires(n, false)` im Browser, kein Claim). Browser-Gründe: `daily_reward`, `mailbox`, `research_reward`.
-- Noch offen für M3c: VIP-Punkte und Tagesbelohnung als Server-Befehle, Saphir-Ausgaben außerhalb des Bauens (Forschung, Ausbildung, Heilung, Umbenennen) als Befehle (kommt mit M4).
+- Noch offen für M3c: VIP-Punkte und Tagesbelohnung als Server-Befehle, Saphir-Ausgaben außerhalb des Bauens (Forschung, Ausbildung, Heilung) als Befehle (kommt mit M4).
+
+## Umbenennen (`rename`, seit 0.38.4)
+
+- Befehl `rename` mit `tribeName` und `payment` (`token` = 1 Namens-Token, `sapphires` = 500 Saphire, `free` = nur solange das Dorf noch den zugeteilten Namen trägt). Regeln in `src/shared/renameRules.ts`. Antwort: `settlement` mit dem neuen Namen. Fehlercodes u. a. `not_free`, `no_item`, `sapphires`.
+- `POST /world/settlement` und `POST /player/save` ändern den Namen eines bestehenden Dorfs nicht mehr. Ein mitgeschickter Name zählt nur beim Anlegen.
 
 ## VIP-Konto und Login-Belohnung (M3c Etappe 2)
 

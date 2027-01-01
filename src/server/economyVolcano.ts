@@ -7,6 +7,7 @@ import { garrisonContributions } from '../shared/volcanoGarrison.ts';
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
 import { MAX_SQUAD_HEROES, volcanoSquadPower, type TroopCounts } from '../shared/combatPower.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
+import { trimPendingGifts } from './giftCodeRegistry.ts';
 import { homeTroops, volcanoBonusPct } from './economyCombat.ts';
 import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
 
@@ -60,13 +61,23 @@ export const VOLCANO_LOOT = {
   items: { goldenBones: 3, heroXp: 450 },
 } as const;
 
-/** Schreibt die Beute in das Buch und gibt sie für die Anzeige im Browser zurück. */
-export function bookVolcanoLoot(ledger: EconomyLedgerDTO): { resources: Record<'meat' | 'wood' | 'stone', number>; items: Record<string, number> } {
+/**
+ * Legt die Beute als wartende Gutschrift ins Buch und gibt sie für die Anzeige zurück. Direkt auf den Bestand gebucht
+ * ginge sie verloren: Meldet der Browser beim nächsten Abgleich weniger, gilt die Lücke als Ausgabe.
+ * `quiet`: ohne eigene Nachricht, weil schon der Rallye-Bericht die Beute nennt.
+ */
+export function bookVolcanoLoot(ledger: EconomyLedgerDTO, battleId: string, nowMs: number, quiet = false): { resources: Record<'meat' | 'wood' | 'stone', number>; items: Record<string, number> } {
   const resources = { ...VOLCANO_LOOT.resources };
   const items: Record<string, number> = { ...VOLCANO_LOOT.items };
-  for (const [key, n] of Object.entries(resources)) ledger.resources[key as 'meat'] += n;
-  if (ledger.inventory) {
-    for (const [id, n] of Object.entries(items)) ledger.inventory[id] = (ledger.inventory[id] || 0) + n;
-  }
-  return { resources, items };
+  ledger.pendingGifts = trimPendingGifts([...(ledger.pendingGifts ?? []), {
+    code: `VULKAN-${battleId}`.toUpperCase().slice(0, 60),
+    title: 'Beute vom Vulkan',
+    summary: 'Du hast die Vulkan-Zitadelle erobert',
+    body: 'Dein Trupp hat die Vulkan-Zitadelle erobert. Die Beute liegt schon in deinem Lager und im Rucksack.',
+    sender: 'Vulkan-Wache',
+    rewards: { resources, sapphires: 0, items: [{ id: 'goldenBones', label: 'Goldene Knochen', quantity: items.goldenBones }, { id: 'heroXp', label: 'Helden-XP', quantity: items.heroXp }] },
+    grantedAt: nowMs,
+    ...(quiet ? { quiet: true } : {}),
+  }], nowMs);
+  return { resources: { ...resources }, items };
 }

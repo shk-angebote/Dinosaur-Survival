@@ -309,7 +309,7 @@ Temporärer Allianz-Segen aus stationierten Helden & 5 Einheiten im Vulkan5.
 (Max-Stufe erreicht)
 Eigene Besatzung im Vulkan
 5 Soldaten · 5/3 Helden
-5 Steinschleuderer · 5 Keulenkämpfer · 5 Dino-Reiter
+5 Steinschleuderer · 5 Keulenschwinger · 5 Dinoreiter
 Alle Helden und Soldaten bleiben im Vulkan stationiert, bis ein anderer Stamm sie vertreibt. Verletzte aus abgewehrten Angriffen landen direkt im Krankenzelt.
 Verstärkung marschiert zur Vulkan-Zitadelle
 Sturmtrupp marschiert zur Vulkan-Zitadelle

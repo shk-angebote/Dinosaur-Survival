@@ -22,8 +22,8 @@ const KINDS: Record<string, string> = {
 };
 const UNITS: Array<{ key: keyof BuilderTroops; label: string }> = [
   { key: 'slinger', label: 'Steinschleuderer' },
-  { key: 'clubman', label: 'Keulenkämpfer' },
-  { key: 'dinorider', label: 'Dino-Reiter' },
+  { key: 'clubman', label: 'Keulenschwinger' },
+  { key: 'dinorider', label: 'Dinoreiter' },
 ];
 
 const fmtTime = (ms: number) => {

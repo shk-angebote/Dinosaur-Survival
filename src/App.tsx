@@ -391,11 +391,11 @@ export default function App() {
   );
 
   const handleChangeDisplayName = useCallback(
-    (newName: string, paymentMethod: 'sapphires' | 'token'): NeighborActionResult => {
+    async (newName: string, paymentMethod: 'sapphires' | 'token'): Promise<NeighborActionResult> => {
       if (!runtimeRef.current) {
         return { ok: false, message: 'Spiel-Runtime noch nicht bereit.' };
       }
-      const res = runtimeRef.current.changePlayerDisplayName(newName, paymentMethod);
+      const res = await runtimeRef.current.changePlayerDisplayName(newName, paymentMethod);
       refreshProfileAndPowerData();
       return res;
     },

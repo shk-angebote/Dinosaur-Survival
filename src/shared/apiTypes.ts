@@ -345,6 +345,8 @@ export interface GiftRedeemDTO {
   body: string;
   sender: string;
   rewards: { resources: Partial<Record<ResourceKey, number>>; sapphires: number; items: { id: string; label: string; quantity: number }[] };
+  /** Ohne eigene Nachricht im Postfach: Ein anderer Bericht nennt die Beute schon. */
+  quiet?: boolean;
 }
 
 /** Ein vom Bot reserviertes Geschenk: wird beim nächsten Abgleich dem Konto gutgeschrieben und einmalig gemeldet. */
@@ -489,6 +491,7 @@ export type EconomyCommandType =
   | 'speedup_all'
   | 'troop_revive'
   | 'teleport'
+  | 'rename'
   | 'shield_buy'
   | 'shield_use'
   | 'shield_spy'
@@ -558,6 +561,9 @@ export interface EconomyCommandRequest {
   rallyAuto?: { on?: unknown } & Partial<RallyAutoDTO>;
   /** Begleiter für die Befehle des Stalls. */
   companionId?: string;
+  /** Nur rename: neuer Name und womit bezahlt wird. */
+  tribeName?: string;
+  payment?: 'token' | 'sapphires' | 'free';
   /** Nur für teleport. */
   tileX?: number;
   tileY?: number;

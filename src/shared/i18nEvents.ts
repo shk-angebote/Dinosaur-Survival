@@ -3,8 +3,8 @@ import { getLanguage, type LanguageCode } from './i18n';
 export const EVENTS_MODAL_I18N: Record<LanguageCode, Record<string, string>> = {
   de: {
     'ev.unit.slinger': 'Steinschleuderer',
-    'ev.unit.clubman': 'Keulenkämpfer',
-    'ev.unit.dinorider': 'Dino-Reiter',
+    'ev.unit.clubman': 'Keulenschwinger',
+    'ev.unit.dinorider': 'Dinoreiter',
     'ev.march.out': 'Hinmarsch zur Zitadelle',
     'ev.march.attacking': 'Im Gefecht am Vulkan',
     'ev.march.back': 'Rückmarsch ins Dorf',
@@ -48,7 +48,7 @@ export const EVENTS_MODAL_I18N: Record<LanguageCode, Record<string, string>> = {
     'ev.buffs.fromUnits': 'ab {min} Einheiten',
     'ev.buffs.prodShort': '+{pct}% Prod',
     'ev.buffs.speedShort': '+{pct}% Tempo',
-    'ev.buffs.unitSpecNote': 'Zusätzlich zählen Truppentypen: <strong>Keulenkämpfer</strong> verstärken Produktion, <strong>Dino-Reiter</strong> erhöhen Truppengeschwindigkeit, <strong>Steinschleuderer</strong> geben Mischboni.',
+    'ev.buffs.unitSpecNote': 'Zusätzlich zählen Truppentypen: <strong>Keulenschwinger</strong> verstärken Produktion, <strong>Dinoreiter</strong> erhöhen Truppengeschwindigkeit, <strong>Steinschleuderer</strong> geben Mischboni.',
     'ev.buffs.heroHeading': 'Helden-Buffs im Vulkan',
     'ev.buffs.inVolcanoTag': 'Im Vulkan',
     'ev.terr.title': 'Allianz-Gebietseroberung',

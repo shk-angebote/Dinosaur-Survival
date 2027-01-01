@@ -68,6 +68,7 @@ import {
   subscribeAuth,
 } from './services/firebaseClient';
 import { decideSaveSync } from './shared/saveSync';
+import type { RenamePayment } from './shared/renameRules';
 import { addKnownReset, KNOWN_RESETS_KEY } from './shared/villageReset';
 import { isLinkLost, type ServerLink } from './shared/serverLink';
 import { diagStep, diagTrail, flushReports, queueReport } from './services/clientDiag';
@@ -1705,7 +1706,8 @@ class DinoMultiplayerBridge {
     return this.getDiagnostics();
   }
 
-  setTribeName(name: string): string {
+  /** Übernimmt den Namen in diesem Browser. Gilt erst, wenn der Server ihn kennt (siehe renameTribe). */
+  private adoptTribeName(name: string): string {
     const clean = sanitizeTribeName(name, this.tribeName);
     this.tribeName = clean;
     try {
@@ -1714,7 +1716,6 @@ class DinoMultiplayerBridge {
       // ignore
     }
     this.emitSession();
-    void this.pushCurrentSettlement(false);
     return clean;
   }
 
@@ -1774,6 +1775,7 @@ class DinoMultiplayerBridge {
             finalBonfire = resp.settlement.bonfireLevel;
             finalPower = resp.settlement.power;
             this.settlementsMap.set(resp.settlement.uid, resp.settlement);
+            if (resp.settlement.uid === this.getSession().uid && resp.settlement.tribeName !== this.tribeName) this.adoptTribeName(resp.settlement.tribeName);
             this.callbacks.onOwnSettlement?.({ tileX: finalTileX, tileY: finalTileY });
             if (isReset) {
               this.pendingServerReset = false;
@@ -2482,6 +2484,23 @@ class DinoMultiplayerBridge {
       }
       return typed;
     });
+  }
+
+  /** Name ändern: Der Server prüft und kassiert, erst danach gilt der Name hier. */
+  async renameTribe(
+    name: string,
+    payment: RenamePayment,
+    onPaid?: (res: EconomyCommandResponse) => void
+  ): Promise<EconomyCommandResponse & { code?: string; backendUnavailable?: boolean }> {
+    const res = await this.sendEconomyCommand({ type: 'rename', tribeName: name, payment }, (r) => {
+      if (!r.ok) return;
+      const settlement = (r as { settlement?: WorldSettlementDTO }).settlement;
+      this.adoptTribeName(settlement?.tribeName ?? name);
+      if (settlement) this.settlementsMap.set(settlement.uid, settlement);
+      onPaid?.(r);
+      this.emitWorld();
+    });
+    return res;
   }
 
   async refreshVolcanoState(): Promise<WorldVolcanoStateDTO | null> {

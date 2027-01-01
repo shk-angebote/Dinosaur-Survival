@@ -643,7 +643,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
               {target.playerName}
             </h2>
             <p className="mt-0.5 text-xs text-stone-400">
-              {t('target.modalTitle', undefined, isAlly ? 'Verbündeter Stamm' : 'Fremder Stamm')}
+              {isAlly ? tm('Verbündeter Stamm', lang) : t('target.modalTitle', undefined, 'Fremder Stamm')}
               <span aria-hidden="true"> · </span>
               <span>{t('scout.bonfireLv', { lv: target.bonfireLevel }, `Signalfeuer St. ${target.bonfireLevel}`)}</span>
             </p>

@@ -267,6 +267,7 @@ export function sanitizePendingGifts(raw: unknown): PendingGiftDTO[] {
       sender: text(o.sender, 40) || 'Geschenkcode-System',
       rewards: { resources, sapphires: sapphires > 0 && sapphires <= MAX_SAPPHIRES ? sapphires : 0, items },
       grantedAt: Number.isFinite(Number(o.grantedAt)) ? Number(o.grantedAt) : 0,
+      ...(o.quiet === true ? { quiet: true } : {}),
     });
   }
   return out;

@@ -156,7 +156,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
     logs,
     signInWithGoogle,
     signOut,
-    setTribeName,
+    renameTribe,
     runDiagnostics,
     clearLogs,
     proposeTrade,
@@ -212,10 +212,10 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
     }
   }, [open, logsExpanded, logs.length]);
 
-  const handleSaveName = (e: React.FormEvent) => {
+  const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
-    const updated = setTribeName(nameInput);
-    setFeedback(`Stammesname gespeichert: ${updated}`);
+    const res = await renameTribe(nameInput);
+    setFeedback(res.ok ? `Stammesname gespeichert: ${nameInput.trim()}` : res.error || 'Anzeigename konnte nicht geändert werden.');
   };
 
   const handleGoogleSignIn = async () => {

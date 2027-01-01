@@ -225,6 +225,7 @@ import { buildCalendar } from './src/shared/eventCalendar.ts';
 import { hourlyProduction } from './src/server/economyShadow.ts';
 import { sanitizeAvatar } from './src/shared/avatarRules.ts';
 import { chatAvatars, chatVipLevels } from './src/server/chatAuthors.ts';
+import { checkRename, cleanName } from './src/shared/renameRules.ts';
 import { volcanoDefenseMail } from './src/server/serverReports.ts';
 import { fightCompanions, mailCompanions } from './src/shared/companionReport.ts';
 import { gatherFightMails, type FightParty } from './src/server/gatherReports.ts';
@@ -490,7 +491,7 @@ async function startServer() {
     wss.clients.forEach((c) => {
       if (c.readyState === WebSocket.OPEN) count++;
     });
-    return Math.max(1, count);
+    return count;
   }
 
   function broadcast(event: RealtimeEvent) {
@@ -1078,7 +1079,8 @@ async function startServer() {
       }
     }
     const schemaVersion = Math.max(1, Math.min(50, Math.floor(Number(body.schemaVersion || 1))));
-    const tribeName = sanitizeText(body.tribeName || 'Glutstamm', 28) || 'Glutstamm';
+    // Der Name des Dorfs steht fest und ändert sich nur über den Befehl `rename`
+    const tribeName = worldStore.settlements.get(identity.uid)?.tribeName || cleanName(body.tribeName) || 'Glutstamm';
     const nowMs = Date.now();
     if (body.reset) {
       const resetRes = worldStore.resetPlayerWorldState(identity.uid, { tribeName });
@@ -1235,6 +1237,7 @@ async function startServer() {
         'speedup_all',
         'troop_revive',
       'teleport',
+      'rename',
       'march_boost',
       'rally_boost',
       'shield_buy',
@@ -1325,6 +1328,11 @@ async function startServer() {
           return;
         }
       }
+      const rename = type === 'rename' ? checkRename((req.body as { tribeName?: unknown }).tribeName, worldStore.settlements.get(identity.uid)?.tribeName, (req.body as { payment?: unknown }).payment) : null;
+      if (rename?.ok === false) {
+        res.status(422).json({ ok: false, code: rename.code, error: rename.error, serverTimeMs: Date.now() });
+        return;
+      }
       // Marsch-Tempo und -Zeit bestimmt allein der Server (Dorfplatz, Ziel, Held, VIP, Forschung, Vulkan)
       const volcanoMarchPct = areaSpeedPct(identity.uid);
       const marchTarget =
@@ -1343,7 +1351,7 @@ async function startServer() {
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
-        { type, buildingId, itemId, rallyAuto: (req.body as { rallyAuto?: EconomyCommandRequest['rallyAuto'] }).rallyAuto, companionId: typeof body.companionId === 'string' ? body.companionId.slice(0, 20) : undefined, tier: Number.isInteger(body.tier) ? Number(body.tier) : undefined, depth: Number.isInteger(body.depth) ? Number(body.depth) : undefined, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 120) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec, acceptShieldLoss: (req.body as { acceptShieldLoss?: unknown }).acceptShieldLoss === true, speedupKind: SPEEDUP_KINDS.find((k) => k === (req.body as { speedupKind?: unknown }).speedupKind), allowGeneral: (req.body as { allowGeneral?: unknown }).allowGeneral === true },
+        { type, buildingId, itemId, payment: (req.body as { payment?: EconomyCommandRequest['payment'] }).payment, rallyAuto: (req.body as { rallyAuto?: EconomyCommandRequest['rallyAuto'] }).rallyAuto, companionId: typeof body.companionId === 'string' ? body.companionId.slice(0, 20) : undefined, tier: Number.isInteger(body.tier) ? Number(body.tier) : undefined, depth: Number.isInteger(body.depth) ? Number(body.depth) : undefined, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 120) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec, acceptShieldLoss: (req.body as { acceptShieldLoss?: unknown }).acceptShieldLoss === true, speedupKind: SPEEDUP_KINDS.find((k) => k === (req.body as { speedupKind?: unknown }).speedupKind), allowGeneral: (req.body as { allowGeneral?: unknown }).allowGeneral === true },
         {
           vipBuildSpeedPct: Number(body.vipBuildSpeedPct) || 0,
           freeFinishSec: Number(body.freeFinishSec) || 0,
@@ -1401,6 +1409,10 @@ async function startServer() {
         res.json({ ...result.response, settlement });
         return;
       }
+      if (rename?.ok && result.response.ok) {
+        res.json({ ...result.response, settlement: renameSettlement(identity.uid, rename.name) });
+        return;
+      }
       const huntedDino = type === 'hunt_start' ? body.targetId : type === 'hunt_recall' ? result.ledger.world?.hunts.find((h) => h.id === body.expeditionId)?.dinoId : undefined;
       if (result.response.ok && typeof huntedDino === 'string') {
         const d = worldStore.dinoWorld[huntedDino.slice(0, 40)];
@@ -1429,6 +1441,15 @@ async function startServer() {
       res.status(500).json({ ok: false, error: 'Befehl fehlgeschlagen.' });
     }
   });
+
+  /** Neuen Namen überall eintragen und allen auf der Karte zeigen. */
+  function renameSettlement(uid: string, tribeName: string): WorldSettlementDTO {
+    const settlement = worldStore.upsertSettlement({ ...worldStore.settlements.get(uid)!, tribeName, updatedAt: Date.now() });
+    broadcast({ type: 'world:settlement', payload: settlement });
+    const alliance = worldStore.getAllianceByUid(uid);
+    if (alliance) publishAllianceUpdate(worldStore.upsertAlliance(alliance));
+    return settlement;
+  }
 
   // 4b. Charaktere dieser Welt (Konto-Ebene: gilt unabhängig vom gewählten Platz)
   const characterList = (accountUid: string) =>
@@ -1638,7 +1659,8 @@ async function startServer() {
 
     const body = (req.body || {}) as Partial<TeleportRequest> & { autoAssignIfOccupied?: boolean };
     const verifiedUid = identity.uid;
-    const tribeName = sanitizeText(body.tribeName || 'Urzeit-Stamm', 28) || 'Urzeit-Stamm';
+    // Nur ein neues Dorf bringt seinen Namen mit, danach gilt der gespeicherte (ändern: Befehl `rename`)
+    const tribeName = worldStore.settlements.get(verifiedUid)?.tribeName || cleanName(body.tribeName) || 'Urzeit-Stamm';
     const isResetReq = Boolean(body.reset);
     if (isReservedBotName(tribeName) && !isReservedBotName(worldStore.settlements.get(verifiedUid)?.tribeName) && botSlotsLeft(BOT_CONFIG, [...worldStore.settlements.values()].map((x) => x.tribeName)) <= 0) {
       res.status(403).json({ ok: false, code: 'bot_limit', reason: 'Die Obergrenze für Test-Bots ist erreicht.', serverTimeMs: Date.now() });
@@ -2292,7 +2314,7 @@ async function startServer() {
       for (const p of onTime) {
         const ledger = worldStore.getEconomyLedger(p.playerId);
         if (!ledger) continue;
-        const loot = bookVolcanoLoot(ledger);
+        const loot = bookVolcanoLoot(ledger, rally.rallyId, nowMs, true);
         worldStore.setEconomyLedger(p.playerId, ledger);
         outcomes[p.playerId] = { ...outcomes[p.playerId], loot: { ...loot.resources, fur: 0 }, items: loot.items };
       }
@@ -2605,7 +2627,7 @@ async function startServer() {
     let loot: ReturnType<typeof bookVolcanoLoot> | undefined;
     const winner = attackerWon && ECONOMY_AUTHORITY ? worldStore.getEconomyLedger(identity.uid) : undefined;
     if (winner) {
-      loot = bookVolcanoLoot(winner);
+      loot = bookVolcanoLoot(winner, battle.battleId, nowMs);
       worldStore.setEconomyLedger(identity.uid, winner);
     }
 

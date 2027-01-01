@@ -403,7 +403,7 @@ export interface GameRuntimeHandle {
   changePlayerDisplayName: (
     newName: string,
     paymentMethod: 'sapphires' | 'token'
-  ) => NeighborActionResult;
+  ) => Promise<NeighborActionResult>;
   unlockSecondBuildQueueWithSapphires: () => NeighborActionResult;
   activatePermanentSecondBuildQueue: () => NeighborActionResult;
   setSettlementSkin: (skinId: SettlementSkinId) => NeighborActionResult;

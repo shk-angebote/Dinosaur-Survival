@@ -19,7 +19,7 @@ export function saveForClient(
   ledger: EconomyLedgerDTO | undefined,
   settlement: Pick<WorldSettlementDTO, 'tribeName' | 'tileX' | 'tileY'> | undefined
 ): PlayerSaveDTO | null {
-  if (save) return { ...save, state: overlayLedgerOnState(save.state, ledger) };
+  if (save) return { ...save, tribeName: settlement?.tribeName || save.tribeName, state: overlayLedgerOnState(save.state, ledger) };
   if (!ledger) return null;
   const state = {
     resetVersion: CLEAN_START_RESET_VERSION,

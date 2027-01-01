@@ -6,6 +6,7 @@
  */
 import { getLanguage, subscribeLanguage } from './i18n.ts';
 import { tm } from './mailI18n.ts';
+import { localizeNumbers } from './numberFormat.ts';
 
 const ATTRS = ['title', 'aria-label', 'placeholder', 'alt'];
 const SKIP = 'script, style, textarea, [data-no-i18n]';
@@ -15,12 +16,12 @@ const cache = new Map<string, string>();
 
 function translated(text: string): string {
   // Reine Zahlen (Zähler, Uhren) brauchen keine Mustersuche.
-  if (!/\p{L}/u.test(text)) return text;
+  if (!/\p{L}/u.test(text)) return localizeNumbers(text);
   const key = getLanguage() + '|' + text;
   let out = cache.get(key);
   if (out === undefined) {
     if (cache.size > 4000) cache.clear();
-    cache.set(key, (out = tm(text)));
+    cache.set(key, (out = localizeNumbers(tm(text))));
   }
   return out;
 }

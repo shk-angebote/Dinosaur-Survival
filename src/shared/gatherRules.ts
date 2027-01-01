@@ -10,7 +10,7 @@ export const MIN_GATHER_TRAVEL_SEC = 20;
 export const MAX_GATHER_TRAVEL_SEC = 3600;
 export const MAX_GATHER_HEROES = 3;
 
-/** Wie viel ein Trupp tragen kann (Helden 55, Schleuderer 8, Keulenträger 11, Dino-Reiter 18; mindestens 60 oder der Vorrat der Stelle, wenn der kleiner ist). */
+/** Wie viel ein Trupp tragen kann (Helden 55, Schleuderer 8, Keulenschwinger 11, Dinoreiter 18; mindestens 60 oder der Vorrat der Stelle, wenn der kleiner ist). */
 export function gatherCarryCapacity(nodeCapacity: number, heroCount: number, troops: Partial<Record<TroopType, number>>, completedTechs: string[] = []): number {
   const s = troops.slinger || 0;
   const c = troops.clubman || 0;

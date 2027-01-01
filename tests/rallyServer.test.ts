@@ -37,7 +37,7 @@ test('Der Abgleich nennt die Rallyes, in denen noch eigene Soldaten stecken', ()
 
 test('Vulkan-Rallye: Beute und Verstärkung stehen im Ergebnis', () => {
   const resolve = src.slice(src.indexOf('function resolveVolcanoRally('), src.indexOf("app.post('/api/v1/world/nest/attack'"));
-  assert.match(resolve, /const loot = bookVolcanoLoot\(ledger\);/);
+  assert.match(resolve, /const loot = bookVolcanoLoot\(ledger, rally\.rallyId, nowMs, true\);/);
   assert.match(resolve, /outcomes\[p\.playerId\] = \{ \.\.\.outcomes\[p\.playerId\], loot: \{ \.\.\.loot\.resources, fur: 0 \}, items: loot\.items \};/);
   assert.match(resolve, /\.\.\.\(settled\?\.reinforce \? \{ reinforced: true \} : \{\}\)/);
 });
