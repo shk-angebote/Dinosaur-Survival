@@ -113,3 +113,12 @@ test('Späte Übernahme: Verzeichnis ohne Stufen bekommt sie einmalig', () => {
   const r2: any = reconcileEconomy(r.ledger, blob({ equipmentBag: [g('x', 'blue', { level: 50 })] }), [], UID, T0 + 9000, { authoritative: true });
   assert.equal(r2.response.gear.x.level, 9);
 });
+
+test('Meisterschaft auf Höchststufe: abgelehnt, Runen und Opfer-Teile bleiben', () => {
+  const golds = ['a', 'b', 'c', 'd', 'e'];
+  const l = first({ equipmentBag: [g('m', 'gold', { level: 100 }), ...golds.map((id) => g(id, 'gold'))] }, { dodoEssence: 11000 });
+  const r = cmd(l, { type: 'gear_mastery', itemId: 'm', itemIds: golds });
+  assert.equal(r.response.code, 'max_level');
+  assert.equal(r.ledger.inventory.dodoEssence, 11000);
+  for (const id of golds) assert.ok(r.ledger.gear[id]);
+});

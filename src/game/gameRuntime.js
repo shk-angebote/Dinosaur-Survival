@@ -13618,6 +13618,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           // ==================== FENSTER 2 (BILD 2): MEISTER-SCHMIEDEN (ITEM-LEVEL ERHÖHEN) ====================
           if (gearModalState.mode === 'mastery') {
             const curLv = stats.level;
+            // Auf der Höchststufe gibt es nichts mehr zu opfern: kein Vergleich, keine Auswahl, keine Kosten.
+            const atMax = curLv >= GEAR_MAX_LEVEL;
             const nextLv = Math.min(GEAR_MAX_LEVEL, curLv + 1);
             const nextStats = computeGearDetailedStats(item, nextLv);
             const reqDodo = getRequiredDodoEssenceForMastery(curLv);
@@ -13629,7 +13631,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             );
             gearModalState.selectedGoldIds = selectedGoldIds;
 
-            const goldPickerHtml = gearModalState.goldPickerOpen
+            const goldPickerHtml = gearModalState.goldPickerOpen && !atMax
               ? `
                 <div class="gm-gold-picker">
                   <div class="gm-gold-picker-head">
@@ -13679,8 +13681,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
                   <div class="gm-mastery-preview-pair">
                     ${renderMiniTileHTML(curLv, false)}
-                    <span class="gm-big-chevron" aria-hidden="true">❯</span>
-                    ${renderMiniTileHTML(nextLv, false)}
+                    ${atMax ? '' : `<span class="gm-big-chevron" aria-hidden="true">❯</span>${renderMiniTileHTML(nextLv, false)}`}
                   </div>
 
                   <div class="gm-mastery-card">
@@ -13688,8 +13689,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       <span>${t('gm.mastery.levelLabel')}</span>
                       <div class="gm-cmp-pills">
                         <span class="gm-stage-pill mono">Lv. ${curLv}</span>
-                        <span class="gm-green-arr">➜</span>
-                        <span class="gm-stage-pill is-purple mono">Lv. ${nextLv}</span>
+                        ${atMax ? '' : `<span class="gm-green-arr">➜</span><span class="gm-stage-pill is-purple mono">Lv. ${nextLv}</span>`}
                       </div>
                     </div>
 
@@ -13716,7 +13716,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
                   ${goldPickerHtml}
 
-                  <div class="gm-req-pair">
+                  ${atMax ? '' : `<div class="gm-req-pair">
                     <div class="gm-req-slot" title="${dodoLoc.name}">
                       <div class="gm-req-icon">${getInventoryIconSVG('dodoEssence', '#f59e0b')}</div>
                       <span class="gm-req-count mono ${haveDodo < reqDodo ? 'is-low' : ''}">${haveDodo}/${reqDodo}</span>
@@ -13738,16 +13738,16 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       <span class="gm-req-count mono ${selectedGoldIds.length < reqGold ? 'is-low' : ''}">${selectedGoldIds.length}/${reqGold}</span>
                       <span class="gm-req-caption">${t('gm.mastery.goldCaption')}</span>
                     </button>
-                  </div>
+                  </div>`}
 
                   <div class="gm-mastery-footer">
                     <button
                       type="button"
                       class="gm-big-blue-btn"
                       data-gm-confirm-mastery="1"
-                      ${curLv >= GEAR_MAX_LEVEL ? 'disabled' : ''}
+                      ${atMax ? 'disabled' : ''}
                     >
-                      ${curLv >= GEAR_MAX_LEVEL ? t('gm.mastery.maxBtn') : t('gm.mastery.upBtn')}
+                      ${atMax ? t('gm.mastery.maxBtn') : t('gm.mastery.upBtn')}
                     </button>
                   </div>
                 </div>
@@ -13757,6 +13757,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
           // ==================== FENSTER 3 (BILD 3): AUSRÜSTUNGS-AUFWERTUNG (ITEM-LEVEL MIT AMETHYSTEN) ====================
           if (gearModalState.mode === 'enhance') {
+            const atMax = stats.level >= GEAR_MAX_LEVEL;
             const preview = computeQueuedEnhancePreview(item);
             const previewStats = computeGearDetailedStats(item, preview.simLevel);
             const fillPct = Math.min(100, Math.round((preview.simXp / Math.max(1, preview.nextReq)) * 100));
@@ -13808,12 +13809,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       <div class="gm-xp-bar-row">
                         <span class="gm-xp-lv mono">${t('gm.stagePrefix', { lv: preview.simLevel })}</span>
                         <div class="gm-xp-track">
-                          <div class="gm-xp-fill" style="width:${fillPct}%;"></div>
-                          <span class="gm-xp-text mono">${preview.simXp}/${preview.nextReq}${preview.addedXp > 0 ? ` (+${preview.addedXp} XP)` : ''}</span>
+                          <div class="gm-xp-fill" style="width:${atMax ? 100 : fillPct}%;"></div>
+                          <span class="gm-xp-text mono">${atMax ? t('gm.mastery.maxBtn') : `${preview.simXp}/${preview.nextReq}${preview.addedXp > 0 ? ` (+${preview.addedXp} XP)` : ''}`}</span>
                         </div>
                       </div>
 
-                      <div class="gm-enh-actions">
+                      ${atMax ? '' : `<div class="gm-enh-actions">
                         <button type="button" class="gm-blue-action-btn secondary" data-gm-enhance-auto="1">
                           ${t('gm.enhance.quickSelect')}
                         </button>
@@ -13825,12 +13826,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                         <button type="button" class="gm-blue-action-btn primary" data-gm-confirm-enhance="1">
                           ${t('gm.enhance.upBtn')}
                         </button>
-                      </div>
+                      </div>`}
                     </div>
                   </div>
 
                   <!-- Unteres 5-Spalten Material- & Ausrüstungs-Tablett (2 Amethysten vorne + Rucksack-Ausrüstung) -->
-                  <div class="gm-fodder-tray">
+                  ${atMax ? '' : `<div class="gm-fodder-tray">
                     ${buildGearFilterSortBarHTML(rawFodderBag.length, fodderBag.length, true)}
                     <div class="gm-fodder-grid">
                       <!-- 1. Splitter-Amethyst (+10 XP, Dinojagd & Wildnis) -->
@@ -13882,7 +13883,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                         })
                         .join('')}
                     </div>
-                  </div>
+                  </div>`}
                 </div>
               </div>
             `;
