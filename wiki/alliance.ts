@@ -1,4 +1,5 @@
 /** Wiki: Allianz und Angriffe auf andere Spieler. Zahlen und Kosten kommen aus den Spielregeln. */
+import { RECALL_SAPPHIRES } from '../src/shared/marchRecall.ts';
 import {
   ALLIANCE_BASE_MEMBER_LIMIT, ALLIANCE_CONTRIBUTION_PACKS, ALLIANCE_HQ2_BUILD_COST, ALLIANCE_HQ2_MIN_MEMBERS, ALLIANCE_HQ_BUILD_COST, ALLIANCE_HQ_MIN_MEMBERS,
   ALLIANCE_RANK_LIST, ALLIANCE_SKILL_BRANCHES, ALLIANCE_SKILL_MAP, ALLIANCE_SKILLS, ALLIANCE_TOTEM_BUILD_COST, ALLIANCE_WAREHOUSE_BASE_CAPACITY, getSkillXpRequiredForNextLevel,
@@ -172,7 +173,8 @@ export function addAttacks(kit: Kit): void {
 <h2>${T`Angreifen`}</h2>
 ${kit.notes([
       T`Tippe auf der Weltkarte ein fremdes Dorf an und wähle Helden und Soldaten. Mitglieder deiner Allianz kannst du nicht angreifen.`,
-      T`Ein Angriff zählt zu deinen ${MAX_HUNT_MARCHES} Trupps. Er lässt sich nicht zurückrufen, und Marsch-Tempo-Items wirken nicht.`,
+      T`Ein Angriff zählt zu deinen ${MAX_HUNT_MARCHES} Trupps. Marsch-Tempo-Items wirken nicht.`,
+      T`Bis zur Ankunft kannst du einen Angriff zurückrufen: Tippe deinen Trupp auf der Weltkarte an. Das kostet ein Rückruf-Horn oder, wenn du keins hast, ${RECALL_SAPPHIRES} Saphire.`,
       T`Bekommt das Ziel unterwegs einen Feuerring oder zieht es um, kehrt dein Trupp ohne Kampf zurück.`,
       T`Ein Teil deiner Verluste stirbt. Bei gleich starken Gegnern ist es die Hälfte, je klarer du überlegen bist, desto weniger. Ab ${num(PVP_NO_DEAD_RATIO)}-facher Stärke stirbt niemand. Die übrigen kommen ins ${kit.buildingLink('infirmary', T`Krankenzelt`)}.`,
       T`Als Sieger nimmst du ${pct(PVP_LOOT_SHARE)} der Vorräte mit, die Tresor und Barrikade nicht schützen, höchstens aber so viel, wie dein Trupp tragen kann. Wie viel das ist, steht hier: ${link('truppen', T`Truppen`)}.`,

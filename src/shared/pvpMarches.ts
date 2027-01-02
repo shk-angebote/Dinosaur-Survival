@@ -11,6 +11,9 @@ export interface PvpMarch {
   scout?: boolean;
   /** Trupp zu einer Dino-Höhle; `back` sagt der Server. */
   cave?: { caveId: string; back: boolean };
+  /** Zurückgerufen: Von hier (Prozent der Karte) läuft er heim statt vom Ziel. */
+  returnFromX?: number;
+  returnFromY?: number;
   targetName: string;
   targetTileX: number;
   targetTileY: number;
@@ -43,6 +46,7 @@ export function pvpMarch(a: PvpOwnAttackDTO, now: number): PvpMarch {
     kind: 'pvp',
     ...(a.scout ? { scout: true } : {}),
     ...(a.cave ? { cave: { ...a.cave } } : {}),
+    ...(a.turned ? { returnFromX: a.turned.xPct, returnFromY: a.turned.yPct } : {}),
     targetName: a.defenderName,
     targetTileX: a.targetTile.tileX,
     targetTileY: a.targetTile.tileY,

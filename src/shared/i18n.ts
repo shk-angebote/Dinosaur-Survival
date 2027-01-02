@@ -3122,6 +3122,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: '15m Allg.',
       desc: 'Verkürzt laufenden Bau, Forschung, Truppen-Ausbildung oder Heilung um 15 Minuten.',
     },
+    recallHorn: {
+      name: 'Rückruf-Horn',
+      short: 'Rückruf',
+      desc: 'Ruft einen Angriff zurück, solange er noch auf dem Hinweg ist. Tippe dafür auf der Weltkarte auf deinen Trupp. Ohne Horn kostet der Rückruf Saphire.',
+    },
     march_boost_25: {
       name: 'Marsch-Tempo 25 %',
       short: 'Tempo 25 %',
@@ -3263,6 +3268,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: '15-Min Speedup',
       short: '15m Gen.',
       desc: 'Shortens active construction, research, troop training, or healing by 15 minutes.',
+    },
+    recallHorn: {
+      name: 'Recall Horn',
+      short: 'Recall',
+      desc: 'Calls an attack back while it is still on its way out. Tap your squad on the world map. Without a horn, recalling costs sapphires.',
     },
     march_boost_25: {
       name: 'March Speed 25 %',
@@ -3406,6 +3416,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: '15d Gen.',
       desc: 'Devam eden inşaat, araştırma, birlik eğitimi veya iyileştirmeyi 15 dakika kısaltır.',
     },
+    recallHorn: {
+      name: 'Geri Çağırma Borusu',
+      short: 'Geri çağır',
+      desc: 'Henüz yolda olan bir saldırıyı geri çağırır. Dünya haritasında birliğine dokun. Boru yoksa geri çağırmak safir harcar.',
+    },
     march_boost_25: {
       name: 'Yürüyüş Hızı 25 %',
       short: 'Hız 25 %',
@@ -3547,6 +3562,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: 'Accélérateur 15 min',
       short: '15m Gén.',
       desc: 'Réduit de 15 minutes une construction, recherche, entraînement ou soin en cours.',
+    },
+    recallHorn: {
+      name: 'Cor de rappel',
+      short: 'Rappel',
+      desc: 'Rappelle une attaque tant qu’elle est encore à l’aller. Touche ton escouade sur la carte du monde. Sans cor, le rappel coûte des saphirs.',
     },
     march_boost_25: {
       name: 'Vitesse de Marche 25 %',
@@ -3690,6 +3710,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: '15m Ogól.',
       desc: 'Skraca trwającą budowę, badania, szkolenie wojsk lub leczenie o 15 minut.',
     },
+    recallHorn: {
+      name: 'Róg odwrotu',
+      short: 'Odwrót',
+      desc: 'Zawraca atak, dopóki jest jeszcze w drodze do celu. Dotknij swojego oddziału na mapie świata. Bez rogu odwołanie kosztuje szafiry.',
+    },
     march_boost_25: {
       name: 'Tempo Marszu 25 %',
       short: 'Tempo 25 %',
@@ -3831,6 +3856,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: '15-Min.-Versneller',
       short: '15m Alg.',
       desc: 'Verkort lopende bouw, onderzoek, troepentraining of genezing met 15 minuten.',
+    },
+    recallHorn: {
+      name: 'Terugroephoorn',
+      short: 'Terugroep',
+      desc: 'Roept een aanval terug zolang die nog op de heenweg is. Tik op de wereldkaart op je eskader. Zonder hoorn kost terugroepen saffieren.',
     },
     march_boost_25: {
       name: 'Marssnelheid 25 %',
@@ -3974,6 +4004,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: '15분 일반',
       desc: '진행 중인 건설, 연구, 부대 훈련 또는 치료 시간을 15분 단축합니다.',
     },
+    recallHorn: {
+      name: '귀환 뿔피리',
+      short: '귀환',
+      desc: '아직 목표로 이동 중인 공격을 불러들입니다. 월드맵에서 내 부대를 누르세요. 뿔피리가 없으면 사파이어가 듭니다.',
+    },
     march_boost_25: {
       name: '행군 가속 25 %',
       short: '가속 25 %',
@@ -4115,6 +4150,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: '15分钟加速',
       short: '15m 通用',
       desc: '使正在进行的建造、研究、训练或治疗缩短 15 分钟。',
+    },
+    recallHorn: {
+      name: '召回号角',
+      short: '召回',
+      desc: '召回仍在出征途中的进攻部队。请在世界地图上点击你的部队。没有号角时，召回需要消耗蓝宝石。',
     },
     march_boost_25: {
       name: '行军加速 25 %',

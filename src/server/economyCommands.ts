@@ -66,6 +66,7 @@ import {
 import { awayTotal, completeHeal, completeTroopJobs, sanitizeTroopState, takeFromAway } from './economyTroops.ts';
 import { GIFT_CODE_CATALOG, normalizeGiftCode, type GiftCodeDefinition } from '../shared/giftCodeStore.ts';
 import { OFFER_PACKAGES } from '../shared/offersCatalog.ts';
+import { RECALL_HORN, RECALL_SAPPHIRES } from '../shared/marchRecall.ts';
 import { boostDelve, boostGather, boostHunt, MARCH_BOOSTS } from './marchBoost.ts';
 import { EXPEDITION_RULES, MAX_HERO_MARCH_BONUS, MAX_VOLCANO_MARCH_BONUS, calcExpeditionDuration, getMaxExpeditions, EXPEDITION_RECOVERY_MS } from '../shared/expeditionRules.ts';
 import { calcExplorationIdle, getExplorationStage, EXPLORATION_MAX_STAGE } from '../shared/explorationConfig.ts';
@@ -144,6 +145,8 @@ export interface CommandContext {
   /** Helden- und Vulkan-Bonus auf das Marschtempo als Anteil (vorläufig vom Browser gemeldet, serverseitig begrenzt). */
   /** Tempo-Item auf den Weg zum Rallye-Starter (liegt nicht im Wirtschaftsbuch). */
   boostJoin?: (marchId: string, pct: number) => boolean;
+  /** Angriff auf dem Hinweg umdrehen lassen; false, wenn er nicht (mehr) unterwegs ist. */
+  recallAttack?: (attackId: string) => boolean;
   /** Rallye-Tempo auf den gemeinsamen Marsch. Liefert den Ablehnungsgrund oder null, wenn er jetzt kürzer ist. */
   boostRally?: (rallyId: string, pct: number) => { code: string; error: string } | null;
   /** Testbetrieb: Shop-Angebote ohne Bezahlung. */
@@ -1592,6 +1595,23 @@ function runEconomyCommand(
     if (!done) return reject(ledger, completed, nowMs, 'no_march', 'Dieser Marsch ist nicht (mehr) unterwegs.');
     ledger.inventory[itemId] = have - 1;
     return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
+  if (command.type === 'attack_recall') {
+    const horns = ledger.inventory?.[RECALL_HORN] ?? 0;
+    const sapphires = ledger.sapphires ?? 0;
+    if (command.payment !== 'item' && command.payment !== 'sapphires') return reject(ledger, completed, nowMs, 'invalid_payment', 'Unbekannte Zahlungsart.');
+    const byHorn = command.payment === 'item';
+    if (!ledger.inventory || (byHorn && horns < 1)) return reject(ledger, completed, nowMs, 'no_item', 'Kein Rückruf-Horn im Rucksack.');
+    if (!byHorn && horns > 0) return reject(ledger, completed, nowMs, 'has_item', 'Du hast noch ein Rückruf-Horn.');
+    if (!byHorn && sapphires < RECALL_SAPPHIRES) return reject(ledger, completed, nowMs, 'sapphires', 'Nicht genügend Saphire.');
+    if (!ctx.recallAttack?.(String(command.expeditionId ?? ''))) return reject(ledger, completed, nowMs, 'no_march', 'Dieser Marsch ist nicht (mehr) unterwegs.');
+    if (byHorn) {
+      ledger.inventory[RECALL_HORN] = horns - 1;
+      return { ledger, response: snapshot(ledger, completed, nowMs) };
+    }
+    ledger.sapphires = sapphires - RECALL_SAPPHIRES;
+    return { ledger, response: { ...snapshot(ledger, completed, nowMs), sapphiresSpent: RECALL_SAPPHIRES } };
   }
 
   if (command.type === 'rally_boost') {

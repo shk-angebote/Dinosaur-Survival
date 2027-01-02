@@ -45,6 +45,13 @@ Laufende Angriffe stehen in der Weltdatei. War der Server aus, werden sie beim n
 - Der Verteidiger sieht oben eine rote Warnung mit Restzeit.
 - Nach dem Kampf bekommen beide einen Bericht im Postfach.
 
+## Zurückrufen
+
+- Solange der Trupp auf dem Hinweg ist, kehrt er auf Wunsch um (Trupp auf der Karte antippen oder „Zurück“ an der Marschkarte). Gilt für Siedlungen, Allianz-Bauwerke und Dino-Höhlen, nicht für Spähtrupps, Vulkan und Rallyes.
+- Kostet ein Rückruf-Horn. Nur wer keins hat, zahlt 80 Saphire (`src/shared/marchRecall.ts`).
+- Der Heimweg dauert so lange wie der Weg bis zur Umkehr. Ein durch den Angriff erloschener Feuerring kommt nicht zurück.
+- Befehl `attack_recall`, Regeln in `recallAttack` (`src/server/pvpAttacks.ts`).
+
 ## Spähen
 
 - Kostet 20 Fleisch und den eigenen Feuerwall. Der Spähtrupp ist schneller als ein Heer und belegt einen Marschplatz.
@@ -53,8 +60,7 @@ Laufende Angriffe stehen in der Weltdatei. War der Server aus, werden sie beim n
 
 ## Noch nicht enthalten
 
-- Einen Angriff kann man nicht zurückrufen.
-- Tempo-Items wirken nicht auf Angriffe.
+- Tempo-Items wirken nicht auf Angriffe (das würde dem Verteidiger die Vorwarnzeit nehmen).
 - Verstärkung und Rallye gegen Siedlungen bleiben gesperrt.
 
 ## Allein ausprobieren (Testschalter)

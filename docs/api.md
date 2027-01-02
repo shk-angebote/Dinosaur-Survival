@@ -460,6 +460,10 @@ Der Server bestimmt die Dauer selbst: Entfernung vom Dorfplatz zum Ziel, Heldenb
 
 Befehl `march_boost` (`itemId`: `march_boost_25` oder `march_boost_50`, `expeditionId`: Marsch-Kennung) verbraucht ein Item und verkürzt die restliche Zeit des laufenden Marschs um 25 % bzw. 50 %. Gilt für Jagd und Sammeln (Hin- und Rückweg) sowie den Weg zum Rallye-Starter und zurück (`rj_…`), nicht für den gemeinsamen Rallye-Marsch, den Vulkan, Expeditionen oder die Zeit beim Sammeln selbst. Regeln: `src/server/marchBoost.ts`. Zum Testen: Geschenkcode `TEMPO2026` (10 + 10, nur außerhalb des Produktivbetriebs oder mit `ENABLE_ADMIN_GIFT_CODES=true`).
 
+### Angriff zurückrufen
+
+Befehl `attack_recall` (`expeditionId`: Angriffs-Kennung, `payment`: `item` oder `sapphires`). `item` verbraucht ein `recallHorn`, `sapphires` kostet 80 Saphire (Antwort: `sapphiresSpent`) und geht nur ohne Horn. Bezahlt wird nur, wenn der Trupp wirklich umkehrt. Codes: `invalid_payment`, `no_item`, `has_item`, `sapphires`, `no_march`. Danach steht der Angriff auf `returning` mit `turned` (Ort der Umkehr), und die Karte zeigt allen den Heimweg von dort. Das Horn gibt es im Saphir-Laden, beim Wanderhändler, bei den Wochenzielen (4 Ziele) und als Geschenk der Spielleitung.
+
 ### Rallye-Tempo
 
 Befehl `rally_boost` (`itemId`: `rally_boost_25` oder `rally_boost_50`, `expeditionId`: Rallye-Kennung) verkürzt den Rest des gemeinsamen Marschs. Nur der Starter, je Weg (`boosted.out`, `boosted.back` in der Rallye) einmal, für alle Rallye-Ziele. Von Vulkan, Nestern und Höhlen gibt es keinen gemeinsamen Heimweg. Codes: `invalid_item`, `no_item`, `not_leader`, `no_march`, `already_boosted`. Verkürzt wird `marchDurationMs` oder `battleResult.returnEndsAt`, alles andere rechnet damit weiter. Regeln: `boostJointMarch` in `src/server/marchBoost.ts`. Zu bekommen für Herrscherpunkte beim Roulette.

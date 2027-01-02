@@ -3,6 +3,7 @@
  * Geprüft und gebucht wird nur auf dem Server (src/server/economyShop.ts).
  * HIER ANPASSEN: Waren, Preise, Grenzen und VIP-Stufen.
  */
+import { RECALL_HORN, RECALL_SAPPHIRES } from './marchRecall.ts';
 import type { TraderResource } from './traderRules.ts';
 import { weekEndsAt, weekIndex } from './weeklyRules.ts';
 
@@ -41,6 +42,7 @@ export const SAPPHIRE_GOODS: readonly SapphireGood[] = [
   { item: 'gearChest', n: 1, price: 200 },
   { item: 'march_boost_25', n: 1, price: 40 },
   { item: 'march_boost_50', n: 1, price: 80 },
+  { item: RECALL_HORN, n: 1, price: RECALL_SAPPHIRES },
   { item: 'teleportItem', n: 1, price: 400 },
 ];
 

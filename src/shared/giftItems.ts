@@ -23,7 +23,7 @@ export const GIFT_ITEMS: readonly GiftItem[] = [
   }),
   ...NEW_INVENTORY_ITEM_DEFS.map((d): GiftItem => ({ id: d.id, name: d.name, group: d.actionType === 'speedup' ? 'boosts' : 'heroes' })),
   ...list('boosts', { speedup5m: '5-Min.-Beschleuniger', speedup15m: '15-Min.-Beschleuniger' }),
-  ...list('travel', { march_boost_25: 'Marsch-Tempo 25 %', march_boost_50: 'Marsch-Tempo 50 %', rally_boost_25: 'Rallye-Tempo 25 %', rally_boost_50: 'Rallye-Tempo 50 %', teleportItem: 'Siedlungs-Teleport' }),
+  ...list('travel', { march_boost_25: 'Marsch-Tempo 25 %', march_boost_50: 'Marsch-Tempo 50 %', rally_boost_25: 'Rallye-Tempo 25 %', rally_boost_50: 'Rallye-Tempo 50 %', recallHorn: 'Rückruf-Horn', teleportItem: 'Siedlungs-Teleport' }),
   ...Object.entries(SHIELD_ITEMS).map(([id, s]): GiftItem => ({ id, name: `Feuerring (${s.label})`, group: 'travel' })),
   ...list('crates', { crateMeat: 'Fleisch-Vorratspaket', crateWood: 'Holz-Bündel', crateStone: 'Basalt-Kiste', crateFur: 'Fell-Ballen' }),
   ...list('stable', COMPANION_ITEM_NAMES),

@@ -42,10 +42,10 @@ export function caveMarchCard(caveId: string | undefined, to: { targetX: number;
 }
 
 /** Trupp zum Kampf um eine Höhle. `arrived`: angekommen, die Antwort des Servers steht noch aus. */
-export function caveMarchHtml(march: Pick<PvpMarch, 'cave' | 'targetX' | 'targetY' | 'troops'>, clock: string, arrived: boolean): string {
+export function caveMarchHtml(march: Pick<PvpMarch, 'cave' | 'targetX' | 'targetY' | 'troops'>, clock: string, arrived: boolean, extra = ''): string {
   const soldiers = TROOP_TYPES.reduce((sum, t) => sum + march.troops[t], 0);
   const phase = march.cave?.back ? 'Rückmarsch zur Siedlung' : arrived ? 'Trupp ist angekommen' : `Hinmarsch (${soldiers.toLocaleString('de-DE')} Soldaten)`;
-  return caveMarchCard(march.cave?.caveId, march, phase, clock);
+  return caveMarchCard(march.cave?.caveId, march, phase, clock, extra);
 }
 
 /** Oberer Teil des Fensters. Ändert sich im Kampf jede Sekunde und steht deshalb getrennt von den Knöpfen. */

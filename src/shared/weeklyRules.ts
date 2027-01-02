@@ -54,7 +54,7 @@ export interface WeeklyTierRule {
 /** Belohnungsstufen (Zahlen nach Prüfung durch den Wirtschafts-Designer, 21.12.2026). */
 export const WEEKLY_TIERS: WeeklyTierRule[] = [
   { points: 2, minutes: 30, minEach: 1500, sapphires: 0, goldenBones: 0, items: { vipToken100: 1, march_boost_25: 1 } },
-  { points: 4, minutes: 60, minEach: 3000, sapphires: 20, goldenBones: 0, items: { teleportItem: 1 }, weeklySpeedup: true },
+  { points: 4, minutes: 60, minEach: 3000, sapphires: 20, goldenBones: 0, items: { teleportItem: 1, recallHorn: 1 }, weeklySpeedup: true },
   { points: 6, minutes: 120, minEach: 5000, sapphires: 40, goldenBones: 2, items: { vipToken500: 1, march_boost_50: 1 } },
 ];
 

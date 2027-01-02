@@ -52,7 +52,7 @@ import { HERO_SKILLS, skillIds, skillLossFactor, skillMarchCut } from '../shared
 import { WORLD_BOSS } from '../shared/worldBossRules.ts';
 import { fireAshLeft, fireChunkProblem, fireChunksLeft, fireLoot, fireLootList, fireRainBar, freeFireChunks, nextFireChunk, smallestSquad } from './fireRainView';
 import { fireChunkSheetHtml, fireChunkWindowHtml } from './fireRainMarkup';
-import { CAVE_AREAS, cavePoint } from '../shared/caveSpots';
+import { CAVE_AREAS, CAVE_SPOTS, cavePoint } from '../shared/caveSpots';
 import { DELVE, clearedChambers } from '../shared/dinoCaves';
 import { caveCard, caveSign } from './caveView';
 import { caveActionsHtml, caveLiveHtml, caveMarchHtml, caveSignHtml } from './caveMarkup';
@@ -178,6 +178,8 @@ import {
   normalizeMarchSkinId,
   normalizeSettlementSkinId,
 } from '../shared/settlementSkins';
+import { arrowLineSvg, pickSquad, squadBadge, squadClockHtml, squadPos, squadSheetHtml } from './squads';
+import { RECALL_HORN, RECALL_SAPPHIRES } from '../shared/marchRecall';
 import { MARCH_LINE_COLORS, marchLineSide } from '../shared/marchLineColors';
 import { BUILD_PHASE_LABELS, buildMarches, buildRoutes } from './buildMarches';
 import {
@@ -739,6 +741,14 @@ export function initGameRuntime(hooks = {}) {
             accent: '#38bdf8',
             desc: 'Versetzt deine Siedlung auf einen freien Platz der Weltkarte. Eine Vorschau zeigt dir vorher, ob der Platz passt.',
             actionType: 'teleport'
+          },
+          {
+            id: RECALL_HORN,
+            name: 'Rückruf-Horn',
+            category: 'boosts',
+            accent: '#fbbf24',
+            desc: '', // steht in i18n.ts
+            actionType: 'recall_horn'
           },
           {
             id: 'march_boost_25',
@@ -1346,6 +1356,7 @@ export function initGameRuntime(hooks = {}) {
             speedup5m: 0,
             speedup15m: 0,
             teleportItem: 0,
+            [RECALL_HORN]: 0,
             march_boost_25: 0,
             march_boost_50: 0,
             rally_boost_25: 0,
@@ -4620,6 +4631,13 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
           if (itemDef.actionType === 'shield') {
             if (have > 0) runShieldCommand('shield_use', itemDef.id);
+            return;
+          }
+          if (itemDef.actionType === 'recall_horn') {
+            if (have <= 0) return;
+            SoundFX.play('tap');
+            switchTab('worldmap');
+            showFogNotice(tm('Tippe auf der Weltkarte auf deinen Angriffstrupp und dann auf „Zurückrufen“.'));
             return;
           }
           if (itemDef.actionType === 'march_boost') {
@@ -11192,6 +11210,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (RALLY_BOOSTS[itemId]) {
             return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22V3M5 4h13l-3 4 3 4H5"/><path d="m14 14-3 4h5l-3 4"/></svg>`;
           }
+          if (itemId === RECALL_HORN) {
+            return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9c0 7 5 11 11 11 3 0 5-1.5 5-4 0-2-1.5-3-3.5-3C10 13 8 10 7 7Z"/><path d="m3 9 4-2"/><path d="M14 3h4a3 3 0 0 1 0 6h-5"/><path d="m15 3.5-3 2.5 3 2.5"/></svg>`;
+          }
           if (itemId === 'march_boost_25' || itemId === 'march_boost_50') {
             return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>`;
           }
@@ -14164,7 +14185,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           } else {
             const tabCategoryMap = {
               resources: (it) => it.category === 'resources',
-              boosts: (it) => it.actionType === 'speedup' || it.actionType === 'march_boost' || it.actionType === 'rally_boost' || it.actionType === 'shield',
+              boosts: (it) => it.actionType === 'speedup' || it.actionType === 'march_boost' || it.actionType === 'recall_horn' || it.actionType === 'rally_boost' || it.actionType === 'shield',
               bonus: (it) =>
                 it.id === 'teleportItem' ||
                 it.id === 'shamanTotem' ||
@@ -16095,6 +16116,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (march.kind === 'volcano') {
             return { wx: VOLCANO_POS.wx, wy: VOLCANO_POS.wy };
           }
+          if (march.kind === 'pvp' && march.phase === 'marching_back' && typeof march.returnFromX === 'number') {
+            return { wx: (march.returnFromX / 100) * WORLD_GRID_COLS, wy: (march.returnFromY / 100) * WORLD_GRID_ROWS }; // zurückgerufen
+          }
           if (march.kind === 'nest' || march.kind === 'pvp') {
             return { wx: (march.targetX / 100) * WORLD_GRID_COLS, wy: (march.targetY / 100) * WORLD_GRID_ROWS };
           }
@@ -16520,17 +16544,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
         // BUILDING_EPIC_TIERS & getBuildingEpicTierInfo imported from ./villageBuildings
 
-        // Kompaktes Restzeit-Badge unterhalb der 3D-Raptoren (2D-Raptoren entfernt — Darstellung erfolgt rein über WorldMap3D)
-        function renderMarchTimerBadgeSVG(mx, my, accentColor = '#fbbf24', remSec = null) {
-          if (typeof remSec !== 'number' || remSec <= 0) return '';
-          return `
-            <g class="wm-march-timer" transform="translate(${mx.toFixed(1)}, ${(my + 26).toFixed(1)})">
-              <rect x="-22" y="-7" width="44" height="14" rx="7" fill="rgba(12, 10, 9, 0.86)" stroke="${accentColor}" stroke-width="1.15"/>
-              <text x="0" y="3" text-anchor="middle" fill="#fef3c7" font-size="8.5" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${fmtClock(remSec)}</text>
-            </g>
-          `;
-        }
-
         let worldMarchAnimRaf = null;
         /** Laufende Trupps aller Allianzen von und zu ihren Bauwerken (Daten vom Server, siehe buildMarches.ts). */
         function getBuildRoutes(now) {
@@ -16563,6 +16576,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               lastDraw = ts;
               const { vw, vh } = getWorldViewportSize();
               renderWorldMarchSvg(vw, vh);
+              followSquadStep(now);
             }
             if (!hasMovingOwn && !hasMovingOther) {
               worldMarchAnimRaf = null;
@@ -16590,138 +16604,304 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           `;
         }
 
+        const squadTags = { from: null, byUid: new Map() };
+        /** Allianz-Kürzel eines Spielers; die Liste wird nur bei neuen Allianzdaten gebaut. */
+        function allianceTagOf(uid) {
+          const list = mpWorld.alliances || [];
+          if (squadTags.from !== list) {
+            squadTags.from = list;
+            squadTags.byUid = new Map();
+            for (const a of list) for (const u of a.memberUids || (a.members || []).map((m) => m.uid)) squadTags.byUid.set(u, a.tag || '');
+          }
+          return squadTags.byUid.get(uid) || '';
+        }
+
+        const OWN_SQUAD_TITLES = { hunt: 'Jagdtrupp', volcano: 'Vulkantrupp', nest: 'Nesttrupp', delve: 'Höhlentrupp' };
+        const OTHER_SQUAD_TITLES = { ...OWN_SQUAD_TITLES, attack: 'Angriff', rally: 'Rallye', swarm: 'Dinoschwarm' };
+
+        /** Worum es bei einem eigenen Trupp geht und wohin er will. */
+        function ownSquadInfo(march) {
+          const kind = march.kind || 'gather';
+          if (kind === 'pvp') {
+            const spot = march.cave && CAVE_SPOTS.find((c) => c.id === march.cave.caveId);
+            return { title: march.scout ? 'Spähtrupp' : spot ? 'Höhlentrupp' : 'Angriff', target: spot ? spot.name : march.targetName || 'Siedlung' };
+          }
+          if (kind === 'settlement') {
+            return { title: march.action === 'scout' ? 'Spähtrupp' : march.action === 'reinforce' ? 'Verstärkung' : 'Angriff', target: march.targetName || 'Siedlung' };
+          }
+          if (kind === 'hunt') {
+            const sp = getDinoSpecies(march.speciesId);
+            return { title: OWN_SQUAD_TITLES.hunt, target: sp ? `${sp.name} (St. ${march.dinoLevel})` : 'Ziel' };
+          }
+          if (kind === 'volcano') return { title: OWN_SQUAD_TITLES.volcano, target: 'Vulkan-Zitadelle' };
+          if (kind === 'nest') return { title: OWN_SQUAD_TITLES.nest, target: march.targetName || 'Ziel' };
+          if (kind === 'delve') {
+            const spot = CAVE_SPOTS.find((c) => c.id === march.job.caveId);
+            return { title: OWN_SQUAD_TITLES.delve, target: spot ? spot.name : 'Ziel' };
+          }
+          if (isFireChunkId(march.nodeId)) return { title: 'Sammeltrupp', target: 'Glutbrocken' };
+          const info = getWorldNodeInfo(march.nodeId);
+          return { title: 'Sammeltrupp', target: `${march.targetName || (info ? info.name : 'Sammelstelle')} (St. ${march.targetLevel || (info ? info.level : 1)})` };
+        }
+
+        /** Kann man den Trupp umdrehen? Angriffe kosten Horn oder Saphire, der Rest ist frei. */
+        function ownSquadRecall(march) {
+          if (march.phase !== 'marching_out' || march.kind === 'nest' || march.kind === 'delve') return undefined;
+          if (march.kind === 'pvp') return march.scout ? undefined : 'paid';
+          return isFireChunkId(march.nodeId) ? undefined : 'free';
+        }
+
+        const squadHeroes = (ids) =>
+          (ids || []).map((id) => {
+            const def = HEROES_LIST.find((h) => h.id === id);
+            return { name: def ? def.name : id, img: HERO_PORTRAIT_IMAGES[id] };
+          });
+
+        /** Alle Trupps, die gerade laufen: eigene, fremde und die zu Allianz-Bauwerken. Einzige Quelle für Linie, Schild, Antippen und Fenster. */
+        function getMovingSquads(now) {
+          const ownUid = mpWorld.session ? mpWorld.session.uid : null;
+          const myAlliance = getMyAllianceLive();
+          const home = getHomePos();
+          const ownName = (mpWorld.session && mpWorld.session.tribeName) || state.tribeName || '';
+          const out = [];
+          for (const march of state.worldMarches || []) {
+            if (!isMarchActivelyTraveling(march, now)) continue;
+            const goal = resolveMarchTargetWorldCoords(march);
+            if (!goal) continue;
+            const back = march.phase === 'marching_back';
+            const { title, target } = ownSquadInfo(march);
+            const here = { wx: home.wx, wy: home.wy };
+            const boostable = march.kind === 'delve' || march.serverHunt || march.serverGather;
+            out.push({
+              id: String(march.id),
+              own: true,
+              title,
+              name: ownName,
+              tag: (myAlliance && myAlliance.tag) || '',
+              fromName: !back ? 'Deine Siedlung' : typeof march.returnFromX === 'number' ? 'Umkehrpunkt' : target,
+              toName: back ? 'Deine Siedlung' : target,
+              from: back ? goal : here,
+              to: back ? here : goal,
+              startedAt: Number(march.startedAt),
+              endsAt: Number(march.phaseEndsAt),
+              back,
+              color: MARCH_LINE_COLORS.own,
+              troops: march.troops || (march.job && march.job.troops),
+              heroes: squadHeroes(march.heroes || (march.job && march.job.heroIds)),
+              recall: ownSquadRecall(march),
+              boostId: boostable ? march.id : undefined
+            });
+          }
+          for (const om of mpWorld.marches || []) {
+            const mine = Boolean(ownUid && om.uid === ownUid);
+            if (mine && om.kind !== 'rally') continue; // eigene Rallye-Märsche kommen vom Server
+            if (om.status !== 'active' || now >= (om.endsAt || 0)) continue;
+            const back = String(om.marchId || '').endsWith('_back');
+            const label = om.targetLabel || 'Ziel';
+            out.push({
+              id: `mp:${om.marchId || om.uid}`,
+              own: mine,
+              title: OTHER_SQUAD_TITLES[om.kind] || 'Sammeltrupp',
+              name: om.kind === 'swarm' ? '' : om.tribeName || '',
+              tag: allianceTagOf(om.uid),
+              fromName: back ? label : om.kind === 'swarm' ? 'Dinonest' : 'Siedlung',
+              toName: back ? 'Siedlung' : label,
+              from: { wx: (Number(om.fromX) / 100) * WORLD_GRID_COLS, wy: (Number(om.fromY) / 100) * WORLD_GRID_ROWS },
+              to: { wx: (Number(om.toX) / 100) * WORLD_GRID_COLS, wy: (Number(om.toY) / 100) * WORLD_GRID_ROWS },
+              startedAt: Number(om.startedAt || now),
+              endsAt: Number(om.endsAt),
+              back,
+              color: MARCH_LINE_COLORS[marchLineSide(om, ownUid, myAlliance)],
+              boostId: mine ? om.marchId : undefined
+            });
+          }
+          for (const { march, from, to } of getBuildRoutes(now)) {
+            const mine = Boolean(ownUid && march.uid === ownUid);
+            const back = march.phase === 'back';
+            const member = ((myAlliance && myAlliance.members) || []).find((m) => m.uid === march.uid);
+            const settlement = (mpWorld.settlements || []).find((x) => x.uid === march.uid);
+            const village = mine ? 'Deine Siedlung' : 'Siedlung';
+            out.push({
+              id: march.id,
+              own: mine,
+              title: 'Bautrupp',
+              name: mine ? ownName : (settlement && settlement.tribeName) || (member && member.tribeName) || '',
+              tag: allianceTagOf(march.uid),
+              fromName: back ? march.label : village,
+              toName: back ? village : march.label,
+              from,
+              to,
+              startedAt: march.startedAt,
+              endsAt: march.endsAt,
+              back,
+              color: MARCH_LINE_COLORS[marchLineSide(march, ownUid, myAlliance)],
+              troops: mine ? march.squad.troops : undefined,
+              heroes: mine ? squadHeroes(march.squad.heroIds) : undefined,
+              recall: mine && !back && march.target ? 'build' : undefined,
+              buildTarget: march.target || undefined
+            });
+          }
+          return out;
+        }
+
+        /** Unter diesem Zoom stehen die Namen zu dicht, dann bleibt nur die Uhr. */
+        const SQUAD_NAME_MIN_ZOOM = WORLD_CAM_DEFAULT_ZOOM * 0.75;
+        /** Trupps auf dem Bildschirm beim letzten Zeichnen, für das Antippen. */
+        let squadPoints = [];
+        let followSquadId = null;
+
         function renderWorldMarchSvg(vw, vh) {
           const svgEl = document.getElementById('worldMarchSvg');
           if (!svgEl) return;
           svgEl.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
           svgEl.setAttribute('preserveAspectRatio', 'none');
           const now = gameNow();
-          const home = getHomePos();
-          const ownUid = mpWorld.session ? mpWorld.session.uid : null;
           const has3dMap = Boolean(window.WorldMap3D && window.WorldMap3D.isReady());
+          const showNames = worldCam.zoom >= SQUAD_NAME_MIN_ZOOM;
+          const icy = getEffectiveMarchSkinId() === 'icy_dragon';
+          const squads = getMovingSquads(now);
           let svgHtml = '';
-          let anyMoving = false;
-
-          const activeMarchSkinId = getEffectiveMarchSkinId();
-          const activeMarchSkin = getMarchSkinById(activeMarchSkinId);
-          const ownColor = MARCH_LINE_COLORS.own;
-          const ownDash = activeMarchSkin.lineDashArray ? ` stroke-dasharray="${activeMarchSkin.lineDashArray}"` : '';
-          // Leuchtschein als breite, blasse Linie: ein Filter kostet auf Handys bei jedem Bild viel Speicher
-          const ownLineSvg = (seg, cls) =>
-            [`stroke-width:9px;opacity:0.28`, `stroke-width:3px`].map((look) =>
-              `<line class="wm-march-line ${cls}" style="stroke:${ownColor};${look}"${ownDash} x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`
-            ).join('');
-
-          for (const march of state.worldMarches || []) {
-            // Marschroute & Timer-Badge werden NUR angezeigt, solange der 3D-Trupp unterwegs ist,
-            // und sofort ausgeblendet, sobald das Ziel erreicht wurde (prog >= 1 oder gathering/occupying/attacking).
-            if (!isMarchActivelyTraveling(march, now)) continue;
-
-            const isHunt = isAttackMarch(march);
-            const isVolcano = march.kind === 'volcano';
-            const targetCoords = resolveMarchTargetWorldCoords(march);
-            if (!targetCoords) continue;
-            const targetWx = targetCoords.wx;
-            const targetWy = targetCoords.wy;
-            const total = Math.max(1000, march.phaseEndsAt - march.startedAt);
-            const prog = Math.min(1, Math.max(0, (now - march.startedAt) / total));
-            if (prog >= 1) continue;
-
-            const remSec = Math.max(0, (march.phaseEndsAt - now) / 1000);
-            if (march.phase === 'marching_out') {
-              anyMoving = true;
-              const seg = worldSegmentToScreen(home.wx, home.wy, targetWx, targetWy, vw, vh);
-              const curWx = home.wx + (targetWx - home.wx) * prog;
-              const curWy = home.wy + (targetWy - home.wy) * prog;
-              const curPt = worldToScreen(curWx, curWy, vw, vh);
-              const lineCls = isVolcano ? 'volcano-out' : isHunt ? 'hunt-out' : 'out';
-              if (seg.visible) {
-                svgHtml += ownLineSvg(seg, lineCls);
-              }
-              if (curPt.visible) {
-                if (!has3dMap) {
-                  const angleDeg = seg.visible
-                    ? (Math.atan2(seg.y2 - seg.y1, seg.x2 - seg.x1) * 180) / Math.PI
-                    : 0;
-                  svgHtml += renderMarch2DFallbackMarkerSVG(
-                    curPt.sx,
-                    curPt.sy,
-                    angleDeg,
-                    ownColor,
-                    activeMarchSkinId === 'icy_dragon'
-                  );
-                }
-                svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, ownColor, remSec);
-              }
-            } else if (march.phase === 'marching_back') {
-              anyMoving = true;
-              const seg = worldSegmentToScreen(targetWx, targetWy, home.wx, home.wy, vw, vh);
-              const curWx = targetWx + (home.wx - targetWx) * prog;
-              const curWy = targetWy + (home.wy - targetWy) * prog;
-              const curPt = worldToScreen(curWx, curWy, vw, vh);
-              if (seg.visible) {
-                svgHtml += ownLineSvg(seg, isHunt ? 'hunt-back' : 'back');
-              }
-              if (curPt.visible) {
-                if (!has3dMap) {
-                  const angleDeg = seg.visible
-                    ? (Math.atan2(seg.y2 - seg.y1, seg.x2 - seg.x1) * 180) / Math.PI
-                    : 0;
-                  svgHtml += renderMarch2DFallbackMarkerSVG(
-                    curPt.sx,
-                    curPt.sy,
-                    angleDeg,
-                    ownColor,
-                    activeMarchSkinId === 'icy_dragon'
-                  );
-                }
-                svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, ownColor, remSec);
-              }
-            }
-          }
-
-          // Fremde Spielermärsche auf der gemeinsamen Weltkarte einzeichnen (Route + Timer unter den 3D-Raptoren)
-          const myAlliance = getMyAllianceLive();
-          for (const om of mpWorld.marches || []) {
-            if (ownUid && om.uid === ownUid && om.kind !== 'rally') continue; // eigene Rallye-Märsche kommen vom Server
-            if (om.status !== 'active') continue;
-            const dur = Math.max(1000, (om.endsAt || now + 10000) - (om.startedAt || now));
-            const p = Math.min(1, Math.max(0, (now - (om.startedAt || now)) / dur));
-            if (p >= 1) continue;
-            anyMoving = true;
-            const fromWx = (om.fromX / 100) * WORLD_GRID_COLS;
-            const fromWy = (om.fromY / 100) * WORLD_GRID_ROWS;
-            const toWx = (om.toX / 100) * WORLD_GRID_COLS;
-            const toWy = (om.toY / 100) * WORLD_GRID_ROWS;
-            const seg = worldSegmentToScreen(fromWx, fromWy, toWx, toWy, vw, vh);
-            const curPt = worldToScreen(fromWx + (toWx - fromWx) * p, fromWy + (toWy - fromWy) * p, vw, vh);
-            const remSec = Math.max(0, ((om.endsAt || now) - now) / 1000);
-            const sideColor = MARCH_LINE_COLORS[marchLineSide(om, ownUid, myAlliance)];
+          squadPoints = [];
+          for (const squad of squads) {
+            const seg = worldSegmentToScreen(squad.from.wx, squad.from.wy, squad.to.wx, squad.to.wy, vw, vh);
             if (seg.visible) {
-              svgHtml += `<line class="wm-march-line other-player" style="stroke:${sideColor}" x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
+              // Leuchtschein als breite, blasse Linie: ein Filter kostet auf Handys bei jedem Bild viel Speicher
+              if (squad.own) {
+                svgHtml += `<line class="wm-march-glow" style="stroke:${squad.color}" x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
+              }
+              svgHtml += arrowLineSvg(seg, squad.color, squad.own);
             }
-            if (curPt.visible) {
-              svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, sideColor, remSec);
+            const pos = squadPos(squad, now);
+            const pt = worldToScreen(pos.wx, pos.wy, vw, vh);
+            if (!pt.visible) continue;
+            squadPoints.push({ id: squad.id, sx: pt.sx, sy: pt.sy });
+            if (!has3dMap) {
+              const angleDeg = seg.visible ? (Math.atan2(seg.y2 - seg.y1, seg.x2 - seg.x1) * 180) / Math.PI : 0;
+              svgHtml += renderMarch2DFallbackMarkerSVG(pt.sx, pt.sy, angleDeg, squad.color, squad.own && icy);
             }
-          }
-          // Trupps zu und von Allianz-Bauwerken: gleiche Linie und Uhr wie bei allen anderen Märschen
-          for (const { march, from, to } of getBuildRoutes(now)) {
-            anyMoving = true;
-            const mine = Boolean(ownUid && march.uid === ownUid);
-            const p = Math.min(1, Math.max(0, (now - march.startedAt) / Math.max(1000, march.endsAt - march.startedAt)));
-            const seg = worldSegmentToScreen(from.wx, from.wy, to.wx, to.wy, vw, vh);
-            const curPt = worldToScreen(from.wx + (to.wx - from.wx) * p, from.wy + (to.wy - from.wy) * p, vw, vh);
-            const col = MARCH_LINE_COLORS[marchLineSide(march, ownUid, myAlliance)];
-            if (seg.visible) {
-              svgHtml += mine
-                ? ownLineSvg(seg, march.phase === 'back' ? 'back' : 'out')
-                : `<line class="wm-march-line other-player" style="stroke:${col}" x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
-            }
-            if (curPt.visible) svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, col, (march.endsAt - now) / 1000);
+            svgHtml += squadBadge(squad, pt.sx, pt.sy, (squad.endsAt - now) / 1000, showNames);
           }
           patchSvg(svgEl, svgHtml);
-          if (anyMoving && activeTab === 'worldmap') {
+          if (openSheet && openSheet.type === 'squad') renderSquadSheet(openSheet.id, squads);
+          if (squads.length && activeTab === 'worldmap') {
             ensureWorldMarchAnimLoop();
+          }
+        }
+
+        /** Die Karte bleibt beim Trupp, bis man sie verschiebt oder er am Ziel ist. */
+        function followSquadStep(now) {
+          if (!followSquadId) return;
+          const squad = getMovingSquads(now).find((q) => q.id === followSquadId);
+          if (!squad) {
+            followSquadId = null;
+            return;
+          }
+          const pos = squadPos(squad, now);
+          setWorldCameraTarget(pos.wx, pos.wy, worldCam.targetZoom || worldCam.zoom, true);
+        }
+
+        function openSquadSheet(squadId) {
+          openSheet = { type: 'squad', id: String(squadId) };
+          document.getElementById('detailBackdrop')?.classList.add('open');
+          renderSheet();
+        }
+
+        /** Dörfer tragen überall das Feld ihrer Ecke, Trupps laufen aber zur Mitte. */
+        function shownTile(p) {
+          const half = SETTLEMENT_FOOTPRINT_SIZE / 2;
+          const home = getHomePos();
+          if (Math.hypot(home.wx - p.wx, home.wy - p.wy) < 0.6) return { wx: p.wx - half, wy: p.wy - half };
+          const st = (mpWorld.settlements || []).find((x) => Math.hypot(Number(x.tileX) + half - p.wx, Number(x.tileY) + half - p.wy) < 0.6);
+          return st ? { wx: Number(st.tileX), wy: Number(st.tileY) } : p;
+        }
+
+        function renderSquadSheet(squadId, squads) {
+          const now = gameNow();
+          const squad = (squads || getMovingSquads(now)).find((q) => q.id === squadId);
+          // Angekommen oder umgedreht und daheim: Es gibt nichts mehr zu zeigen
+          if (!squad) return closeSheet();
+          document.getElementById('sheetTitle').textContent = squad.title;
+          document.getElementById('sheetSub').textContent = squad.back ? 'Rückmarsch' : 'Hinmarsch';
+          const body = document.getElementById('sheetBody');
+          if (!body.querySelector('.squad-live')) body.innerHTML = '<div class="squad-sheet"><div class="squad-live"></div><div class="squad-body"></div></div>';
+          setHtmlIfChanged(body.querySelector('.squad-live'), squadClockHtml(squad, now));
+          setHtmlIfChanged(
+            body.querySelector('.squad-body'),
+            squadSheetHtml(squad, {
+              horns: (state.inventory && state.inventory[RECALL_HORN]) || 0,
+              sapphires: getSapphireBalance(),
+              boosts: squad.boostId ? renderBoostButtons(squad.boostId) : '',
+              tileOf: shownTile
+            })
+          );
+        }
+
+        /** Knöpfe im Fenster eines Trupps. Liefert true, wenn der Klick dazugehört. */
+        function handleSquadClick(target) {
+          if (!openSheet || openSheet.type !== 'squad') return false;
+          const squadId = openSheet.id;
+          const go = target.closest('[data-squad-go]');
+          if (go) {
+            const squad = getMovingSquads(gameNow()).find((q) => q.id === squadId);
+            closeSheet();
+            if (!squad) return true;
+            SoundFX.play('tap');
+            followSquadId = null;
+            const p = go.dataset.squadGo === 'from' ? squad.from : squad.to;
+            setWorldCameraTarget(p.wx, p.wy, worldCam.zoom, true);
+            return true;
+          }
+          if (target.closest('[data-squad-follow]')) {
+            SoundFX.play('tap');
+            closeSheet();
+            followSquadId = squadId;
+            followSquadStep(gameNow());
+            ensureWorldMarchAnimLoop();
+            return true;
+          }
+          const boost = target.closest('[data-wm-boost]');
+          if (boost) {
+            useMarchBoost(boost.dataset.wmBoost, boost.dataset.wmBoostMarch);
+            return true;
+          }
+          const recall = target.closest('[data-squad-recall]');
+          if (recall) {
+            void recallAttackMarch(squadId, recall.dataset.squadRecall);
+            return true;
+          }
+          return false;
+        }
+
+        /** Angriff umdrehen: Der Server zieht Horn oder Saphire ab und lässt den Trupp heimlaufen. */
+        async function recallAttackMarch(attackId, payment) {
+          if (buildCommandBusy) return;
+          if (payment === 'sapphires') {
+            const yes = await showRingDialog(tm(`Angriff für ${fmtInt(RECALL_SAPPHIRES)} Saphire zurückrufen?`), [
+              { label: tm('Abbrechen'), value: false },
+              { label: tm('Zurückrufen'), value: true, primary: true }
+            ]);
+            if (!yes || buildCommandBusy) return;
+          }
+          buildCommandBusy = true;
+          try {
+            const resp = await runServerCommand({ type: 'attack_recall', expeditionId: attackId, payment }, (r) => {
+              if (!r.ok) return;
+              if (r.sapphiresSpent) state.sapphires = Math.max(0, getSapphireBalance() - Number(r.sapphiresSpent));
+              state.inventory[RECALL_HORN] = (r.inventory && r.inventory[RECALL_HORN]) || 0;
+              applyServerEconomy(r);
+            });
+            if (!resp.ok) {
+              SoundFX.play('error');
+              showFogNotice(describeCommandError(resp));
+              return;
+            }
+            SoundFX.play('horn');
+            await refreshPvp();
+            saveState();
+            renderAll();
+            renderWorldMap();
+          } finally {
+            buildCommandBusy = false;
           }
         }
 
@@ -18536,7 +18716,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             marchBar.innerHTML = marches
               .map((m) => {
                 const rem = Math.max(0, (m.phaseEndsAt - now) / 1000);
-                if (m.cave) return caveMarchHtml(m, fmtClock(rem), rem <= 0);
+                const callBack = ownSquadRecall(m) === 'paid' && rem > 0 ? `<button class="wm-recall-btn" data-squad-open="${m.id}">Zurück</button>` : '';
+                if (m.cave) return caveMarchHtml(m, fmtClock(rem), rem <= 0, callBack);
                 if (m.kind === 'delve') return delveMarchHtml(m, now, fmtClock(rem), renderBoostButtons(m.id));
                 if (m.kind === 'pvp') {
                   const soldiers = (m.troops?.slinger || 0) + (m.troops?.clubman || 0) + (m.troops?.dinorider || 0);
@@ -18549,6 +18730,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                         </div>
                         <div class="wm-march-phase">${m.phase !== 'marching_out' ? 'Rückmarsch zur Siedlung' : m.scout ? 'Hinmarsch' : `Hinmarsch (${fmtInt(soldiers)} Soldaten)`}</div>
                       </div>
+                      ${callBack}
                     </div>`;
                 }
                 if (m.kind === 'nest') {
@@ -20553,6 +20735,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             renderCaveSheet(openSheet.id);
           } else if (openSheet.type === 'delve') {
             renderDelveSheet(openSheet.id);
+          } else if (openSheet.type === 'squad') {
+            renderSquadSheet(openSheet.id);
           } else if (openSheet.type === 'shamanTotem') {
             renderShamanTotemSheet();
           } else if (openSheet.type === 'allianceNode') {
@@ -24863,6 +25047,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               return;
             }
 
+            followSquadId = null;
             stopWorldCamAnimation();
             worldCam.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -25049,6 +25234,15 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               // Direktes Antippen auf ein 3D-Modell (Siedlung, Sammelstelle, Dino oder Allianz-Struktur) per Raycast
               tapGuard.done();
               const rect = wmViewport.getBoundingClientRect();
+              const squadId = pickSquad(squadPoints, e.clientX - rect.left, e.clientY - rect.top);
+              if (squadId) {
+                clearEmptyTileSelection();
+                clearWorldNodePreview();
+                tapSettlement(null);
+                SoundFX.play('tap');
+                openSquadSheet(squadId);
+                return;
+              }
               const pick = isWorldMap3DReady()
                 ? window.WorldMap3D.pickEntityAt(e.clientX - rect.left, e.clientY - rect.top)
                 : null;
@@ -25519,6 +25713,13 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           });
 
           document.getElementById('wmMarchBar').addEventListener('click', (e) => {
+            const squadBtn = e.target.closest('[data-squad-open]');
+            if (squadBtn) {
+              e.stopPropagation();
+              SoundFX.play('tap');
+              openSquadSheet(squadBtn.dataset.squadOpen);
+              return;
+            }
             const conRecallBtn = e.target.closest('[data-con-recall]');
             if (conRecallBtn) {
               e.stopPropagation();
@@ -26128,6 +26329,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
           document.getElementById('sheetBody').addEventListener('click', (e) => {
             if (handleDelveClick(e.target)) return;
+            if (handleSquadClick(e.target)) return;
             const huntHeroBtn = e.target.closest('[data-hunt-toggle-hero]');
             if (huntHeroBtn) {
               toggleHuntDraftHero(huntHeroBtn.dataset.huntToggleHero);

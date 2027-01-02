@@ -210,7 +210,7 @@ import { dropShieldForAttack, effectiveShieldUntil } from './src/shared/shieldRu
 import { WORLD_BOSS } from './src/shared/worldBossRules.ts';
 import { recordPvpBattle, scoresOfSeason } from './src/shared/pvpRanking.ts';
 import { startWorldBossAttack, tickWorldBoss, worldBossReservation, worldBossSwitch, worldBossView, type WorldBossAttack, type WorldBossContext } from './src/server/worldBoss.ts';
-import { pvpOverview, pvpReservation, startPvpAttack, startPvpScout, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
+import { pvpOverview, pvpReservation, recallAttack, startPvpAttack, startPvpScout, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
 import { removeDestroyedStructure } from './src/shared/structureSiege.ts';
 import { startStructureAttack, structureArrives, type StructureContext } from './src/server/structureAttacks.ts';
 import { villagePoint } from './src/shared/marchRules.ts';
@@ -1255,6 +1255,7 @@ async function startServer() {
       'rename',
       'march_boost',
       'rally_boost',
+      'attack_recall',
       'shield_buy',
       'shield_use',
       'shield_spy',
@@ -1387,6 +1388,19 @@ async function startServer() {
               return true;
             }
             return false;
+          },
+          recallAttack: (attackId: string) => {
+            const attack = worldStore.pvpAttacks.get(attackId);
+            const turned = attack && recallAttack(worldStore.pvpAttacks, identity.uid, attackId, villagePoint(villageTile(identity.uid)), villagePoint(attack.targetTile), Date.now());
+            if (!turned) return false;
+            worldStore.schedulePersist();
+            const out = worldStore.activeMarches.get(attackId);
+            if (out) {
+              worldStore.upsertMarch({ ...out, status: 'completed' });
+              broadcast({ type: 'world:march', payload: { ...out, status: 'completed' } });
+            }
+            publishPvpMarch(turned, true);
+            return true;
           },
           boostRally: (rallyId: string, pct: number) => {
             const rally = worldStore.rallies.get(rallyId);
@@ -5277,7 +5291,7 @@ async function startServer() {
     // Spähtrupps sehen andere Spieler nicht auf der Karte
     if (attack.scout) return;
     const home = villagePoint(villageTile(attack.attackerUid));
-    const target = villagePoint(attack.targetTile);
+    const target = attack.turned ?? villagePoint(attack.targetTile);
     const [from, to] = back ? [target, home] : [home, target];
     const march: WorldMarchDTO = {
       marchId: back ? `${attack.attackId}_back` : attack.attackId,
@@ -5288,7 +5302,7 @@ async function startServer() {
       fromY: from.yPct,
       toX: to.xPct,
       toY: to.yPct,
-      targetLabel: attack.defenderName,
+      targetLabel: back && attack.turned ? 'Umkehrpunkt' : attack.defenderName,
       startedAt: back ? attack.arrivesAt : attack.startedAt,
       endsAt: back ? attack.returnsAt : attack.arrivesAt,
       status: 'active',

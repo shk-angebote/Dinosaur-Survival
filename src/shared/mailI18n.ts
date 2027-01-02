@@ -23,6 +23,7 @@ import { RALLY_TEXT_ROWS } from './uiTextRally.ts';
 import { SHOP_TEXT_ROWS } from './uiTextShop.ts';
 import { ACCOUNT_TEXT_ROWS } from './uiTextAccount.ts';
 import { BATTLE_REPORT_TEXT_ROWS } from './uiTextBattleReport.ts';
+import { SQUAD_TEXT_ROWS } from './uiTextSquads.ts';
 import { JOIN_TEXT_ROWS } from './uiTextJoin.ts';
 import { WORLD_NODE_NAME_ROWS } from './i18nWorldAndCombat.ts';
 
@@ -266,7 +267,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const exact = new Map<string, string[]>();
 const patterns: { regex: RegExp; names: string[]; row: string[]; weight: number }[] = [];
-for (const row of [...SHOP_TEXT_ROWS, ...ACCOUNT_TEXT_ROWS, ...JOIN_TEXT_ROWS, ...BATTLE_REPORT_TEXT_ROWS, ...WORLD_NODE_NAME_ROWS, ...BUILDING_TEXT_ROWS, ...CAVE_TEXT_ROWS, ...RALLY_TEXT_ROWS, ...WORLD_TEXT_ROWS, ...WILD_TEXT_ROWS, ...MISC_TEXT_ROWS, ...ALLIANCE_TEXT_ROWS, ...BATTLE_TEXT_ROWS, ...ONLINE_TEXT_ROWS, ...SERVER_TEXT_ROWS, ...SERVER_ALLIANCE_TEXT_ROWS, ...WORLD_BOSS_TEXT_ROWS, ...STABLE_TEXT_ROWS, ...PROFILE_TEXT_ROWS, ...GAME_TEXT_ROWS, ...GAME_ALLIANCE_TEXT_ROWS, ...MAIL_TEXT_ROWS]) {
+for (const row of [...SHOP_TEXT_ROWS, ...ACCOUNT_TEXT_ROWS, ...JOIN_TEXT_ROWS, ...BATTLE_REPORT_TEXT_ROWS, ...SQUAD_TEXT_ROWS, ...WORLD_NODE_NAME_ROWS, ...BUILDING_TEXT_ROWS, ...CAVE_TEXT_ROWS, ...RALLY_TEXT_ROWS, ...WORLD_TEXT_ROWS, ...WILD_TEXT_ROWS, ...MISC_TEXT_ROWS, ...ALLIANCE_TEXT_ROWS, ...BATTLE_TEXT_ROWS, ...ONLINE_TEXT_ROWS, ...SERVER_TEXT_ROWS, ...SERVER_ALLIANCE_TEXT_ROWS, ...WORLD_BOSS_TEXT_ROWS, ...STABLE_TEXT_ROWS, ...PROFILE_TEXT_ROWS, ...GAME_TEXT_ROWS, ...GAME_ALLIANCE_TEXT_ROWS, ...MAIL_TEXT_ROWS]) {
   const parts = row[0].split(/\{(\w+)\}/);
   if (parts.length === 1) {
     exact.set(row[0], row);

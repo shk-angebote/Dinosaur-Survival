@@ -433,6 +433,6 @@ test('Klicks, Weltmeldungen, Marschkarte und Meldung sind im Spiel angeschlossen
   uses('Neuer Stand der Höhlen', /mpWorld\.fireRain = fireRain \|\| null;\s+updateCaves\(caves \|\| null\);/);
   uses('Marschkarte mit Tempo-Items', /if \(m\.kind === 'delve'\) return delveMarchHtml\(m, now, fmtClock\(rem\), renderBoostButtons\(m\.id\)\);/);
   uses('Meldung mit eigenem Symbol', /kind === 'fire' \|\| kind === 'cave'\) \{\s+iconSvg = gameIcon\(kind\);/);
-  assert.equal(source.match(/= isAttackMarch\(march\);/g)?.length, 3, 'Linie, 3D-Trupp und kleine Karte');
+  assert.equal(source.match(/= isAttackMarch\(march\);/g)?.length, 2, '3D-Trupp und kleine Karte');
   assert.equal(source.split('huntPickerHtml(').length - 1, 3, 'eine Truppwahl für Jagd und Kammern');
 });

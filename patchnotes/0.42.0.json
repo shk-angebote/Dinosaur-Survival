@@ -1,0 +1,13 @@
+{
+  "version": "0.42.0",
+  "kind": "patch",
+  "date": "2027-01-02",
+  "title": "Trupps antippen und Angriffe zurückrufen",
+  "points": [
+    "Tippe auf der Weltkarte einen laufenden Trupp an. Du siehst Ursprung, Ziel und Restzeit, springst mit einem Tippen dorthin oder verfolgst den Trupp mit der Kamera.",
+    "Bei eigenen Trupps siehst du außerdem Helden und Soldaten und kannst sie dort beschleunigen oder zurückrufen, soweit das für den Marsch geht.",
+    "Angriffe auf Siedlungen, Allianz-Bauwerke und Dino-Höhlen lassen sich jetzt bis zur Ankunft zurückrufen. Das kostet ein Rückruf-Horn. Hast du keins, kostet es 80 Saphire. Dein Feuerring kommt dadurch nicht zurück.",
+    "Das neue Rückruf-Horn gibt es im Saphir-Laden, beim Wanderhändler und ab 4 erledigten Wochenzielen.",
+    "Die Marschlinien bestehen jetzt aus Pfeilen, die in Laufrichtung wandern. Unter jedem Trupp stehen Restzeit und Name des Spielers."
+  ]
+}

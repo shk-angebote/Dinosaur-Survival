@@ -288,6 +288,8 @@ export interface PvpOwnAttackDTO {
   returnsAt: number;
   /** Trupp zu einer Dino-Höhle. `back`: kehrt schon um; sonst sitzt er nach der Ankunft vielleicht in der Höhle. */
   cave?: { caveId: string; back: boolean };
+  /** Zurückgerufen: Hier (Prozent der Karte) hat der Trupp umgedreht, arrivesAt ist dann der Zeitpunkt der Umkehr. */
+  turned?: { xPct: number; yPct: number };
 }
 
 /** Angriff, der auf die eigene Siedlung zuläuft. Truppenstärke bleibt verborgen. */
@@ -332,6 +334,8 @@ export interface PvpAttackDTO {
   structure?: { allianceId: string; allianceName: string; kind: 'hq' | 'hq2' | 'totem' | 'nest'; totemId?: string };
   /** Gesetzt bei Trupps zu einer Dino-Höhle; defenderUid ist dann `cave:<caveId>`. startsAt: für welchen Freitagskampf. */
   cave?: { caveId: string; startsAt: number };
+  /** Zurückgerufen: Ort der Umkehr, Prozent der Karte. */
+  turned?: { xPct: number; yPct: number };
   lost?: { slinger: number; clubman: number; dinorider: number };
   /** Teil von lost, der gefallen ist. */
   fallen?: { slinger: number; clubman: number; dinorider: number };
@@ -497,6 +501,7 @@ export type EconomyCommandType =
   | 'shield_spy'
   | 'march_boost'
   | 'rally_boost'
+  | 'attack_recall'
   | 'shop_buy'
   | 'trader_open'
   | 'trader_refresh'
@@ -563,7 +568,7 @@ export interface EconomyCommandRequest {
   companionId?: string;
   /** Nur rename: neuer Name und womit bezahlt wird. */
   tribeName?: string;
-  payment?: 'token' | 'sapphires' | 'free';
+  payment?: 'token' | 'item' | 'sapphires' | 'free';
   /** Nur für teleport. */
   tileX?: number;
   tileY?: number;

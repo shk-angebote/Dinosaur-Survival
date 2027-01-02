@@ -3,6 +3,7 @@
  * Gewürfelt, geprüft und gebucht wird nur auf dem Server (src/server/economyTrader.ts).
  * HIER ANPASSEN: Waren, Preise, Rabatte und die Kosten einer Aktualisierung.
  */
+import { RECALL_HORN, RECALL_SAPPHIRES } from './marchRecall.ts';
 import { calcBuildingCost } from './buildingRules.ts';
 import { getNextMarketResetTimestamp, MARKET_RESET_MS } from './huntRules.ts';
 
@@ -60,6 +61,7 @@ const GOODS: readonly Good[] = [
   { item: 'speedup_general_1h', n: 1, weight: 3, sapphires: 120 },
   { item: 'march_boost_25', n: 1, weight: 8, sapphires: 40 },
   { item: 'march_boost_50', n: 1, weight: 5, sapphires: 80 },
+  { item: RECALL_HORN, n: 1, weight: 5, sapphires: RECALL_SAPPHIRES, pay: (u) => ({ pay: 'fur', price: u * 4 }) },
   { item: 'bones', n: 1, weight: 8, sapphires: 60 },
   { item: 'pvePaint', n: 2, weight: 8, sapphires: 40, pay: (u) => ({ pay: 'meat', price: u * 3 }) },
   { item: 'pvpPaint', n: 2, weight: 8, sapphires: 40, pay: (u) => ({ pay: 'fur', price: u * 2 }) },

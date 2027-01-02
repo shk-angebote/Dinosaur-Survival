@@ -196,6 +196,25 @@ export function startPvpScout(ctx: PvpContext, req: { attackerUid: string; targe
   return { ok: true, attack };
 }
 
+/**
+ * Trupp auf dem Hinweg umdrehen lassen: Er läuft von dort, wo er gerade ist, in derselben Zeit zurück. Den erloschenen Feuerring gibt es nicht wieder.
+ * null, wenn es nichts (mehr) umzudrehen gibt.
+ */
+export function recallAttack(
+  attacks: Map<string, PvpAttackDTO>, uid: string, attackId: string,
+  home: { xPct: number; yPct: number }, target: { xPct: number; yPct: number }, nowMs: number,
+): PvpAttackDTO | null {
+  const a = attacks.get(attackId);
+  if (!a || a.attackerUid !== uid || a.scout || a.status !== 'outbound' || nowMs >= a.arrivesAt) return null;
+  const gone = Math.max(0, nowMs - a.startedAt);
+  const done = Math.min(1, gone / Math.max(1, a.arrivesAt - a.startedAt));
+  a.turned = { xPct: home.xPct + (target.xPct - home.xPct) * done, yPct: home.yPct + (target.yPct - home.yPct) * done };
+  a.status = 'returning';
+  a.arrivesAt = nowMs;
+  a.returnsAt = nowMs + Math.max(1000, gone);
+  return a;
+}
+
 /** Was ein Spieler von den laufenden Angriffen sehen darf: seine eigenen und die, die auf ihn zulaufen. */
 export function pvpOverview(attacks: Iterable<PvpAttackDTO>, uid: string, allianceId?: string | null): PvpOverviewDTO {
   const out: PvpOverviewDTO = { own: [], incoming: [] };
@@ -203,7 +222,7 @@ export function pvpOverview(attacks: Iterable<PvpAttackDTO>, uid: string, allian
     if (a.attackerUid === uid) {
       const { attackId, defenderName, targetTile, startedAt, arrivesAt, returnsAt } = a;
       const cave = a.cave && { caveId: a.cave.caveId, back: a.status === 'returning' };
-      out.own.push({ ...(a.scout ? { scout: true } : {}), ...(cave ? { cave } : {}), attackId, defenderName, targetTile, heroIds: a.force.heroIds, troops: a.force.troops, startedAt, arrivesAt, returnsAt });
+      out.own.push({ ...(a.scout ? { scout: true } : {}), ...(cave ? { cave } : {}), ...(a.turned ? { turned: a.turned } : {}), attackId, defenderName, targetTile, heroIds: a.force.heroIds, troops: a.force.troops, startedAt, arrivesAt, returnsAt });
     } else if (a.defenderUid === uid && a.status === 'outbound') {
       // Auch ein Spähtrupp wird gemeldet (gelbe Warnung statt roter)
       out.incoming.push({ attackId: a.attackId, attackerName: a.attackerName, arrivesAt: a.arrivesAt, ...(a.scout ? { scout: true } : {}) });
