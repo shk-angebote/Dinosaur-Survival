@@ -42,6 +42,17 @@ export const PlayerAvatar: React.FC<{ avatar?: AvatarDTO; name: string; size?: n
   );
 };
 
+/** Profilbilder zu Kennungen (mit Komma verbunden, höchstens 14), einmal geladen. */
+export function usePlayerAvatars(key: string): Record<string, AvatarDTO> {
+  const [avatars, setAvatars] = useState<Record<string, AvatarDTO>>({});
+  useEffect(() => {
+    let stale = false;
+    void window.DinoMultiplayer?.fetchPlayerAvatars?.(key ? key.split(',') : []).then((r) => { if (!stale) setAvatars(r); });
+    return () => { stale = true; };
+  }, [key]);
+  return avatars;
+}
+
 /** Schalter „VIP-Stufen im Chat“ (nur diese Ansicht, auf diesem Gerät). Gesetzt in den Einstellungen. */
 const HIDE_CHAT_VIP_KEY = 'ashvale.hideChatVip';
 const hidesChatVip = () => localStorage.getItem(HIDE_CHAT_VIP_KEY) === '1';

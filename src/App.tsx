@@ -606,6 +606,7 @@ export default function App() {
       <DodoNestModal
         started={started}
         bonfireLevel={bonfireLevel}
+        rallies={rallyState.rallies}
         onStartRally={handleRequestStartRallyFromMap}
         onOpenGarrison={handleOpenNestGarrison}
       />

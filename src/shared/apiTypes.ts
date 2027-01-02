@@ -1294,7 +1294,7 @@ export interface DodoStateDTO {
   endsAt: number;
   /** Schaden je Spieler in diesem Event. */
   damage: Record<string, number>;
-  /** Die in diesem Event gestartete Rallye je Spieler (höchstens eine). */
+  /** Die zuletzt in diesem Event gestartete Rallye je Spieler (höchstens eine gleichzeitig). */
   rallies: Record<string, string>;
   /** Belohnung nach dem Ende ist bereits ausgezahlt. */
   settled?: boolean;

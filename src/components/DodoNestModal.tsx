@@ -5,7 +5,6 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { stableSupplyList } from '../game/companionStore';
 import { OPEN_DODO_NEST_EVENT, nestClock, nestCountdown } from '../game/dodoNestView';
 import { gameNow } from '../game/gameClock';
 import { formatSettlementShareMessage } from '../game/worldHuntAndCombat';
@@ -14,13 +13,16 @@ import { ALLIANCE_RESOURCE_LABELS, canBuildAllianceStructure, hasWarehouseResour
 import { garrisonInside, soldierCount } from '../shared/allianceConstruction';
 import type { AllianceRank } from '../shared/apiTypes';
 import { dodoSupply } from '../shared/companionRules';
-import { DODO_REWARD, dodoPersonalReward, dodoPhase, dodoTarget, dodoTier } from '../shared/dodoEvent';
+import { DODO_REWARD, dodoPersonalReward, dodoPhase, dodoRanking, dodoRewardRows, dodoTarget, ownDodoRally } from '../shared/dodoEvent';
 import { DODO_NEST_MAX_LEVEL, dodoNestUpgradeCost } from '../shared/dodoNest';
 import { DODO_PLAN, checkDodoPlan, earliestDodoStart, nestDismantleRefund } from '../shared/dodoPlan';
 import { getLanguage } from '../shared/i18n';
 import { tm } from '../shared/mailI18n';
-import type { RallyTargetDTO } from '../shared/rallyEngine';
+import type { RallyDTO, RallyTargetDTO } from '../shared/rallyEngine';
 import { structureHpMax, structureHpNow } from '../shared/structureSiege';
+import { companionView } from '../game/companionStore';
+import { DamageRankList } from './DamageRankList';
+import { RewardTiles } from './RewardTiles';
 import { readBookmarks, writeBookmarks } from './WorldPlayerTargetModal';
 
 type View = 'home' | 'plan' | 'rewards' | 'upgrade' | 'dismantle';
@@ -38,7 +40,7 @@ const clock = (ms: number, utc: boolean) => {
   const d = new Date(ms);
   return utc ? `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}` : `${two(d.getHours())}:${two(d.getMinutes())}`;
 };
-const TITLES: Record<View, string> = { home: 'Dodonest', plan: 'Dodo-Jagd aktivieren', rewards: 'Belohnungen', upgrade: 'Ausbauen', dismantle: 'Dodonest abbauen' };
+const TITLES: Record<View, string> = { home: 'Dodonest', plan: 'Dodo-Jagd aktivieren', rewards: 'Schadensbelohnungen', upgrade: 'Ausbauen', dismantle: 'Dodonest abbauen' };
 
 const DodoPicture: React.FC<{ big?: boolean }> = ({ big }) => (
   <svg className={`dn-bird${big ? ' is-big' : ''}`} viewBox="0 0 130 120" aria-hidden="true">
@@ -60,9 +62,10 @@ const DodoPicture: React.FC<{ big?: boolean }> = ({ big }) => (
 export const DodoNestModal: React.FC<{
   started: boolean;
   bonfireLevel: number;
+  rallies: RallyDTO[];
   onStartRally: (target: RallyTargetDTO) => void;
   onOpenGarrison: () => void;
-}> = ({ started, bonfireLevel, onStartRally, onOpenGarrison }) => {
+}> = ({ started, bonfireLevel, rallies, onStartRally, onOpenGarrison }) => {
   const { session, myAlliance: alliance, sendChat, sendAllianceChat, upgradeAllianceNest, startAllianceDodo, planAllianceDodo, dismantleAllianceNest } = useMultiplayer();
   const [view, setView] = useState<View | null>(null);
   const [nowMs, setNowMs] = useState(() => gameNow());
@@ -72,6 +75,7 @@ export const DodoNestModal: React.FC<{
   const [marked, setMarked] = useState(false);
   const [startAt, setStartAt] = useState(0);
   const [repeat, setRepeat] = useState(false);
+  const [tab, setTab] = useState<'rank' | 'mine'>('rank');
 
   const nest = alliance?.nest ?? null;
   const markId = `nest:${alliance?.allianceId ?? ''}`;
@@ -86,6 +90,7 @@ export const DodoNestModal: React.FC<{
       setStartAt(plan && plan.startAt > now ? plan.startAt : Math.ceil((earliestDodoStart(alliance, now) + 60_000) / STEP) * STEP);
       setRepeat(plan?.repeat ?? false);
     }
+    if (next === 'rewards') setTab('rank');
     setView(next);
   };
 
@@ -119,6 +124,7 @@ export const DodoNestModal: React.FC<{
   const count = nestCountdown(alliance, nowMs);
   const plan = alliance.dodoPlan && alliance.dodoPlan.startAt > nowMs ? alliance.dodoPlan : null;
   const level = alliance.dodo?.level ?? 1;
+  const own = ownDodoRally(rallies, myUid, nowMs);
   const hpMax = structureHpMax('nest');
   const soldiers = soldierCount(garrisonInside(nest, nowMs));
   const hp = structureHpNow(nest, 'nest', soldiers, nowMs);
@@ -183,13 +189,13 @@ export const DodoNestModal: React.FC<{
           <button
             type="button"
             className="ra-btn is-main"
-            disabled={Boolean(alliance.dodo?.rallies[myUid])}
+            disabled={Boolean(own)}
             onClick={() => {
               close();
               onStartRally(dodoTarget(alliance.allianceId, level, nest));
             }}
           >
-            {tm(alliance.dodo?.rallies[myUid] ? 'Du hast schon eine Rallye gestartet' : 'Rallye starten')}
+            {own ? `${tm('Nächste Rallye in')} ${nestClock(Math.max(0, own.homeAt - nowMs))}` : tm('Rallye starten')}
           </button>
         ) : (
           <button type="button" className="ra-btn is-main" onClick={() => go('plan')}>{tm('Aktivieren')}</button>
@@ -253,28 +259,56 @@ export const DodoNestModal: React.FC<{
   };
 
   const rewardsView = () => {
+    const rank = dodoRanking(alliance.dodo);
+    const names = new Map(alliance.members.map((m) => [m.uid, m.tribeName] as const));
     const mine = alliance.dodo?.damage[myUid] ?? 0;
-    const myTier = dodoTier(mine);
-    const tiers = [...new Set([1, 5, 10, 20, 30, 60, 100, ...(myTier ? [myTier] : [])])].sort((a, b) => a - b);
+    const myReward = dodoPersonalReward(mine, level);
+    const short = (n: number) => n < 10_000 ? num(n) : n.toLocaleString(getLanguage(), { notation: 'compact', maximumFractionDigits: 1 });
+    const items = (r: { tier: number; items: Record<string, number> }) => ({ ...r.items, ...(companionView().stableLevel >= 1 ? dodoSupply(r.tier) : {}) });
+    const row = (e: { rank: number | null; uid: string; damage: number }) => ({ ...e, name: names.get(e.uid) ?? '–', tag: alliance.tag });
     return (
       <>
-        <p className="ra-text">{`${tm('Dodo-Stufe')} ${level} · ${tm('Dein Schaden')}: ${num(mine)}`}</p>
-        <ul className="dn-tiers">
-          {tiers.map((tier) => {
-            const r = dodoPersonalReward(tier * DODO_REWARD.stepDamage, level);
-            return (
-              <li key={tier} className={tier === myTier ? 'is-mine' : ''}>
-                <b>{tm(`Ab ${num(tier * DODO_REWARD.stepDamage)} Schaden`)}</b>
-                {[resText(r.resources), `${num(r.items.heroXp)} ${tm('Helden-XP')}`, `${r.items.goldenBones} ${tm('Goldene Knochen')}`, `${r.items.dodoEssence} ${tm('Riesen-Dodo-Runensteine')}`, ...stableSupplyList(dodoSupply(tier))].join(' · ')}
-              </li>
-            );
-          })}
-          <li>
-            <b>{tm(`Für die Allianz ab ${num(DODO_REWARD.alliance.minTotalDamage)} Schaden zusammen`)}</b>
-            {resText(Object.fromEntries(RES.map((k) => [k, DODO_REWARD.alliance.resourcesPerLevel[k] * level])))}
-          </li>
-        </ul>
-        <p className="ra-text">{tm('Die Belohnung wird nach dem Ende ausgezahlt, sobald alle Rallyes zurück sind.')}</p>
+        <div className="dn-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === 'rank'} onClick={() => setTab('rank')}>{tm('Schadensrang')}</button>
+          <button type="button" role="tab" aria-selected={tab === 'mine'} onClick={() => setTab('mine')}>{tm('Persönliche Belohnungen')}</button>
+        </div>
+        {tab === 'rank' ? (
+          <>
+            {rank.length === 0 && <p className="ra-empty">{tm('Noch hat niemand Schaden gemacht.')}</p>}
+            <DamageRankList rows={rank.map(row)} myUid={myUid} pinned={row(rank.find((e) => e.uid === myUid) ?? { rank: null, uid: myUid, damage: 0 })} />
+            <p className="ra-text">{tm('Je mehr Schaden du machst, desto mehr Belohnung bekommst du.')}</p>
+          </>
+        ) : (
+          <>
+            <section className="dn-box">
+              <h4>{tm('Deine Belohnung')}</h4>
+              <p>{`${tm('Dein Schaden')}: ${num(mine)} · ${tm('Stufe')} ${myReward.tier}`}</p>
+              {alliance.dodo?.settled && myReward.tier > 0
+                ? <p>{tm('Die Belohnung der letzten Jagd ist schon ausgezahlt.')}</p>
+                : myReward.tier > 0
+                ? <RewardTiles resources={myReward.resources} items={items(myReward)} />
+                : <p>{tm(`Ab ${num(DODO_REWARD.stepDamage)} Schaden bekommst du eine Belohnung.`)}</p>}
+            </section>
+            <section className="dn-box">
+              <h4>{tm('Belohnung nach Schaden')}</h4>
+              <p>{tm('Gezeigt ist die Belohnung am Anfang jeder Spanne. Innerhalb der Spanne steigt sie weiter.')}</p>
+              <ul className="dn-rows">
+                {dodoRewardRows(level).map(({ from, to, reward }) => (
+                  <li key={from} className={mine >= from && (to === null || mine < to) ? 'is-mine' : ''}>
+                    <span className="dn-span">{to === null ? `${short(from)}+` : <><span>{short(from)}</span><span>–</span><span>{short(to)}</span></>}</span>
+                    <RewardTiles resources={reward.resources} items={items(reward)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section className="dn-box">
+              <h4>{tm('Belohnung für die Allianz')}</h4>
+              <p>{tm(`Für die Allianz ab ${num(DODO_REWARD.alliance.minTotalDamage)} Schaden zusammen`)}</p>
+              <RewardTiles resources={Object.fromEntries(RES.map((k) => [k, DODO_REWARD.alliance.resourcesPerLevel[k] * level]))} />
+            </section>
+            <p className="ra-text">{tm('Die Belohnung wird nach dem Ende ausgezahlt, sobald alle Rallyes zurück sind.')}</p>
+          </>
+        )}
       </>
     );
   };

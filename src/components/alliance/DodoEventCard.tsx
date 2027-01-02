@@ -1,14 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import type { RallyTroopSnapshot } from '../../game/gameRuntime';
 import type { AllianceDTO, AllianceRank } from '../../shared/apiTypes';
-import { ALLIANCE_RESOURCE_LABELS, canBuildAllianceStructure } from '../../shared/allianceConfig';
-import { dodoNextTier, dodoPersonalReward, dodoPhase, dodoRanking, dodoTarget } from '../../shared/dodoEvent';
+import { canBuildAllianceStructure } from '../../shared/allianceConfig';
+import { dodoNextTier, dodoPhase, dodoTarget, ownDodoRally } from '../../shared/dodoEvent';
 import { type RallyDTO, type RallyTroopsDTO } from '../../shared/rallyEngine';
 import { OPEN_DODO_NEST_EVENT, nestClock, nestCountdown } from '../../game/dodoNestView';
 import { gameNow } from '../../game/gameClock';
 import { tm } from '../../shared/mailI18n';
-import { dodoSupply } from '../../shared/companionRules';
-import { stableSupplyList } from '../../game/companionStore';
 import { RallyTroopModal } from '../RallyTroopModal';
 
 export interface DodoEventCardProps {
@@ -57,12 +55,9 @@ export const DodoEventCard: React.FC<DodoEventCardProps> = ({
   const state = alliance.dodo ?? null;
   const { phase } = dodoPhase(alliance, nowMs);
   const count = nestCountdown(alliance, nowMs);
-  const names = new Map(alliance.members.map((m) => [m.uid, m.tribeName] as const));
-  const ranking = dodoRanking(state);
   const myDamage = state?.damage[myUid] ?? 0;
   const next = dodoNextTier(myDamage);
-  const reward = dodoPersonalReward(myDamage, state?.level ?? 1);
-  const alreadyStarted = Boolean(state?.rallies[myUid]);
+  const own = ownDodoRally(rallies, myUid, nowMs);
   const dodoRallies = rallies.filter((r) => r.target.type === 'dodo' && r.allianceId === alliance.allianceId && r.status !== 'resolved').length;
   const level = state?.level ?? 1;
   const canStart = canBuildAllianceStructure(myRank);
@@ -97,13 +92,13 @@ export const DodoEventCard: React.FC<DodoEventCardProps> = ({
             <button
               type="button"
               className="ali-btn-primary"
-              disabled={alreadyStarted || rallyBusy}
+              disabled={Boolean(own) || rallyBusy}
               onClick={() => {
                 setRallyError(null);
                 setModalOpen(true);
               }}
             >
-              {alreadyStarted ? tm('Du hast schon eine Rallye gestartet') : tm('Dodo-Rallye starten')}
+              {own ? `${tm('Nächste Rallye in')} ${nestClock(Math.max(0, own.homeAt - nowMs))}` : tm('Dodo-Rallye starten')}
             </button>
             <button type="button" className="ali-btn-subtle ali-btn-compact" onClick={() => onJumpToTile(nest.tileX, nest.tileY)}>
               {tm('Zum Nest')}
@@ -115,27 +110,16 @@ export const DodoEventCard: React.FC<DodoEventCardProps> = ({
         )}
         {rallyError && <p className="mono" style={{ color: '#f87171' }}>{rallyError}</p>}
 
+        <button type="button" className="ali-btn-subtle" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_DODO_NEST_EVENT, { detail: 'rewards' }))}>
+          {tm('Schadensrang und Belohnungen')}
+        </button>
+
         {state && (
           <>
             <p className="mono">
               {`${tm('Dein Schaden')}: ${num(myDamage)} · ${tm('Stufe')} ${next.tier} · ${tm('Nächste Stufe bei')} ${num(next.nextAt)}`}
             </p>
-            {reward.tier > 0 && (
-              <p className="mono">
-                {`${tm('Deine Belohnung')}: ${(['meat', 'wood', 'stone', 'fur'] as const).map((k) => `${num(reward.resources[k] ?? 0)} ${ALLIANCE_RESOURCE_LABELS[k]}`).join(' · ')} · ${reward.items.goldenBones ?? 0} ${tm('Goldene Knochen')} · ${reward.items.dodoEssence ?? 0} ${tm('Riesen-Dodo-Runensteine')} · ${[`${num(reward.items.heroXp ?? 0)} ${tm('Helden-XP')}`, ...stableSupplyList(dodoSupply(reward.tier))].join(' · ')}`}
-              </p>
-            )}
             <p className="alidash-struct-desc">{tm('Die Belohnung wird nach dem Ende ausgezahlt, sobald alle Rallyes zurück sind.')}</p>
-            {ranking.length > 0 && (
-              <ol className="alidash-req-list" style={{ listStyle: 'none', padding: 0 }}>
-                {ranking.slice(0, 20).map((e) => (
-                  <li key={e.uid} className={e.uid === myUid ? 'is-met' : ''}>
-                    <span>{`${e.rank}. ${names.get(e.uid) ?? '–'}`}</span>
-                    <span className="mono">{`${num(e.damage)} · ${tm('Stufe')} ${e.tier}`}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
           </>
         )}
       </div>

@@ -396,7 +396,7 @@
  "Jeder Schüler macht die Forschung um 8 Prozentpunkte schneller.": "견습생 한 명마다 연구가 8퍼센트포인트 빨라집니다.",
  "Jeder Trupp macht so viel Schaden, wie er Kampfkraft hat. Der Dodo lässt sich nicht endgültig besiegen, es zählt nur der Schaden.": "부대는 전투력만큼 피해를 줍니다. 도도를 완전히 쓰러뜨릴 수는 없으며 피해만 계산됩니다.",
  "Jeder fertige Ausbau: {0}": "건물 업그레이드 완료마다: {0}",
- "Jedes Mitglied darf je Event eine eigene {0} starten und beliebig vielen anderen beitreten, solange es Trupps frei hat.": "연맹원마다 이벤트당 한 번 직접 시작할 수 있고 ({0}), 남은 부대가 있는 한 다른 집결에는 몇 번이든 참가할 수 있습니다.",
+ "Jedes Mitglied kann immer eine eigene {0} laufen haben. Sobald der eigene Trupp zurück ist, darf es die nächste starten. Beitreten kann es beliebig vielen anderen, solange es Trupps frei hat.": "연맹원마다 직접 시작한 것은 한 번에 하나만 진행할 수 있습니다 ({0}). 자기 부대가 돌아오면 다음을 시작할 수 있습니다. 남은 부대가 있는 한 다른 집결에는 몇 번이든 참가할 수 있습니다.",
  "Jedes Mitglied kann {0}, bis die Leiste voll ist.": "막대가 가득 찰 때까지 연맹원 누구나 할 수 있습니다: {0}.",
  "Jedes Wochenende ab {0}": "매주 주말 {0}부터",
  "Jedes andere Gebäude": "다른 모든 건물",

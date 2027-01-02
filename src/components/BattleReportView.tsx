@@ -8,7 +8,7 @@ import { getHeroDisplayMeta, getTroopDisplayMeta, useI18n } from '../shared/i18n
 import { RESOURCE_MAIL_LABELS, formatFullMailDateTime, type MailEntry } from '../shared/mailboxStore';
 import { tm } from '../shared/mailI18n';
 import { CompanionCard } from './FightCompanions';
-import { HERO_PORTRAITS, PlayerAvatar } from './PlayerAvatar';
+import { HERO_PORTRAITS, PlayerAvatar, usePlayerAvatars } from './PlayerAvatar';
 
 const BONUS_LABELS: Record<BattleBonusKey, string> = {
   clubman: 'Stärke der Keulenschwinger', dinorider: 'Stärke der Dinoreiter', slinger: 'Stärke der Steinschleuderer',
@@ -17,17 +17,6 @@ const BONUS_LABELS: Record<BattleBonusKey, string> = {
 };
 const TROOPS = [['clubman', '🛡️', 'Keulenschwinger'], ['dinorider', '🦖', 'Dinoreiter'], ['slinger', '🏹', 'Steinschleuderer']] as const;
 const lead = (s: BattleSide) => s.name + (s.tag ? ` [${s.tag}]` : '');
-
-/** Profilbilder der Beteiligten, einmal geladen. */
-function useAvatars(key: string): Record<string, AvatarDTO> {
-  const [avatars, setAvatars] = useState<Record<string, AvatarDTO>>({});
-  useEffect(() => {
-    let stale = false;
-    void window.DinoMultiplayer?.fetchPlayerAvatars?.(key ? key.split(',') : []).then((r) => { if (!stale) setAvatars(r); });
-    return () => { stale = true; };
-  }, [key]);
-  return avatars;
-}
 
 const HeroCard: React.FC<{ hero?: BattleHero }> = ({ hero }) => {
   if (!hero) return <div className="br-hero is-empty" aria-hidden="true" />;
@@ -78,7 +67,7 @@ export const BattleReportView: React.FC<{ mail: MailEntry; report: BattleReport;
   const foe = report[report.role === 'attacker' ? 'defender' : 'attacker'];
   const sides = [own, foe] as const;
   const uids = [...new Set(sides.flatMap((s) => [s.uid, ...s.fighters.map((f) => f.uid)]))].filter((u): u is string => Boolean(u));
-  const avatars = useAvatars(uids.join());
+  const avatars = usePlayerAvatars(uids.join());
   const won = report.attackerWon === (report.role === 'attacker');
   const fmt = (n: number) => n.toLocaleString(lang);
   const pct = (n: number | undefined) => (n ? `${n.toLocaleString(lang, { maximumFractionDigits: 1 })} %` : '–');

@@ -285,6 +285,7 @@ import { COMPANION_ITEM_NAMES, FIRE_CHUNK_SUPPLY, companionAttackPct, companionL
 import { companionReport } from '../shared/companionReport';
 import { connectRallyAuto, rallyAutoChanged } from './rallyAutoStore';
 import { RALLY_BOOSTS } from '../shared/rallyJoin.ts';
+import { connectItemArt } from './itemArt';
 import { COMPANION_ITEM_DESC, COMPANION_ITEM_SHORT, COMPANION_NAMES, COMPANIONS_EVENT, OPEN_STABLE_EVENT, companionReportHtml, companionRowHtml, companionsChanged, companionView, connectCompanions, currentBonus, stableSupplyList } from './companionStore';
 
 // Extrahierte Spiel-Engine aus dem ursprünglichen Monolithen — sauber eingebunden in die React/TypeScript-Struktur.
@@ -11182,6 +11183,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5 19.5 9.5 10 19l-5.5 1.5L6 15l8.5-10.5Z"/><path d="m12 7 5 5"/></svg>`;
         }
 
+        connectItemArt({ icon: (id) => getInventoryIconSVG(id, INVENTORY_ITEMS.find((i) => i.id === id)?.accent || '#f59e0b'), name: getInventoryItemDisplayName });
         function getInventoryIconSVG(itemId, color) {
           if (itemId === ASH_ITEM) {
             return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18L14.5 9h-5L3 20Z"/><path d="M10 9l2 3 2-3"/><circle cx="12" cy="4" r="1.6"/><circle cx="7" cy="6" r="1"/><circle cx="17" cy="5.5" r="1"/></svg>`;

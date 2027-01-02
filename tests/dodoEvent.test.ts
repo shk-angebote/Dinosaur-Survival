@@ -2,13 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DODO_CONFIG,
+  DODO_REWARD,
   canStartDodo,
   dodoActive,
   dodoJoinCheck,
   dodoMaxLevel,
+  dodoPersonalReward,
   dodoPower,
+  dodoRewardRows,
   dodoTarget,
   injuriesOnly,
+  ownDodoRally,
   recordDodoDamage,
   registerDodoRally,
   startDodo,
@@ -55,19 +59,41 @@ test('startDodo: Fenster 30 Minuten, leere Schadensliste, Stufe auf Nest-Grenze 
   assert.equal(capped.level, 2);
 });
 
-test('Rallye: nur im Fenster, eine eigene Rallye je Spieler, Mitmachen braucht freie Marschschlange', () => {
+test('Rallye: nur im Fenster, nur eine eigene gleichzeitig, Mitmachen braucht freie Marschschlange', () => {
   const s = startDodo({ nest: nest(), dodo: null }, T0);
   const ok = { usedQueues: 0, maxQueues: 2 };
-  assert.equal(dodoJoinCheck(s, 'u1', T0 + 1000, ok, true).ok, true);
-  assert.equal((dodoJoinCheck(null, 'u1', T0, ok, true) as any).code, 'not_active');
-  assert.equal((dodoJoinCheck(s, 'u1', s.endsAt, ok, true) as any).code, 'not_active');
-  assert.equal((dodoJoinCheck(s, 'u1', T0, { usedQueues: 2, maxQueues: 2 }, true) as any).code, 'no_queue');
+  assert.equal(dodoJoinCheck(s, T0 + 1000, ok).ok, true);
+  assert.equal((dodoJoinCheck(null, T0, ok) as any).code, 'not_active');
+  assert.equal((dodoJoinCheck(s, s.endsAt, ok) as any).code, 'not_active');
+  assert.equal((dodoJoinCheck(s, T0, { usedQueues: 2, maxQueues: 2 }) as any).code, 'no_queue');
   const s2 = registerDodoRally(s, 'u1', 'r1');
   assert.equal(s2.rallies.u1, 'r1');
-  assert.equal((dodoJoinCheck(s2, 'u1', T0, ok, true) as any).code, 'already_started');
-  // Beitreten ist unabhängig von der eigenen Rallye
-  assert.equal(dodoJoinCheck(s2, 'u1', T0, ok, false).ok, true);
-  assert.equal(dodoJoinCheck(s2, 'u2', T0, ok, true).ok, true);
+  assert.equal((dodoJoinCheck(s2, T0, ok, true) as any).code, 'rally_running');
+  // Ist sie vorbei, darf die nächste los, und die neue ersetzt die alte
+  assert.equal(dodoJoinCheck(s2, T0, ok).ok, true);
+  assert.equal(registerDodoRally(s2, 'u1', 'r2').rallies.u1, 'r2');
+});
+
+test('Eigene Rallye: vorbei ist sie erst, wenn der eigene Trupp wieder zu Hause ist', () => {
+  const lead = { playerId: 'u1', joinedAt: T0, claimed: false };
+  const r: any = { rallyId: 'r1', leaderId: 'u1', target: { type: 'dodo' }, status: 'gathering', gatherEndsAt: T0 + 60_000, marchDurationMs: 20_000, returnDurationMs: 20_000, participants: [lead], battleResult: null };
+  assert.deepEqual(ownDodoRally([r], 'u1', T0), { rally: r, homeAt: T0 + 100_000 });
+  assert.equal(ownDodoRally([r], 'u2', T0), null, 'beigetreten ist keine eigene');
+  assert.equal(ownDodoRally([{ ...r, target: { type: 'dino_boss' } }], 'u1', T0), null);
+  // Ohne Kampfergebnis läuft sie weiter, auch wenn die Zeit um ist
+  assert.ok(ownDodoRally([r], 'u1', T0 + 200_000));
+  const fought = { ...r, status: 'resolved', battleResult: { returnEndsAt: T0 + 95_000 } };
+  assert.equal(ownDodoRally([fought], 'u1', T0 + 94_999)?.homeAt, T0 + 95_000);
+  assert.equal(ownDodoRally([fought], 'u1', T0 + 95_000), null);
+  assert.equal(ownDodoRally([{ ...fought, participants: [{ ...lead, claimed: true }] }], 'u1', T0 + 81_000), null);
+});
+
+test('Belohnungstabelle: lückenlose Spannen, die eigene ist genau eine davon', () => {
+  const rows = dodoRewardRows(1);
+  assert.equal(rows[0].from, DODO_REWARD.stepDamage);
+  rows.forEach((r, i) => assert.equal(r.to, rows[i + 1]?.from ?? null));
+  assert.deepEqual(rows[0].reward, dodoPersonalReward(rows[0].from, 1));
+  for (const damage of [5_000, 24_999, 25_000, 1_234_567, 9e9]) assert.equal(rows.filter((r) => damage >= r.from && (r.to === null || damage < r.to)).length, 1, String(damage));
 });
 
 test('Schaden wird je Spieler summiert, nie negativ, Original bleibt unverändert', () => {
@@ -113,7 +139,7 @@ test('Gespeicherter Zustand wird gesäubert: Müll wird verworfen, Zahlen begren
   assert.deepEqual(c, { level: 1, lastStartAt: 10, endsAt: 20, damage: { a: 5 }, rallies: { a: 'r1' }, settled: false });
 });
 
-import { DODO_REWARD, canSettleDodo, dodoEffectiveTier, dodoPersonalReward, dodoTier, settleDodo } from '../src/shared/dodoEvent.ts';
+import { canSettleDodo, dodoEffectiveTier, dodoTier, settleDodo } from '../src/shared/dodoEvent.ts';
 import { epForEvent } from '../src/shared/allianceLevel.ts';
 
 const wh = (n = 0) => ({ meat: n, wood: n, stone: n, fur: n });

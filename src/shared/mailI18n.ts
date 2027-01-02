@@ -221,6 +221,7 @@ export const MAIL_TEXT_ROWS: string[][] = [
   ['Plünderbar', 'Lootable', 'Yağmalanabilir', 'Pillable', 'Do złupienia', 'Te plunderen', '약탈 가능', '可掠夺'],
   ['Schwadron', 'Squad', 'Birlik', 'Escouade', 'Oddział', 'Eskader', '부대', '小队'],
   ['Verluste', 'Losses', 'Kayıplar', 'Pertes', 'Straty', 'Verliezen', '전사', '阵亡'],
+  ['Schaden in dieser Rallye', 'Damage in this rally', 'Bu akındaki hasar', 'Dégâts de ce ralliement', 'Obrażenia w tej zbiórce', 'Schade in deze rally', '이번 랠리의 피해', '本次集结的伤害'],
   ['Verletzt', 'Wounded', 'Yaralı', 'Blessés', 'Ranni', 'Gewond', '부상', '受伤'],
   ['Zum Kampfort', 'To the battlefield', 'Savaş yerine git', 'Vers le champ de bataille', 'Na miejsce walki', 'Naar het slagveld', '전투 장소로', '前往战场'],
   ['Barrikade St.{l}', 'Barricade Lv.{l}', 'Barikat Sv.{l}', 'Barricade niv. {l}', 'Barykada poz. {l}', 'Barricade nv. {l}', '바리케이드 Lv.{l}', '路障{l}级'],

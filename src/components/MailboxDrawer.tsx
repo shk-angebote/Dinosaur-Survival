@@ -24,6 +24,7 @@ import {
 } from '../shared/mailboxStore';
 import { BattleReportView } from './BattleReportView';
 import { cleanBattleReport } from '../shared/battleReport';
+import { DamageRankList } from './DamageRankList';
 import { MailboxCombatReportView } from './MailboxCombatReportView';
 import { FightCompanions } from './FightCompanions';
 import { MailboxScoutReportView } from './MailboxScoutReportView';
@@ -964,6 +965,13 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                                     </span>
                                   </div>
                                 ))}
+                              </div>
+                            )}
+
+                            {selectedMail.ranking && (
+                              <div className="mt-4">
+                                <h4 className="mb-2 text-sm font-extrabold text-amber-200">{tm('Schaden in dieser Rallye')}</h4>
+                                <DamageRankList rows={selectedMail.ranking} myUid={window.DinoMultiplayer?.getSession?.()?.uid ?? ''} />
                               </div>
                             )}
 

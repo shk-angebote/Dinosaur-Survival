@@ -8,6 +8,7 @@
 import type { ResourceKey } from './apiTypes';
 import { trimBattle, type BattleReport } from './battleReport';
 import type { CompanionReport, MailCompanion } from './companionReport';
+import type { DamageRank } from './rallyRanking.ts';
 import { getResourceDisplayLabel } from './i18n';
 
 export type MailCategory = 'combat' | 'scout' | 'gather' | 'alliance' | 'reward' | 'system';
@@ -146,6 +147,8 @@ export interface MailEntry {
   battle?: BattleReport;
   /** Begleiter in Kampfberichten ohne `combatDetail`. */
   companions?: MailCompanion[];
+  /** Dodo-Rallye: Schaden und Helden je Teilnehmer. */
+  ranking?: DamageRank[];
   /** Markiert austauschbare Test-/Beispiel-Einträge. */
   isSample?: boolean;
 }
@@ -172,6 +175,7 @@ export interface CreateMailEntryInput {
   combatDetail?: CombatReportDetail;
   battle?: BattleReport;
   companions?: MailCompanion[];
+  ranking?: DamageRank[];
   isSample?: boolean;
 }
 
@@ -397,6 +401,7 @@ function normalizeMailEntry(raw: MailEntry): MailEntry {
     combatDetail: raw.combatDetail,
     battle: raw.battle,
     companions: Array.isArray(raw.companions) ? raw.companions : undefined,
+    ranking: Array.isArray(raw.ranking) ? raw.ranking : undefined,
     isSample: Boolean(raw.isSample),
   };
 }
@@ -541,6 +546,7 @@ export function addMailEntry(input: CreateMailEntryInput): MailEntry {
     combatDetail: input.combatDetail,
     battle: input.battle,
     companions: input.companions,
+    ranking: input.ranking,
     isSample: Boolean(input.isSample),
   });
 

@@ -121,6 +121,8 @@ export interface RallyBattleResultDTO {
   /** Vulkan, Nest, Dino-Höhle: Begleiter beider Seiten. Bei Bossen stehen sie nur bei den Teilnehmern. */
   companions?: import('./companionReport.ts').FightCompanion[];
   participantOutcomes: Record<string, RallyParticipantOutcomeDTO>;
+  /** Nur Dodo-Jagd: Schaden und Helden je Teilnehmer. */
+  ranking?: import('./rallyRanking.ts').DamageRank[];
 }
 
 export interface RallyDTO {

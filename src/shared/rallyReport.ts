@@ -5,6 +5,7 @@
 import { fightCompanions, mailCompanions, type FightCompanion } from './companionReport.ts';
 import type { MailEntry, MailReportStat } from './mailboxStore.ts';
 import { sumRallyTroops, type RallyDTO, type RallyParticipantDTO, type RallyParticipantOutcomeDTO } from './rallyEngine.ts';
+import { rankingFor } from './rallyRanking.ts';
 import { onTimeParticipants, participantReturnAt, powerSharePct, settledAtBattle } from './rallyJoin.ts';
 
 const num = (n: number) => Math.round(n).toLocaleString('de-DE');
@@ -78,7 +79,8 @@ export function rallyReturnMail(rally: RallyDTO, p: RallyParticipantDTO, outcome
   if (wounded > 0 && !garrison) stats.push({ label: 'Verletzt im Krankenzelt', value: num(wounded), tone: 'warn' });
   if (dead > 0) stats.push({ label: 'Gefallen', value: num(dead), tone: 'bad' });
   if (target.type === 'dodo') {
-    return mail('Dodo-Rallye beendet', paragraphs(`Dein Trupp hat ${num(p.power)} Schaden gemacht. Die Belohnung kommt, sobald die Dodo-Jagd vorbei ist.`, HOME), 'info', stats);
+    const report = mail('Dodo-Rallye beendet', paragraphs(`Dein Trupp hat ${num(p.power)} Schaden gemacht. Die Belohnung kommt, sobald die Dodo-Jagd vorbei ist.`, HOME), 'info', stats);
+    return fight.ranking ? { ...report, ranking: rankingFor(fight.ranking, p.playerId) } : report;
   }
 
   const loot: Record<string, number> = { ...outcome.loot, ...outcome.items };

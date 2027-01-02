@@ -13,6 +13,7 @@ import {
   type RallyTargetDTO,
   type RallyTroopsDTO,
 } from '../shared/rallyEngine';
+import { DamageRankList } from './DamageRankList';
 import { RallyBattleReportModal } from './RallyBattleReportModal';
 import { renderTargetIcon, RallyTargetCard, ResolvedRallyCard } from './RallyCards';
 import { RallyAutoButton } from './RallyAutoModal';
@@ -458,6 +459,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
         playerId={playerId}
         nowMs={nowMs}
         busy={Boolean(reportRally && busyId === `claim:${reportRally.rallyId}`)}
+        ranking={reportRally?.battleResult?.ranking && <DamageRankList rows={reportRally.battleResult.ranking} myUid={playerId} />}
         onClose={() => setReportRallyId(null)}
         onClaim={async (r) => {
           await onClaimRally(r);

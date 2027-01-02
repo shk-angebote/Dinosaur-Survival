@@ -396,7 +396,7 @@
  "Jeder Schüler macht die Forschung um 8 Prozentpunkte schneller.": "Her çırak araştırmayı 8 yüzde puan hızlandırır.",
  "Jeder Trupp macht so viel Schaden, wie er Kampfkraft hat. Der Dodo lässt sich nicht endgültig besiegen, es zählt nur der Schaden.": "Her ekip savaş gücü kadar hasar verir. Dodo tamamen yenilemez, yalnızca hasar sayılır.",
  "Jeder fertige Ausbau: {0}": "Biten her geliştirme: {0}",
- "Jedes Mitglied darf je Event eine eigene {0} starten und beliebig vielen anderen beitreten, solange es Trupps frei hat.": "Her üye etkinlik başına bir kez kendisi başlatabilir ({0}) ve boş ekibi olduğu sürece istediği kadar başkasına katılabilir.",
+ "Jedes Mitglied kann immer eine eigene {0} laufen haben. Sobald der eigene Trupp zurück ist, darf es die nächste starten. Beitreten kann es beliebig vielen anderen, solange es Trupps frei hat.": "Her üyenin aynı anda kendi başlattığı bir tane olabilir ({0}). Kendi ekibi dönünce sonrakini başlatabilir. Boş ekibi olduğu sürece istediği kadar başkasına katılabilir.",
  "Jedes Mitglied kann {0}, bis die Leiste voll ist.": "Her üye çubuk dolana kadar {0}.",
  "Jedes Wochenende ab {0}": "Her hafta sonu, başlangıç {0}",
  "Jedes andere Gebäude": "Diğer her bina",

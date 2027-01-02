@@ -1,0 +1,12 @@
+{
+  "version": "0.46.0",
+  "kind": "patch",
+  "date": "2027-01-02",
+  "title": "Schadensrangliste der Dodo-Jagd",
+  "points": [
+    "Die Dodo-Jagd hat ein neues Fenster mit zwei Reitern. Im Schadensrang seht ihr alle Mitglieder nach Schaden sortiert, unten steht immer euer eigener Platz.",
+    "Im Reiter „Persönliche Belohnungen“ steht mit Bildern, was es für welchen Schaden gibt und was ihr schon sicher habt.",
+    "Der Bericht einer Dodo-Rallye zeigt jetzt eine Rangliste: wer wie viel Schaden gemacht hat und welche Helden dabei waren.",
+    "Ihr könnt in einer Dodo-Jagd jetzt mehrere eigene Rallyes starten, immer eine gleichzeitig. Sobald euer Trupp zurück ist, darf die nächste los."
+  ]
+}

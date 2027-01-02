@@ -139,6 +139,7 @@ function parseBattleResult(raw: unknown): RallyBattleResultDTO | null {
     battleTimestamp: Math.max(0, Math.floor(Number(br.battleTimestamp || gameNow()))),
     returnEndsAt: Math.max(0, Math.floor(Number(br.returnEndsAt || gameNow()))),
     participantOutcomes,
+    ...(Array.isArray(br.ranking) ? { ranking: br.ranking as RallyBattleResultDTO['ranking'] } : {}),
   };
 }
 

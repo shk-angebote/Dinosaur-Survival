@@ -236,7 +236,7 @@ ${kit.notes([
 <h2>${T`So geht es`}</h2>
 ${kit.notes([
       T`Die Führung kann den Start auch vorher festlegen, schon während der Pause und höchstens ${DODO_PLAN.maxAheadMs / (24 * HOUR)} Tage im Voraus. Die Jagd beginnt dann von selbst, auch wenn niemand online ist. Auf Wunsch wiederholt sie sich alle ${DODO_PLAN.repeatMs / HOUR} Stunden zur gleichen Uhrzeit.`,
-      T`Jedes Mitglied darf je Event eine eigene ${link('events/boss-dinos#rallye', T`Rallye`)} starten und beliebig vielen anderen beitreten, solange es Trupps frei hat.`,
+      T`Jedes Mitglied kann immer eine eigene ${link('events/boss-dinos#rallye', T`Rallye`)} laufen haben. Sobald der eigene Trupp zurück ist, darf es die nächste starten. Beitreten kann es beliebig vielen anderen, solange es Trupps frei hat.`,
       T`Jeder Trupp macht so viel Schaden, wie er Kampfkraft hat. Der Dodo lässt sich nicht endgültig besiegen, es zählt nur der Schaden.`,
       T`Deine Soldaten können verwundet werden, sterben aber nicht.`,
       T`Macht ihr zusammen mindestens ${num(reward.alliance.minTotalDamage)} Schaden, steigt der Dodo eine Stufe. Höher als ${DODO_CONFIG.maxLevelPerNestLevel}-mal die Stufe eures Dodonests geht es nicht, also bis Stufe ${dodoMaxLevel(DODO_NEST_MAX_LEVEL)}.`,

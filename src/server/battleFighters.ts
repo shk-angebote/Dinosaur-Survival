@@ -14,8 +14,9 @@ import { GEAR_SLOT_KEYS, gearStages } from '../shared/gearRules.ts';
 import { auraPctOf } from '../shared/heroAura.ts';
 import { skillSidePct, troopSkillFactor } from '../shared/heroSkills.ts';
 import type { MailEntry } from '../shared/mailboxStore.ts';
-import type { RallyDTO, RallyParticipantDTO } from '../shared/rallyEngine.ts';
+import { emptyRallyTroops, type RallyDTO, type RallyParticipantDTO } from '../shared/rallyEngine.ts';
 import { onTimeParticipants } from '../shared/rallyJoin.ts';
+import type { DamageRank } from '../shared/rallyRanking.ts';
 import { countedRallyJoiners } from '../shared/rallyHeroes.ts';
 import { combatFactors } from '../shared/researchTree.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
@@ -189,6 +190,24 @@ export function fortressBattle(
 
 const RALLY_KEYS = { slinger: 'slinger', clubman: 'clubber', dinorider: 'rider' } as const;
 const fromRally = (t: RallyParticipantDTO['troops']): BattleTroops => ({ slinger: t[RALLY_KEYS.slinger], clubman: t[RALLY_KEYS.clubman], dinorider: t[RALLY_KEYS.dinorider] });
+
+/** Dodo-Rallye: wer wie viel Schaden gemacht hat (gleich der Marschstärke, wie im Event gezählt) und mit welchen Helden. */
+export const rallyRanking = (rally: RallyDTO, look: Pick<BattleLookup, 'ledger' | 'tag'>): DamageRank[] =>
+  onTimeParticipants(rally)
+    .map((p) => ({ p, damage: Math.max(0, Math.floor(p.power)) }))
+    .sort((a, b) => b.damage - a.damage || a.p.playerId.localeCompare(b.p.playerId))
+    .map(({ p, damage }, i) => {
+      const tag = look.tag(p.playerId);
+      return {
+        rank: i + 1,
+        uid: p.playerId,
+        name: p.name,
+        ...(tag ? { tag } : {}),
+        damage,
+        heroes: battleHeroes(look.ledger(p.playerId), p.heroIds ?? []).map(({ id, level, stars }) => ({ id, level, stars })),
+        wounded: sum(fromRally(rally.battleResult?.participantOutcomes[p.playerId]?.wounded ?? emptyRallyTroops())),
+      };
+    });
 
 /** `null`, wenn es keinen Kampf gegen einen Boss gab. */
 export function bossRallyBattle(rally: RallyDTO, look: BattleLookup): BattleReport | undefined {

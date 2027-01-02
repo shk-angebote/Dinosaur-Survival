@@ -166,7 +166,7 @@ import { checkAllianceField, isPointOpen, testPhaseFrom, zoneStatus } from './sr
 import { heroMarchPct } from './src/shared/marchRules.ts';
 import { boostAttack, boostJointMarch, boostRallyMarch, MARCH_BOOSTS } from './src/server/marchBoost.ts';
 import { canJoinRally, canSeeRally, rallyStartAllianceId, ralliesForAlliance } from './src/server/rallyAccess.ts';
-import { bossRallyBattle, fortressBattle, withBattle, type BattleLookup } from './src/server/battleFighters.ts';
+import { bossRallyBattle, rallyRanking, fortressBattle, withBattle, type BattleLookup } from './src/server/battleFighters.ts';
 import { type BattleReport } from './src/shared/battleReport.ts';
 import { splitFallen } from './src/server/caveReports.ts';
 import { returnOutcome, settleReturns } from './src/server/rallyReturns.ts';
@@ -177,7 +177,7 @@ import { serverMarchSec, volcanoSpeedPct } from './src/server/marchTime.ts';
 import { rallyMarches } from './src/shared/rallyJoin.ts';
 import { INITIAL_SETTLEMENT_TILE_X, INITIAL_SETTLEMENT_TILE_Y } from './src/shared/apiTypes.ts';
 import { checkDodoPlan, checkNestDismantle, dodoPlanAction, nestDismantleRefund, planAfterStart } from './src/shared/dodoPlan.ts';
-import { canSettleDodo, settleDodo, canStartDodo, dodoActive, dodoJoinCheck, dodoTarget, injuriesOnly, recordDodoDamage, registerDodoRally, startDodo } from './src/shared/dodoEvent.ts';
+import { canSettleDodo, settleDodo, canStartDodo, dodoActive, dodoJoinCheck, dodoTarget, injuriesOnly, ownDodoRally, recordDodoDamage, registerDodoRally, startDodo } from './src/shared/dodoEvent.ts';
 import { SPEEDUP_KINDS } from './src/shared/speedupPlan.ts';
 import { getMaxMarchQueuesForBonfire } from './src/shared/gameEngine.ts';
 import { getVipRule } from './src/shared/vipRules.ts';
@@ -5744,6 +5744,7 @@ async function startServer() {
     const outcomes: typeof battleResult.participantOutcomes = {};
     for (const p of onTime) if (battleResult.participantOutcomes[p.playerId]) outcomes[p.playerId] = injuriesOnly(battleResult.participantOutcomes[p.playerId]);
     const resolved: RallyDTO = { ...rally, status: 'resolved', battleResult: { ...battleResult, victory: true, participantOutcomes: outcomes } };
+    resolved.battleResult!.ranking = rallyRanking(resolved, battleLookup);
     publishRally(resolved);
     // Schaden zählt nur, wenn die Rallye zum aktuellen Event gehört
     const alliance = worldStore.alliances.get(rally.allianceId);
@@ -5877,7 +5878,7 @@ async function startServer() {
         if (!ledger || !rallyAutoOn(ledger.rallyAuto, nowMs) || rally.participants.some((p) => p.playerId === uid)) return [];
         if (kind === 'boss' && alreadyAfterBoss(worldStore.rallies.values(), rally, uid)) return [];
         const queues = dodoQueues(uid);
-        if (kind === 'dodo' && !dodoJoinCheck(alliance.dodo, uid, nowMs, queues, false).ok) return [];
+        if (kind === 'dodo' && !dodoJoinCheck(alliance.dodo, nowMs, queues).ok) return [];
         return [{ uid, ledger, reserved: troopReservation(uid), travelMs: rallyTravel(rally, uid).travelMs ?? 0, autoSquads: countAutoSquads(worldStore.rallies.values(), uid), ...queues }];
       });
       let current = rally;
@@ -5929,7 +5930,7 @@ async function startServer() {
         res.status(403).json({ ok: false, code: 'no_nest', error: 'Die Dodo-Jagd gehört zu deiner Allianz und ihrem Dodonest.' });
         return;
       }
-      const ok = dodoJoinCheck(alliance.dodo, identity.uid, nowMs, dodoQueues(identity.uid), true);
+      const ok = dodoJoinCheck(alliance.dodo, nowMs, dodoQueues(identity.uid), ownDodoRally(worldStore.rallies.values(), identity.uid, nowMs) !== null);
       if (!ok.ok) {
         res.status(409).json({ ok: false, code: ok.code, error: ok.error });
         return;
@@ -6067,7 +6068,7 @@ async function startServer() {
         res.status(403).json({ ok: false, error: 'Diese Rally gehört zu einer anderen Allianz.' });
         return;
       }
-      const ok = dodoJoinCheck(mine.dodo, identity.uid, nowMs, dodoQueues(identity.uid), false);
+      const ok = dodoJoinCheck(mine.dodo, nowMs, dodoQueues(identity.uid));
       if (!ok.ok) {
         res.status(409).json({ ok: false, code: ok.code, error: ok.error });
         return;

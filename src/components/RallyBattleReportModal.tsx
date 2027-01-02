@@ -13,7 +13,8 @@ import {
   type RallyDTO,
 } from '../shared/rallyEngine';
 import { rallyMembers } from '../shared/rallyJoin';
-import { LOOT_LABELS } from '../shared/rallyReport';
+import { LOOT_LABELS, rallyCompanions } from '../shared/rallyReport';
+import { tm } from '../shared/mailI18n';
 import { companionReport } from '../shared/companionReport';
 import { CompanionCard, FightCompanions } from './FightCompanions';
 
@@ -26,6 +27,8 @@ export interface RallyBattleReportCardProps {
   busy?: boolean;
   onClose: () => void;
   onClaim?: (rally: RallyDTO) => Promise<void> | void;
+  /** Dodo-Rallye: Schadensrangliste statt der einfachen Teilnehmerliste. */
+  ranking?: React.ReactNode;
 }
 
 export const RallyBattleReportModal: React.FC<Omit<RallyBattleReportCardProps, 'rally'> & { rally: RallyDTO | null }> = ({ rally, ...props }) => {
@@ -54,6 +57,7 @@ export const RallyBattleReportCard: React.FC<RallyBattleReportCardProps> = ({
   busy = false,
   onClose,
   onClaim,
+  ranking,
 }) => {
   const { t } = useI18n();
   const br = rally.battleResult!;
@@ -229,8 +233,15 @@ export const RallyBattleReportCard: React.FC<RallyBattleReportCardProps> = ({
             </div>
           )}
 
+          {ranking && (
+            <div className="space-y-2">
+              <div className="text-sm font-bold text-amber-200">{tm('Schaden in dieser Rallye')}</div>
+              {ranking}
+            </div>
+          )}
+          {ranking && <FightCompanions list={rallyCompanions(rally)} />}
           {/* Alle Allianz-Teilnehmer */}
-          <div className="space-y-2">
+          {!ranking && <div className="space-y-2">
             <div className="text-xs font-bold uppercase tracking-wider text-stone-400">
               {t('rally.contributionsTitle', undefined, 'Beteiligte Allianz-Stämme')} ({rallyMembers(rally).length})
             </div>
@@ -265,7 +276,7 @@ export const RallyBattleReportCard: React.FC<RallyBattleReportCardProps> = ({
                 );
               })}
             </div>
-          </div>
+          </div>}
           {/* Die eigenen stehen oben bei den Teilnehmern */}
           <FightCompanions list={(br.companions ?? []).filter((c) => c.side === 'defender')} />
         </div>

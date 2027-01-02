@@ -6,7 +6,8 @@ import type { DodoStateDTO } from './apiTypes.ts';
 import { canBuildAllianceStructure } from './allianceConfig.ts';
 import type { AllianceRank } from './allianceConfig.ts';
 import { epForEvent } from './allianceLevel.ts';
-import { emptyRallyTroops, type RallyParticipantOutcomeDTO, type RallyTargetDTO } from './rallyEngine.ts';
+import { emptyRallyTroops, type RallyDTO, type RallyParticipantOutcomeDTO, type RallyTargetDTO } from './rallyEngine.ts';
+import { participantReturnAt } from './rallyJoin.ts';
 
 export const DODO_CONFIG = {
   /** So lange läuft das Event, wenn es gestartet ist. */
@@ -43,16 +44,31 @@ export function startDodo(a: { nest: { level: number }; dodo?: DodoStateDTO | nu
   return { level, lastStartAt: nowMs, endsAt: nowMs + DODO_CONFIG.durationMs, damage: {}, rallies: {}, settled: false };
 }
 
-/** Rallye starten (`starting`) oder beitreten: nur im Fenster, nur eine eigene Rallye, eine freie Marschschlange. */
+/**
+ * Die eigene, noch laufende Dodo-Rallye und wann der eigene Trupp zu Hause ist (vor dem Kampf geschätzt).
+ * `null`: keine, die nächste darf starten.
+ */
+export function ownDodoRally(rallies: Iterable<RallyDTO>, uid: string, nowMs: number): { rally: RallyDTO; homeAt: number } | null {
+  for (const rally of rallies) {
+    if (rally.target.type !== 'dodo' || rally.leaderId !== uid) continue;
+    const me = rally.participants.find((p) => p.playerId === uid);
+    if (!me || me.claimed) continue;
+    const returnAt = participantReturnAt(rally, me);
+    if (returnAt !== null && nowMs >= returnAt) continue;
+    return { rally, homeAt: returnAt ?? rally.gatherEndsAt + rally.marchDurationMs + rally.returnDurationMs };
+  }
+  return null;
+}
+
+/** Rallye starten oder beitreten: nur im Fenster und mit freier Marschschlange. `ownRunning`: beim Starten, ob die eigene letzte Rallye noch läuft. */
 export function dodoJoinCheck(
   s: DodoStateDTO | null | undefined,
-  uid: string,
   nowMs: number,
   queues: { usedQueues: number; maxQueues: number },
-  starting: boolean
+  ownRunning = false
 ): { ok: true } | Fail {
   if (!s || !dodoActive(s, nowMs)) return fail('not_active', 'Die Dodo-Jagd läuft gerade nicht.');
-  if (starting && s.rallies[uid]) return fail('already_started', 'Du hast in diesem Event schon eine Rallye gestartet.');
+  if (ownRunning) return fail('rally_running', 'Deine letzte Dodo-Rallye läuft noch. Sobald dein Trupp zurück ist, kannst du die nächste starten.');
   if (queues.usedQueues >= queues.maxQueues) return fail('no_queue', 'Du hast keine freie Marschschlange.');
   return { ok: true };
 }
@@ -238,6 +254,16 @@ export function dodoRanking(s: DodoStateDTO | null | undefined): { rank: number;
     .sort((x, y) => y.damage - x.damage || x.uid.localeCompare(y.uid))
     .map((e, i) => ({ rank: i + 1, ...e }));
 }
+
+/** Anfänge der Spannen in der Belohnungstabelle, in Schadensstufen. */
+const REWARD_ROWS = [1, 2, 3, 5, 10, 20, 30, 60, 100, 300, 1_000, 3_000] as const;
+
+/** Belohnungstabelle: je Spanne die Belohnung an ihrem unteren Ende. Die letzte Spanne ist nach oben offen. */
+export const dodoRewardRows = (dodoLevel: number): { from: number; to: number | null; reward: DodoPersonalReward }[] =>
+  REWARD_ROWS.map((tier, i) => {
+    const from = tier * DODO_REWARD.stepDamage;
+    return { from, to: i + 1 < REWARD_ROWS.length ? REWARD_ROWS[i + 1] * DODO_REWARD.stepDamage : null, reward: dodoPersonalReward(from, dodoLevel) };
+  });
 
 export function dodoNextTier(damage: number): { tier: number; nextAt: number; missing: number } {
   const tier = dodoTier(damage);

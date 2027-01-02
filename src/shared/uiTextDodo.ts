@@ -49,6 +49,20 @@ Die geplante Dodo-Jagd hat begonnen (Dodo-Stufe {num}).|The planned dodo hunt ha
 {name} hat das Dodonest abgebaut (50 % der Baukosten ins Allianz-Lager erstattet).|{name} dismantled the dodo nest (50% of the building cost returned to the alliance warehouse).|{name} dodo yuvasını söktü (inşaat maliyetinin %50’si ittifak deposuna iade edildi).|{name} a démantelé le nid de dodos (50 % du coût de construction rendus à l’entrepôt de l’alliance).|{name} rozbiera gniazdo dodo (50% kosztów budowy wróciło do magazynu sojuszu).|{name} heeft het dodonest afgebroken (50% van de bouwkosten terug in het alliantiemagazijn).|{name}님이 도도 둥지를 철거했습니다 (건설 비용의 50%가 동맹 창고로 반환됨).|{name} 拆除了渡渡鸟巢（50% 建造费用已返还联盟仓库）。
 Ab {num} Schaden|From {num} damage|{num} hasardan itibaren|À partir de {num} dégâts|Od {num} obrażeń|Vanaf {num} schade|피해 {num}부터|{num} 伤害起
 Für die Allianz ab {num} Schaden zusammen|For the alliance from {num} total damage|Toplam {num} hasardan itibaren ittifak için|Pour l’alliance à partir de {num} dégâts au total|Dla sojuszu od {num} obrażeń łącznie|Voor de alliantie vanaf {num} schade samen|총 피해 {num}부터 동맹 보상|总伤害 {num} 起，联盟奖励
+Schadensrang und Belohnungen|Damage ranking and rewards|Hasar sıralaması ve ödüller|Classement des dégâts et récompenses|Ranking obrażeń i nagrody|Schaderanglijst en beloningen|피해 순위와 보상|伤害排名与奖励
+Schadensbelohnungen|Damage rewards|Hasar ödülleri|Récompenses de dégâts|Nagrody za obrażenia|Schadebeloningen|피해 보상|伤害奖励
+Schadensrang|Damage ranking|Hasar sıralaması|Classement des dégâts|Ranking obrażeń|Schaderanglijst|피해 순위|伤害排名
+Persönliche Belohnungen|Personal rewards|Kişisel ödüller|Récompenses personnelles|Nagrody osobiste|Persoonlijke beloningen|개인 보상|个人奖励
+Kein Rang|No rank|Sırasız|Non classé|Brak miejsca|Geen rang|순위 없음|未上榜
+Schaden|Damage|Hasar|Dégâts|Obrażenia|Schade|피해|伤害
+Noch hat niemand Schaden gemacht.|Nobody has dealt damage yet.|Henüz kimse hasar vermedi.|Personne n’a encore infligé de dégâts.|Nikt jeszcze nie zadał obrażeń.|Nog niemand heeft schade gedaan.|아직 피해를 준 사람이 없습니다.|还没有人造成伤害。
+Je mehr Schaden du machst, desto mehr Belohnung bekommst du.|The more damage you deal, the bigger your reward.|Ne kadar çok hasar verirsen ödülün o kadar büyür.|Plus tu infliges de dégâts, plus ta récompense est grande.|Im więcej obrażeń zadasz, tym większa nagroda.|Hoe meer schade je doet, hoe groter je beloning.|피해를 많이 줄수록 보상이 커집니다.|造成的伤害越多，奖励越丰厚。
+Ab {num} Schaden bekommst du eine Belohnung.|You get a reward from {num} damage.|{num} hasardan itibaren ödül alırsın.|Tu reçois une récompense à partir de {num} dégâts.|Nagrodę dostajesz od {num} obrażeń.|Vanaf {num} schade krijg je een beloning.|피해 {num}부터 보상을 받습니다.|伤害达到 {num} 即可获得奖励。
+Die Belohnung der letzten Jagd ist schon ausgezahlt.|The reward for the last hunt has already been paid out.|Son avın ödülü zaten verildi.|La récompense de la dernière chasse a déjà été versée.|Nagroda za ostatnie polowanie została już wypłacona.|De beloning van de laatste jacht is al uitbetaald.|지난 사냥의 보상은 이미 지급되었습니다.|上次狩猎的奖励已经发放。
+Belohnung nach Schaden|Reward by damage|Hasara göre ödül|Récompense selon les dégâts|Nagroda według obrażeń|Beloning naar schade|피해별 보상|按伤害发放的奖励
+Gezeigt ist die Belohnung am Anfang jeder Spanne. Innerhalb der Spanne steigt sie weiter.|Shown is the reward at the start of each range. It keeps rising within the range.|Her aralığın başındaki ödül gösterilir. Aralık içinde artmaya devam eder.|La récompense affichée est celle du début de chaque palier. Elle continue d’augmenter à l’intérieur.|Pokazano nagrodę na początku każdego przedziału. W jego obrębie dalej rośnie.|Je ziet de beloning aan het begin van elk bereik. Binnen het bereik loopt ze verder op.|각 구간이 시작될 때의 보상입니다. 구간 안에서도 계속 늘어납니다.|显示的是每个区间起点的奖励，区间内还会继续增加。
+Belohnung für die Allianz|Reward for the alliance|İttifak ödülü|Récompense de l’alliance|Nagroda dla sojuszu|Beloning voor de alliantie|동맹 보상|联盟奖励
+Nächste Rallye in|Next rally in|Sonraki akına|Prochain ralliement dans|Następna zbiórka za|Volgende rally over|다음 랠리까지|距下次集结
 `;
 
 export const DODO_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

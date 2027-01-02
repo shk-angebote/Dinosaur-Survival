@@ -396,7 +396,7 @@
  "Jeder Schüler macht die Forschung um 8 Prozentpunkte schneller.": "每名学徒使研究速度提升8个百分点。",
  "Jeder Trupp macht so viel Schaden, wie er Kampfkraft hat. Der Dodo lässt sich nicht endgültig besiegen, es zählt nur der Schaden.": "每支队伍造成的伤害等于其战力。渡渡鸟无法被彻底击败，只计算伤害。",
  "Jeder fertige Ausbau: {0}": "每次完成建筑升级：{0}",
- "Jedes Mitglied darf je Event eine eigene {0} starten und beliebig vielen anderen beitreten, solange es Trupps frei hat.": "每名成员每次活动可自己发起一次（{0}），只要有空闲队伍，加入他人的次数不限。",
+ "Jedes Mitglied kann immer eine eigene {0} laufen haben. Sobald der eigene Trupp zurück ist, darf es die nächste starten. Beitreten kann es beliebig vielen anderen, solange es Trupps frei hat.": "每名成员同时只能有一次自己发起的（{0}）。自己的队伍返回后即可发起下一次。只要有空闲队伍，加入他人的次数不限。",
  "Jedes Mitglied kann {0}, bis die Leiste voll ist.": "每名成员都可以{0}，直到进度条填满。",
  "Jedes Wochenende ab {0}": "每个周末，{0}开始",
  "Jedes andere Gebäude": "其他每座建筑",
