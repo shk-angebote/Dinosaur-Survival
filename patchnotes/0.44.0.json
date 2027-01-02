@@ -1,0 +1,11 @@
+{
+  "version": "0.44.0",
+  "kind": "patch",
+  "date": "2027-01-02",
+  "title": "Angriffe beschleunigen",
+  "points": [
+    "Marsch-Tempo 25 % und 50 % wirken jetzt auch auf Angriffe gegen Siedlungen, Allianz-Bauwerke und Dino-Höhlen, auf dem Hin- und auf dem Rückweg.",
+    "Du findest die Knöpfe an der Marschkarte und wenn du deinen Trupp auf der Weltkarte antippst.",
+    "Wirst du angegriffen und der Gegner beschleunigt, zeigt deine Warnung sofort die neue Ankunftszeit."
+  ]
+}

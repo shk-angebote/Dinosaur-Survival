@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { recallAttack, startPvpAttack, startPvpScout, tickPvp, pvpOverview, pvpReservation, type PvpContext } from '../src/server/pvpAttacks.ts';
+import { boostAttack } from '../src/server/marchBoost.ts';
 import { executeEconomyCommand } from '../src/server/economyCommands.ts';
 import { reconcileEconomy } from '../src/server/economyAuthority.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
@@ -100,4 +101,42 @@ test('Das Horn gibt es im Laden, beim Händler und als Geschenk', () => {
   assert.equal(SAPPHIRE_GOODS.find((g) => g.item === RECALL_HORN)?.price, RECALL_SAPPHIRES);
   assert.ok(TRADER_ITEMS.includes(RECALL_HORN));
   assert.ok(GIFT_ITEMS.some((g) => g.id === RECALL_HORN));
+});
+
+test('Tempo auf dem Hinweg: früher da, der Verteidiger sieht es, der Heimweg bleibt gleich lang', () => {
+  const { ctx, mails, start } = world();
+  const a = ctx.attacks.get(start())!;
+  assert.equal(boostAttack(a, 'a', T0 + 20_000, 0.5), true);
+  assert.deepEqual([a.arrivesAt, a.returnsAt], [T0 + 60_000, T0 + 160_000]);
+  assert.equal(pvpOverview(ctx.attacks.values(), 'b').incoming[0].arrivesAt, T0 + 60_000);
+  tickPvp(ctx, T0 + 59_000);
+  assert.deepEqual(mails, []);
+  tickPvp(ctx, T0 + 60_000);
+  assert.deepEqual(mails.sort(), ['a', 'b'], 'gekämpft wird bei der neuen Ankunft');
+  assert.equal(boostAttack(a, 'a', T0 + 80_000, 0.25), true, 'auch der Heimweg');
+  assert.deepEqual([a.arrivesAt, a.returnsAt], [T0 + 60_000, T0 + 140_000]);
+});
+
+test('Tempo nicht möglich: fremder Trupp, Spähtrupp, angekommen; nach dem Tempo lässt sich noch umkehren', () => {
+  const { ctx, start } = world();
+  const a = ctx.attacks.get(start())!;
+  assert.equal(boostAttack(a, 'b', T0 + 1000, 0.5), false);
+  assert.equal(boostAttack(a, 'a', T0 + 100_000, 0.5), false);
+  assert.equal(a.arrivesAt, T0 + 100_000);
+  const s = startPvpScout(ctx, { attackerUid: 'a', targetUid: 'b' }, T0 + 1);
+  assert.ok(s.ok);
+  assert.equal(boostAttack(s.attack, 'a', T0 + 1000, 0.5), false);
+  boostAttack(a, 'a', T0 + 20_000, 0.5);
+  const back = recallAttack(ctx.attacks, 'a', a.attackId, home, target, T0 + 30_000)!;
+  assert.deepEqual(back.turned, { xPct: 30, yPct: 30 });
+  assert.equal(back.returnsAt, T0 + 60_000);
+});
+
+test('Das Tempo-Item wird nur verbraucht, wenn der Angriff wirklich schneller wird', () => {
+  const run = (ok: boolean) => {
+    const r: any = executeEconomyCommand(ledger({ inventory: { march_boost_50: 2 } }), 'a', { type: 'march_boost', itemId: 'march_boost_50', expeditionId: 'pvp_1' } as any, { boostAttack: (_id: string, pct: number) => ok && pct === 0.5 } as any, T0);
+    return [r.response.ok ? 'ok' : r.response.code, r.ledger.inventory.march_boost_50];
+  };
+  assert.deepEqual(run(true), ['ok', 1]);
+  assert.deepEqual(run(false), ['no_march', 2]);
 });

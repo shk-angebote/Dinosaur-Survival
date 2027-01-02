@@ -458,7 +458,7 @@ Der Server bestimmt die Dauer selbst: Entfernung vom Dorfplatz zum Ziel, Heldenb
 
 ### Tempo-Items
 
-Befehl `march_boost` (`itemId`: `march_boost_25` oder `march_boost_50`, `expeditionId`: Marsch-Kennung) verbraucht ein Item und verkürzt die restliche Zeit des laufenden Marschs um 25 % bzw. 50 %. Gilt für Jagd und Sammeln (Hin- und Rückweg) sowie den Weg zum Rallye-Starter und zurück (`rj_…`), nicht für den gemeinsamen Rallye-Marsch, den Vulkan, Expeditionen oder die Zeit beim Sammeln selbst. Regeln: `src/server/marchBoost.ts`. Zum Testen: Geschenkcode `TEMPO2026` (10 + 10, nur außerhalb des Produktivbetriebs oder mit `ENABLE_ADMIN_GIFT_CODES=true`).
+Befehl `march_boost` (`itemId`: `march_boost_25` oder `march_boost_50`, `expeditionId`: Marsch-Kennung) verbraucht ein Item und verkürzt die restliche Zeit des laufenden Marschs um 25 % bzw. 50 %. Gilt für Jagd, Sammeln und Angriffe auf Siedlungen, Allianz-Bauwerke und Dino-Höhlen (Hin- und Rückweg, nicht für Spähtrupps) sowie den Weg zum Rallye-Starter und zurück (`rj_…`), nicht für den gemeinsamen Rallye-Marsch, den Vulkan, Expeditionen oder die Zeit beim Sammeln selbst. Regeln: `src/server/marchBoost.ts`. Zum Testen: Geschenkcode `TEMPO2026` (10 + 10, nur außerhalb des Produktivbetriebs oder mit `ENABLE_ADMIN_GIFT_CODES=true`).
 
 ### Angriff zurückrufen
 

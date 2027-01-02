@@ -52,6 +52,12 @@ Laufende Angriffe stehen in der Weltdatei. War der Server aus, werden sie beim n
 - Der Heimweg dauert so lange wie der Weg bis zur Umkehr. Ein durch den Angriff erloschener Feuerring kommt nicht zurück.
 - Befehl `attack_recall`, Regeln in `recallAttack` (`src/server/pvpAttacks.ts`).
 
+## Beschleunigen
+
+- Marsch-Tempo 25 % und 50 % wirken auf Hin- und Rückweg eines Angriffs (Siedlungen, Allianz-Bauwerke, Dino-Höhlen), auch mehrmals hintereinander. Nicht auf Spähtrupps.
+- Der Verteidiger wird dadurch kürzer vorgewarnt. Seine Warnung zeigt sofort die neue Ankunftszeit.
+- Auf dem Hinweg wird nur der Hinweg kürzer, der Heimweg dauert wie geplant. Regeln in `boostAttack` (`src/server/marchBoost.ts`).
+
 ## Spähen
 
 - Kostet 20 Fleisch und den eigenen Feuerwall. Der Spähtrupp ist schneller als ein Heer und belegt einen Marschplatz.
@@ -60,7 +66,6 @@ Laufende Angriffe stehen in der Weltdatei. War der Server aus, werden sie beim n
 
 ## Noch nicht enthalten
 
-- Tempo-Items wirken nicht auf Angriffe (das würde dem Verteidiger die Vorwarnzeit nehmen).
 - Verstärkung und Rallye gegen Siedlungen bleiben gesperrt.
 
 ## Allein ausprobieren (Testschalter)

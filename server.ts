@@ -164,7 +164,7 @@ import { MAX_HUNT_MARCHES } from './src/shared/huntRules.ts';
 import { homeTroops } from './src/server/economyCombat.ts';
 import { checkAllianceField, isPointOpen, testPhaseFrom, zoneStatus } from './src/shared/worldZones.ts';
 import { heroMarchPct } from './src/shared/marchRules.ts';
-import { boostJointMarch, boostRallyMarch, MARCH_BOOSTS } from './src/server/marchBoost.ts';
+import { boostAttack, boostJointMarch, boostRallyMarch, MARCH_BOOSTS } from './src/server/marchBoost.ts';
 import { canJoinRally, canSeeRally, rallyStartAllianceId, ralliesForAlliance } from './src/server/rallyAccess.ts';
 import { bossRallyBattle, fortressBattle, withBattle, type BattleLookup } from './src/server/battleFighters.ts';
 import { type BattleReport } from './src/shared/battleReport.ts';
@@ -1391,6 +1391,12 @@ async function startServer() {
             }
             return false;
           },
+          boostAttack: (attackId: string, pct: number) => {
+            const attack = worldStore.pvpAttacks.get(attackId);
+            if (!attack || !boostAttack(attack, identity.uid, Date.now(), pct)) return false;
+            publishPvpMarch(attack, attack.status === 'returning');
+            return true;
+          },
           recallAttack: (attackId: string) => {
             const attack = worldStore.pvpAttacks.get(attackId);
             const turned = attack && recallAttack(worldStore.pvpAttacks, identity.uid, attackId, villagePoint(villageTile(identity.uid)), villagePoint(attack.targetTile), Date.now());
@@ -1430,7 +1436,9 @@ async function startServer() {
       if (type === 'march_boost' && result.response.ok) {
         worldStore.schedulePersist();
         syncRallyMarches(Date.now());
-        shortenPublicMarch(identity.uid, String(body.expeditionId ?? '').slice(0, 120), MARCH_BOOSTS[String(body.itemId)] ?? 0);
+        // Angriffe hat boostAttack oben schon mit den neuen Zeiten gemeldet
+        const marchId = String(body.expeditionId ?? '').slice(0, 120);
+        if (!worldStore.pvpAttacks.has(marchId)) shortenPublicMarch(identity.uid, marchId, MARCH_BOOSTS[String(body.itemId)] ?? 0);
       }
       // Feuerring und Skin auf der Karte für alle aktualisieren
       if (result.response.ok) broadcastShield(identity.uid);

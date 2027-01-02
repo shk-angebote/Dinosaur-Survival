@@ -3006,14 +3006,16 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               march.phaseEndsAt = march.phase === 'marching_out' ? job.arriveAt : job.returnAt;
             }
           })
-            .then((resp) => {
+            .then(async (resp) => {
               if (!resp.ok) {
                 SoundFX.play('error');
-                showToast(describeCommandError(resp), 'err');
+                showFogNotice(describeCommandError(resp));
                 return;
               }
               SoundFX.play('horn');
               showToast(t('boost.done'), 'ok');
+              // Angriffe stehen nicht im Wirtschaftsbuch, ihre neuen Zeiten kommen mit der Angriffsliste
+              if ((state.worldMarches || []).some((m) => m.id === marchId && m.kind === 'pvp')) await refreshPvp();
               saveState();
               renderAll();
               renderWorldMap();
@@ -16675,7 +16677,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const { title, target } = ownSquadInfo(march);
             const here = { wx: home.wx, wy: home.wy };
             const publicId = march.kind === 'pvp' && back ? `${march.id}_back` : String(march.id);
-            const boostable = march.kind === 'delve' || march.serverHunt || march.serverGather;
+            const boostable = march.kind === 'delve' || march.serverHunt || march.serverGather || (march.kind === 'pvp' && !march.scout);
             out.push({
               id: String(march.id),
               own: true,
@@ -18739,7 +18741,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               .map((m) => {
                 const rem = Math.max(0, (m.phaseEndsAt - now) / 1000);
                 const callBack = ownSquadRecall(m) === 'paid' && rem > 0 ? `<button class="wm-recall-btn" data-squad-open="${m.id}">Zurück</button>` : '';
-                if (m.cave) return caveMarchHtml(m, fmtClock(rem), rem <= 0, callBack);
+                const attackBoosts = m.kind === 'pvp' && !m.scout && rem > 0 ? renderBoostButtons(m.id) : '';
+                if (m.cave) return caveMarchHtml(m, fmtClock(rem), rem <= 0, attackBoosts + callBack);
                 if (m.kind === 'delve') return delveMarchHtml(m, now, fmtClock(rem), renderBoostButtons(m.id));
                 if (m.kind === 'pvp') {
                   const soldiers = (m.troops?.slinger || 0) + (m.troops?.clubman || 0) + (m.troops?.dinorider || 0);
@@ -18751,6 +18754,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                           <span class="mono">${fmtClock(rem)}</span>
                         </div>
                         <div class="wm-march-phase">${m.phase !== 'marching_out' ? 'Rückmarsch zur Siedlung' : m.scout ? 'Hinmarsch' : `Hinmarsch (${fmtInt(soldiers)} Soldaten)`}</div>
+                        ${attackBoosts}
                       </div>
                       ${callBack}
                     </div>`;
@@ -20113,6 +20117,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         /** Rote Leiste, solange ein Angriff auf die eigene Siedlung unterwegs ist. */
         function renderPvpWarning() {
           const now = gameNow();
+          // Beschleunigt der Angreifer, steht die neue Ankunft sofort in der Marschliste, nicht erst in der nächsten Abfrage
+          for (const a of pvpIncoming) {
+            const live = (mpWorld.marches || []).find((m) => m.marchId === a.attackId);
+            if (live && live.endsAt < a.arrivesAt) a.arrivesAt = live.endsAt;
+          }
           const open = pvpIncoming.filter((a) => a.arrivesAt > now).sort((a, b) => a.arrivesAt - b.arrivesAt);
           let el = document.getElementById('pvpWarning');
           // Blinkender Bildschirmrand: gelb beim Ausspähen, rot sobald ein echter Angriff unterwegs ist

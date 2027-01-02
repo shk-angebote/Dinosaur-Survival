@@ -1,9 +1,9 @@
 /**
  * Tempo-Items: Sie verkürzen die restliche Zeit eines laufenden Marschs um 25 % oder 50 %.
- * Gilt für Jagd, Sammeln und Dino-Höhlen (Hin- und Rückweg) und den Weg zum Rallye-Starter samt Heimweg,
+ * Gilt für Jagd, Sammeln, Dino-Höhlen und Angriffe auf Siedlungen, Bauwerke und Höhlen (Hin- und Rückweg) und den Weg zum Rallye-Starter samt Heimweg,
  * nicht für den gemeinsamen Marsch einer Rallye: Dafür gibt es Rallye-Tempo (`boostJointMarch`).
  */
-import type { DelveJobDTO, GatherJobDTO, HuntJobDTO } from '../shared/apiTypes.ts';
+import type { DelveJobDTO, GatherJobDTO, HuntJobDTO, PvpAttackDTO } from '../shared/apiTypes.ts';
 import { isLateJoiner, joinerArrivesAt, participantReturnAt, rallyLeg, turnsBackAt } from '../shared/rallyJoin.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
 
@@ -39,6 +39,19 @@ export function boostDelve(job: DelveJobDTO, nowMs: number, pct: number): boolea
   const trip = { arriveAt: job.arriveAt, gatherEndsAt: job.leavesAt, returnAt: job.returnAt };
   if (!boostGather(trip, nowMs, pct)) return false;
   Object.assign(job, { arriveAt: trip.arriveAt, leavesAt: trip.gatherEndsAt, returnAt: trip.returnAt });
+  return true;
+}
+
+/** Angriff auf dem Hin- oder Rückweg, nicht für Spähtrupps. Der Heimweg nach dem Kampf wird vom Hinweg aus nicht kürzer. */
+export function boostAttack(a: PvpAttackDTO, uid: string, nowMs: number, pct: number): boolean {
+  if (a.attackerUid !== uid || a.scout) return false;
+  const out = a.status === 'outbound';
+  const end = out ? a.arrivesAt : a.returnsAt;
+  // Nach der Ankunft, aber vor der Auswertung durch den Server, gibt es nichts zu verkürzen
+  if (nowMs >= end) return false;
+  const cut = cutOf(end, nowMs, pct);
+  if (out) a.arrivesAt -= cut;
+  a.returnsAt -= cut;
   return true;
 }
 

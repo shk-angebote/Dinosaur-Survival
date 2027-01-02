@@ -145,6 +145,8 @@ export interface CommandContext {
   /** Helden- und Vulkan-Bonus auf das Marschtempo als Anteil (vorläufig vom Browser gemeldet, serverseitig begrenzt). */
   /** Tempo-Item auf den Weg zum Rallye-Starter (liegt nicht im Wirtschaftsbuch). */
   boostJoin?: (marchId: string, pct: number) => boolean;
+  /** Tempo-Item auf einen eigenen Angriff (liegt nicht im Wirtschaftsbuch). */
+  boostAttack?: (attackId: string, pct: number) => boolean;
   /** Angriff auf dem Hinweg umdrehen lassen; false, wenn er nicht (mehr) unterwegs ist. */
   recallAttack?: (attackId: string) => boolean;
   /** Rallye-Tempo auf den gemeinsamen Marsch. Liefert den Ablehnungsgrund oder null, wenn er jetzt kürzer ist. */
@@ -1590,7 +1592,7 @@ function runEconomyCommand(
     } else if (delve) {
       done = boostDelve(delve, nowMs, pct);
     } else {
-      done = ctx.boostJoin?.(marchId, pct) ?? false;
+      done = ctx.boostAttack?.(marchId, pct) || ctx.boostJoin?.(marchId, pct) || false;
     }
     if (!done) return reject(ledger, completed, nowMs, 'no_march', 'Dieser Marsch ist nicht (mehr) unterwegs.');
     ledger.inventory[itemId] = have - 1;

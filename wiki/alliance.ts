@@ -173,7 +173,7 @@ export function addAttacks(kit: Kit): void {
 <h2>${T`Angreifen`}</h2>
 ${kit.notes([
       T`Tippe auf der Weltkarte ein fremdes Dorf an und wähle Helden und Soldaten. Mitglieder deiner Allianz kannst du nicht angreifen.`,
-      T`Ein Angriff zählt zu deinen ${MAX_HUNT_MARCHES} Trupps. Marsch-Tempo-Items wirken nicht.`,
+      T`Ein Angriff zählt zu deinen ${MAX_HUNT_MARCHES} Trupps. Marsch-Tempo-Items wirken auf Hin- und Rückweg.`,
       T`Bis zur Ankunft kannst du einen Angriff zurückrufen: Tippe deinen Trupp auf der Weltkarte an. Das kostet ein Rückruf-Horn oder, wenn du keins hast, ${RECALL_SAPPHIRES} Saphire.`,
       T`Bekommt das Ziel unterwegs einen Feuerring oder zieht es um, kehrt dein Trupp ohne Kampf zurück.`,
       T`Ein Teil deiner Verluste stirbt. Bei gleich starken Gegnern ist es die Hälfte, je klarer du überlegen bist, desto weniger. Ab ${num(PVP_NO_DEAD_RATIO)}-facher Stärke stirbt niemand. Die übrigen kommen ins ${kit.buildingLink('infirmary', T`Krankenzelt`)}.`,
