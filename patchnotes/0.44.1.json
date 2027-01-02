@@ -1,0 +1,11 @@
+{
+  "version": "0.44.1",
+  "kind": "hotfix",
+  "date": "2027-01-02",
+  "title": "Dodo-Jagd am Nest starten",
+  "points": [
+    "Anführer und Vize-Anführer können die Dodo-Jagd jetzt direkt starten, wenn sie das Dodonest auf der Weltkarte antippen. Bisher ging das nur unter Allianz, Rallies.",
+    "Das Fenster des Dodonests zeigt jetzt auch die Wartezeit bis zur nächsten Jagd.",
+    "Die Restzeit der Dodo-Jagd im Allianz-Fenster läuft jetzt immer mit. Vorher blieb sie stehen, solange keine Rallye lief."
+  ]
+}

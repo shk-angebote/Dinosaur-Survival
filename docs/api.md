@@ -666,7 +666,7 @@ Zahlen: `DODO_REWARD` in `src/shared/dodoEvent.ts`. Abrechnung `settleDodoEvents
 ### Dodo-Jagd (Etappe 4: Oberfläche)
 
 - Browser: `src/components/alliance/DodoEventCard.tsx` (oben im Reiter Rallies, nutzt das vorhandene Truppenfenster `RallyTroopModal`), Befehl `startAllianceDodo` über `gameApiClient`, `multiplayerBridge` und `useMultiplayer`. Anzeige-Regeln (Phase, Rangliste, nächste Stufe) stehen in `src/shared/dodoEvent.ts` (`dodoPhase`, `dodoRanking`, `dodoNextTier`).
-- Karte: `WorldMapAllianceStructureItem.dodoActive` zeigt einen Dodo am Nest, solange das Fenster läuft (`buildDodoBirdModel` in `worldmap3d.ts`). Das Bauwerk-Fenster des Nests nennt die Restzeit.
+- Karte: `WorldMapAllianceStructureItem.dodoActive` zeigt einen Dodo am Nest, solange das Fenster läuft (`buildDodoBirdModel` in `worldmap3d.ts`). Das Bauwerk-Fenster des Nests hat den Startknopf (R4/R5) und nennt Restzeit oder Wartezeit (`src/game/dodoNestView.ts`, Tests `tests/dodoNestView.test.ts`).
 - Der Rallye-Dienst kennt den Zieltyp `dodo`; die Ziel-Kennung heißt `dodo_<allianceId>`.
 
 ### Wochenziele (Teil 1: Zähler und Anzeige)

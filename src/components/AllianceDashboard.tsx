@@ -2453,7 +2453,6 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                     alliance={myAlliance}
                     myUid={session.uid}
                     myRank={myRank}
-                    nowMs={rallyNowMs}
                     busy={busyKey === 'start-dodo'}
                     rallies={rallies}
                     getTroopSnapshot={getRallyTroopSnapshot}

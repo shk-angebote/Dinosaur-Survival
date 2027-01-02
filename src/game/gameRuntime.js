@@ -40,6 +40,7 @@ import { rallyReturnMail } from '../shared/rallyReport.ts';
 import { staleRallies } from './rallyView.ts';
 import { averageUnitPower } from '../shared/rallyPower';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
+import { dodoNestActionHtml } from './dodoNestView.ts';
 import { DODO_NEST_MAX_LEVEL, checkDodoNestPlacement } from '../shared/dodoNest.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
 import { CONSTRUCTION_WORK, advanceConstruction, buildersInside, builderReservation, constructionHp, garrisonInside, placementKind, progressPct, remainingMs, soldierCount } from '../shared/allianceConstruction';
@@ -19606,7 +19607,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               const inside = soldierCount(garrisonInside(struct, nowMs));
               return `${renderHpBar(structureHpNow(struct, sKind, inside, nowMs), structureHpMax(sKind))}
                 <div class="stat-box"><div class="stat-label">Soldaten im Bauwerk</div><div class="stat-value mono">${fmtNum(inside)}</div></div>
-                ${isNest && ali.dodo && nowMs < Number(ali.dodo.endsAt) ? `<div class="stat-box" style="font-size:12px; color:#fbbf24;"><span>Dodo-Jagd läuft</span> · <span class="mono">${fmtDurationDe(Math.ceil((Number(ali.dodo.endsAt) - nowMs) / 1000))}</span></div>` : ''}
+                ${isNest && isOwn ? dodoNestActionHtml(ali, myAli.members?.find((m) => m.uid === mpWorld.session?.uid)?.rank || 1, nowMs, (ms) => fmtDurationDe(Math.ceil(ms / 1000))) : ''}
                 ${struct.inactive ? '<div class="stat-box" style="font-size:12px; color:#f87171;">Inaktiv: keine Verbindung zum Hauptstützpunkt, keine Gebietswirkung</div>' : ''}`;
             })()}
             ${(() => {
@@ -25613,6 +25614,15 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 if (okText) showFogNotice(okText);
                 renderSheet();
               };
+              const dodoStart = e.target.closest('[data-dodo-start]');
+              if (dodoStart) {
+                dodoStart.disabled = true;
+                void window.DinoMultiplayer.startAllianceDodo().then((res) => {
+                  conAfter(res, 'Die Dodo-Jagd läuft.', 'Die Dodo-Jagd konnte nicht gestartet werden.');
+                  dodoStart.disabled = false;
+                });
+                return;
+              }
               if (e.target.closest('[data-struct-attack]')) {
                 SoundFX.play('tap');
                 openConDraft(true);

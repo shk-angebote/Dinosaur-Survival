@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { RallyTroopSnapshot } from '../../game/gameRuntime';
 import type { AllianceDTO, AllianceRank } from '../../shared/apiTypes';
 import { ALLIANCE_RESOURCE_LABELS, canBuildAllianceStructure } from '../../shared/allianceConfig';
 import { dodoNextTier, dodoPersonalReward, dodoPhase, dodoRanking, dodoTarget } from '../../shared/dodoEvent';
 import { formatRallyCountdown, type RallyDTO, type RallyTroopsDTO } from '../../shared/rallyEngine';
+import { gameNow } from '../../game/gameClock';
 import { tm } from '../../shared/mailI18n';
 import { dodoSupply } from '../../shared/companionRules';
 import { stableSupplyList } from '../../game/companionStore';
@@ -13,7 +14,6 @@ export interface DodoEventCardProps {
   alliance: AllianceDTO;
   myUid: string;
   myRank: AllianceRank;
-  nowMs: number;
   busy: boolean;
   rallies: RallyDTO[];
   getTroopSnapshot: () => RallyTroopSnapshot;
@@ -34,7 +34,6 @@ export const DodoEventCard: React.FC<DodoEventCardProps> = ({
   alliance,
   myUid,
   myRank,
-  nowMs,
   busy,
   rallies,
   getTroopSnapshot,
@@ -45,6 +44,12 @@ export const DodoEventCard: React.FC<DodoEventCardProps> = ({
   const [modalOpen, setModalOpen] = useState(false);
   const [rallyBusy, setRallyBusy] = useState(false);
   const [rallyError, setRallyError] = useState<string | null>(null);
+  // Eigene Uhr: Die der Rallyes steht still, solange keine läuft
+  const [nowMs, setNowMs] = useState(() => gameNow());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(gameNow()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
   const nest = alliance.nest;
   if (!nest) return null; // ohne Nest gibt es kein Event, die Nest-Karte erklärt den Bau
 
