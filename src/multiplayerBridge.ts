@@ -1144,6 +1144,20 @@ class DinoMultiplayerBridge {
     }
   }
 
+  /** Profilbilder zu Kennungen (Kampfbericht). Einmal geholt bleiben sie bis zum Neuladen. */
+  private avatarCache = new Map<string, Promise<AvatarDTO | null>>();
+  async fetchPlayerAvatars(uids: readonly string[]): Promise<Record<string, AvatarDTO>> {
+    const token = await this.getAuthToken();
+    if (!token) return {};
+    const out: Record<string, AvatarDTO> = {};
+    await Promise.all(uids.slice(0, 14).map(async (uid) => {
+      if (!this.avatarCache.has(uid)) this.avatarCache.set(uid, fetchOwnAvatar(uid, token).then((r) => r.avatar, () => null));
+      const avatar = await this.avatarCache.get(uid);
+      if (avatar) out[uid] = avatar;
+    }));
+    return out;
+  }
+
   /** Öffentliches Profil eines Spielers, ohne Kennung das eigene. null = gerade nicht erreichbar. */
   async getPlayerProfile(uid?: string): Promise<PlayerProfileDTO | null> {
     const token = await this.getAuthToken();

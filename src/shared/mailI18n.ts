@@ -22,6 +22,7 @@ import { CAVE_TEXT_ROWS } from './uiTextCaves.ts';
 import { RALLY_TEXT_ROWS } from './uiTextRally.ts';
 import { SHOP_TEXT_ROWS } from './uiTextShop.ts';
 import { ACCOUNT_TEXT_ROWS } from './uiTextAccount.ts';
+import { BATTLE_REPORT_TEXT_ROWS } from './uiTextBattleReport.ts';
 import { JOIN_TEXT_ROWS } from './uiTextJoin.ts';
 import { WORLD_NODE_NAME_ROWS } from './i18nWorldAndCombat.ts';
 
@@ -40,6 +41,9 @@ export const MAIL_TEXT_ROWS: string[][] = [
   ['Angreifer Niederlage', 'Attack lost', 'Saldırı yenilgisi', 'Défaite de l’attaque', 'Przegrany atak', 'Aanval verloren', '공격 패배', '进攻失败'],
   ['Defensive Sieg', 'Defence won', 'Savunma zaferi', 'Victoire de la défense', 'Zwycięska obrona', 'Verdediging gewonnen', '방어 승리', '防守胜利'],
   ['Defensive Niederlage', 'Defence lost', 'Savunma yenilgisi', 'Défaite de la défense', 'Przegrana obrona', 'Verdediging verloren', '방어 패배', '防守失败'],
+  ['Im Welt-Chat teilen', 'Share in world chat', 'Dünya sohbetinde paylaş', 'Partager dans le chat mondial', 'Udostępnij na czacie świata', 'Delen in de wereldchat', '월드 채팅에 공유', '分享到世界聊天'],
+  ['Im Allianz-Chat teilen', 'Share in alliance chat', 'İttifak sohbetinde paylaş', 'Partager dans le chat d’alliance', 'Udostępnij na czacie sojuszu', 'Delen in de alliantiechat', '동맹 채팅에 공유', '分享到联盟聊天'],
+  ['Bericht kopieren', 'Copy report', 'Raporu kopyala', 'Copier le rapport', 'Kopiuj raport', 'Rapport kopiëren', '보고서 복사', '复制报告'],
   // Kampfberichte
   ['Du hast {name} besiegt!', 'You defeated {name}!', '{name} yenildi: zafer senin!', 'Tu as vaincu {name} !', 'Pokonujesz: {name}!', 'Je hebt {name} verslagen!', '{name}에게 승리했습니다!', '你击败了{name}！'],
   ['Du wurdest von {name} besiegt!', 'You were defeated by {name}!', '{name} seni yendi!', 'Tu as été vaincu par {name} !', 'Przegrywasz z: {name}!', 'Je bent verslagen door {name}!', '{name}에게 패배했습니다!', '你被{name}击败了！'],
@@ -262,7 +266,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const exact = new Map<string, string[]>();
 const patterns: { regex: RegExp; names: string[]; row: string[]; weight: number }[] = [];
-for (const row of [...SHOP_TEXT_ROWS, ...ACCOUNT_TEXT_ROWS, ...JOIN_TEXT_ROWS, ...WORLD_NODE_NAME_ROWS, ...BUILDING_TEXT_ROWS, ...CAVE_TEXT_ROWS, ...RALLY_TEXT_ROWS, ...WORLD_TEXT_ROWS, ...WILD_TEXT_ROWS, ...MISC_TEXT_ROWS, ...ALLIANCE_TEXT_ROWS, ...BATTLE_TEXT_ROWS, ...ONLINE_TEXT_ROWS, ...SERVER_TEXT_ROWS, ...SERVER_ALLIANCE_TEXT_ROWS, ...WORLD_BOSS_TEXT_ROWS, ...STABLE_TEXT_ROWS, ...PROFILE_TEXT_ROWS, ...GAME_TEXT_ROWS, ...GAME_ALLIANCE_TEXT_ROWS, ...MAIL_TEXT_ROWS]) {
+for (const row of [...SHOP_TEXT_ROWS, ...ACCOUNT_TEXT_ROWS, ...JOIN_TEXT_ROWS, ...BATTLE_REPORT_TEXT_ROWS, ...WORLD_NODE_NAME_ROWS, ...BUILDING_TEXT_ROWS, ...CAVE_TEXT_ROWS, ...RALLY_TEXT_ROWS, ...WORLD_TEXT_ROWS, ...WILD_TEXT_ROWS, ...MISC_TEXT_ROWS, ...ALLIANCE_TEXT_ROWS, ...BATTLE_TEXT_ROWS, ...ONLINE_TEXT_ROWS, ...SERVER_TEXT_ROWS, ...SERVER_ALLIANCE_TEXT_ROWS, ...WORLD_BOSS_TEXT_ROWS, ...STABLE_TEXT_ROWS, ...PROFILE_TEXT_ROWS, ...GAME_TEXT_ROWS, ...GAME_ALLIANCE_TEXT_ROWS, ...MAIL_TEXT_ROWS]) {
   const parts = row[0].split(/\{(\w+)\}/);
   if (parts.length === 1) {
     exact.set(row[0], row);

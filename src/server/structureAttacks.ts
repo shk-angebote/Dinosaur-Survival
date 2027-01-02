@@ -10,6 +10,8 @@ import { garrisonInside, soldierCount, type ConstructionBuilder, type GarrisonOw
 import { isAdjacentToAlliance, siegeCheck, splitLosses, structureHpNow, type StructureKind } from '../shared/structureSiege.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { queueCasualties } from './economyTroops.ts';
+import type { BattleReport } from '../shared/battleReport.ts';
+import { addTroops, battleFighter, battleTiers, lostPower, noTroops, withBattle } from './battleFighters.ts';
 import { pickSquad, type PvpContext, type StartPvpResult } from './pvpAttacks.ts';
 import { powerOf, pvpForce } from './pvpCombat.ts';
 import { resolveSiege, type SiegeResult } from './structureSiege.ts';
@@ -117,14 +119,56 @@ export function startStructureAttack(
 }
 
 /** Besatzung, die schon im Bauwerk ist (angekommen), mit Kampfkraft und Verlustfaktor aus dem Buch des jeweiligen Besitzers. */
-function squadsInside(ctx: PvpContext, view: StructureView, at: number): { squad: ConstructionBuilder; power: number; lossFactor: number; companion?: CompanionMarchDTO }[] {
+function squadsInside(ctx: PvpContext, view: StructureView, at: number): { squad: ConstructionBuilder; power: number; lossFactor: number; companion?: CompanionMarchDTO; bonusPct: number }[] {
   return (view.owner.garrison ?? [])
     .filter((s) => s.arriveAt <= at)
     .map((squad) => {
       const ledger = ctx.ledger(squad.uid);
       const force = ledger?.troops ? pvpForce(ledger, { ...squad.troops }, squad.heroIds ?? [], 'defense', activeCompanion(ledger.companions, at)) : null;
-      return { squad, power: force ? powerOf(force) : 0, lossFactor: force?.lossFactor ?? 1, companion: force?.companion };
+      return { squad, power: force ? powerOf(force) : 0, lossFactor: force?.lossFactor ?? 1, companion: force?.companion, bonusPct: force?.bonusPct ?? 0 };
     });
+}
+
+/** Ausführlicher Bericht: die Besatzung mit allen Spielern, stärkster zuerst. */
+function siegeBattle(
+  ctx: PvpContext, view: StructureView, a: PvpAttackDTO, r: SiegeResult,
+  inside: ReturnType<typeof squadsInside>, sent: Troops[], wounded: Map<string, Troops>,
+): BattleReport {
+  const atk = ctx.ledger(a.attackerUid);
+  const home = ctx.settlement(a.attackerUid);
+  const atkTag = ctx.allianceTag?.(a.attackerUid);
+  const lethality = a.force.companion?.bonus.lethality ?? 0;
+  const fallen = soldierCount(r.attackerFallen);
+  const spot = { x: a.targetTile.tileX, y: a.targetTile.tileY };
+  const squads = inside.map((s, i) => ({ ...s, troops: sent[i], ledger: ctx.ledger(s.squad.uid) })).sort((x, y) => y.power - x.power);
+  let powerLost = 0;
+  for (const s of squads) powerLost += lostPower(s.ledger, s.squad.heroIds ?? [], wounded.get(s.squad.uid) ?? noTroops(), s.bonusPct);
+  return {
+    role: 'attacker',
+    attackerWon: r.won,
+    ...spot,
+    attacker: {
+      name: a.attackerName, ...(atkTag ? { tag: atkTag } : {}), uid: a.attackerUid,
+      ...(home ? { x: Number(home.tileX) || 0, y: Number(home.tileY) || 0 } : {}),
+      power: r.attackerPower, powerLost: lostPower(atk, a.force.heroIds, r.attackerLost, a.force.bonusPct),
+      fallen, injured: soldierCount(r.attackerLost) - fallen,
+      troops: a.force.troops, tiers: battleTiers([{ ledger: atk, troops: a.force.troops }]),
+      fighters: [battleFighter(atk, { uid: a.attackerUid, name: a.attackerName, tag: atkTag, ...a.force }, 'attack', { lossFactor: a.force.lossFactor, extra: lethality > 0 ? { lethality } : {} })],
+    },
+    defender: {
+      name: a.defenderName, ...spot,
+      power: r.defenderPower, powerLost,
+      fallen: 0, injured: [...wounded.values()].reduce((s, t) => s + soldierCount(t), 0),
+      troops: sent.reduce(addTroops, noTroops()),
+      tiers: battleTiers(squads),
+      fighters: squads.map((s) => battleFighter(
+        s.ledger,
+        { uid: s.squad.uid, name: s.squad.name, tag: ctx.allianceTag?.(s.squad.uid), heroIds: s.squad.heroIds ?? [], troops: s.troops, companion: s.companion },
+        'defense',
+        { lossFactor: s.lossFactor, extra: (view.defensePct ?? 0) > 0 ? { structure: view.defensePct } : {} },
+      )),
+    },
+  };
 }
 
 /** Ankunft: Kampf, HP-Schaden, Verluste der Besatzung, Zerstörung, Berichte. Der Angreifer wird bei der Heimkehr gebucht. */
@@ -137,6 +181,7 @@ export function structureArrives(ctx: PvpContext, sc: StructureContext, a: PvpAt
     return;
   }
   const inside = squadsInside(ctx, view, at);
+  const sentInside = inside.map(({ squad }) => ({ ...squad.troops }));
   const soldiers = soldierCount(garrisonInside(view.owner, at));
   const hpBefore = structureHpNow(view.owner, view.kind, soldiers, at);
   const defenderTroops: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
@@ -177,13 +222,14 @@ export function structureArrives(ctx: PvpContext, sc: StructureContext, a: PvpAt
   if (result.destroyed) sc.destroy(view, at, byName);
   else sc.save(view, result.hpAfter, at);
 
+  const battle = siegeBattle(ctx, view, a, result, inside, sentInside, woundedByPlayer);
   const companions = fightCompanions(
     [{ uid: a.attackerUid, name: a.attackerName, companion: a.force.companion }],
     inside.map(({ squad: { uid, name }, companion }) => ({ uid, name, companion }))
   );
-  ctx.mail(a.attackerUid, { ...siegeAttackerMail(a, result), ...mailCompanions(companions, a.attackerUid) });
+  ctx.mail(a.attackerUid, withBattle({ ...siegeAttackerMail(a, result), ...mailCompanions(companions, a.attackerUid) }, battle, a.attackerUid, 'attacker'));
   const owners = new Set(inside.map((s) => s.squad.uid));
-  for (const uid of owners) ctx.mail(uid, { ...siegeDefenderMail(a, result, uid, woundedByPlayer.get(uid)), ...mailCompanions(companions, uid) });
+  for (const uid of owners) ctx.mail(uid, withBattle({ ...siegeDefenderMail(a, result, uid, woundedByPlayer.get(uid)), ...mailCompanions(companions, uid) }, battle, uid, 'defender'));
   sc.announce(view.allianceId, siegeAnnouncement(a, view, result), at);
 }
 

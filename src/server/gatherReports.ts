@@ -7,6 +7,8 @@ import type { CombatSideSummary, MailEntry } from '../shared/mailboxStore.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { WORLD_GRID_COLS, WORLD_GRID_ROWS } from '../shared/worldDinos.ts';
 import { nodeNameDe } from '../shared/worldNodes.ts';
+import { addTroops, battleFighter, battleTiers } from './battleFighters.ts';
+import { battleFor, type BattleReport, type BattleSide } from '../shared/battleReport.ts';
 import type { NodeFight, NodeFightSide } from './nodeArrivals.ts';
 import { mailHeroes, mailTroops } from './reportParts.ts';
 
@@ -45,6 +47,26 @@ function sideSummary({ ledger, job }: NodeFightSide, who: FightParty): CombatSid
   };
 }
 
+/** Dieselben Zahlen für die neue Ansicht, mit Helden, Ausrüstung und Boni. */
+function battleSide(s: NodeFightSide, who: FightParty): BattleSide {
+  const c = s.job.contest!;
+  const troops = addTroops(s.job.troops, c.lost);
+  const lethality = s.job.companion?.bonus.lethality ?? 0;
+  return {
+    name: who.name,
+    ...(who.tag ? { tag: who.tag } : {}),
+    uid: s.uid,
+    ...who.tile,
+    power: c.ownPower,
+    powerLost: Math.max(0, c.ownPower - s.job.squadPower),
+    fallen: 0,
+    injured: c.lost.slinger + c.lost.clubman + c.lost.dinorider,
+    troops,
+    tiers: battleTiers([{ ledger: s.ledger, troops }]),
+    fighters: [battleFighter(s.ledger, { uid: s.uid, name: who.name, tag: who.tag, heroIds: s.job.heroIds, troops, companion: s.job.companion }, 'field', lethality > 0 ? { extra: { lethality } } : {})],
+  };
+}
+
 export function gatherFightMails(fight: NodeFight, who: (uid: string) => FightParty): Array<{ uid: string; mail: MailEntry }> {
   const { node, atMs } = fight;
   const attacker = sideSummary(fight.attacker, who(fight.attacker.uid));
@@ -53,6 +75,11 @@ export function gatherFightMails(fight: NodeFight, who: (uid: string) => FightPa
   const place = nodeNameDe(node.resource, node.level);
   const coordinates = { x: Math.round((node.xPct / 100) * WORLD_GRID_COLS), y: Math.round((node.yPct / 100) * WORLD_GRID_ROWS), label: place };
   const ruleSummary = `Sammelstellen-Regel: Beim Kampf um „${place}“ entstehen ausschließlich Verletzte (Angreifer: ${attacker.injured}, Verteidiger: ${defender.injured}) und KEINE Verluste (0 Gefallene).`;
+
+  const battle: BattleReport = {
+    role: 'attacker', attackerWon, x: coordinates.x, y: coordinates.y,
+    attacker: battleSide(fight.attacker, who(fight.attacker.uid)), defender: battleSide(fight.defender, who(fight.defender.uid)),
+  };
 
   return (['attacker', 'defender'] as const).map((role) => {
     const isAttacker = role === 'attacker';
@@ -83,6 +110,7 @@ export function gatherFightMails(fight: NodeFight, who: (uid: string) => FightPa
       starred: false,
       outcome: victory ? 'victory' : 'defeat',
       coordinates,
+      battle: battleFor(battle, uid, role),
       combatDetail: {
         battleType: 'resource_node',
         role,

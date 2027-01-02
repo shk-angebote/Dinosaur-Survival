@@ -6,6 +6,7 @@
  */
 
 import type { ResourceKey } from './apiTypes';
+import { trimBattle, type BattleReport } from './battleReport';
 import type { CompanionReport, MailCompanion } from './companionReport';
 import { getResourceDisplayLabel } from './i18n';
 
@@ -141,6 +142,8 @@ export interface MailEntry {
   outcome?: 'victory' | 'defeat' | 'info';
   scoutDetail?: ScoutReportDetail;
   combatDetail?: CombatReportDetail;
+  /** Ausführlicher Kampfbericht (seit 0.41.0). */
+  battle?: BattleReport;
   /** Begleiter in Kampfberichten ohne `combatDetail`. */
   companions?: MailCompanion[];
   /** Markiert austauschbare Test-/Beispiel-Einträge. */
@@ -167,6 +170,7 @@ export interface CreateMailEntryInput {
   outcome?: 'victory' | 'defeat' | 'info';
   scoutDetail?: ScoutReportDetail;
   combatDetail?: CombatReportDetail;
+  battle?: BattleReport;
   companions?: MailCompanion[];
   isSample?: boolean;
 }
@@ -391,6 +395,7 @@ function normalizeMailEntry(raw: MailEntry): MailEntry {
     outcome: raw.outcome,
     scoutDetail: raw.scoutDetail,
     combatDetail: raw.combatDetail,
+    battle: raw.battle,
     companions: Array.isArray(raw.companions) ? raw.companions : undefined,
     isSample: Boolean(raw.isSample),
   };
@@ -534,6 +539,7 @@ export function addMailEntry(input: CreateMailEntryInput): MailEntry {
     outcome: input.outcome,
     scoutDetail: input.scoutDetail,
     combatDetail: input.combatDetail,
+    battle: input.battle,
     companions: input.companions,
     isSample: Boolean(input.isSample),
   });
@@ -1207,6 +1213,7 @@ export interface SharedReportPayload {
   coordinates?: MailCoordinates;
   scoutDetail?: ScoutReportDetail;
   combatDetail?: CombatReportDetail;
+  battle?: BattleReport;
 }
 
 const SHARED_REPORTS_STORAGE_KEY = 'glut_basalt_shared_reports_v1';
@@ -1268,7 +1275,7 @@ export function buildSharedReportPayload(
   sharedBy?: string
 ): SharedReportPayload | null {
   if (!mail) return null;
-  if (!mail.scoutDetail && !mail.combatDetail) return null;
+  if (!mail.scoutDetail && !mail.combatDetail && !mail.battle) return null;
   const reportType: 'scout' | 'combat' = mail.scoutDetail ? 'scout' : 'combat';
   const payload: SharedReportPayload = {
     reportId: mail.id,
@@ -1283,7 +1290,8 @@ export function buildSharedReportPayload(
     outcome: mail.outcome,
     coordinates: mail.coordinates || mail.scoutDetail?.coordinates || mail.combatDetail?.coordinates,
     scoutDetail: mail.scoutDetail,
-    combatDetail: mail.combatDetail,
+    // Der ausführliche Bericht ersetzt die alten Angaben, zusammen wären sie für den Chat zu groß
+    ...(mail.battle ? { battle: trimBattle(mail.battle, 3) } : { combatDetail: mail.combatDetail }),
   };
   registerSharedReport(payload);
   return payload;
@@ -1304,7 +1312,7 @@ export function getSharedReportById(reportId: string): SharedReportPayload | nul
   }
 
   const fromMailbox = getMailboxEntries().find((m) => m.id === reportId);
-  if (fromMailbox && (fromMailbox.scoutDetail || fromMailbox.combatDetail)) {
+  if (fromMailbox && (fromMailbox.scoutDetail || fromMailbox.combatDetail || fromMailbox.battle)) {
     return buildSharedReportPayload(fromMailbox);
   }
   return null;
@@ -1317,7 +1325,7 @@ export function getSharedReportById(reportId: string): SharedReportPayload | nul
  */
 export function sharedReportToMailEntry(payload: SharedReportPayload): MailEntry {
   const existing = getMailboxEntries().find((m) => m.id === payload.reportId);
-  if (existing && (existing.scoutDetail || existing.combatDetail)) {
+  if (existing && (existing.scoutDetail || existing.combatDetail || existing.battle)) {
     return existing;
   }
   return normalizeMailEntry({
@@ -1338,6 +1346,7 @@ export function sharedReportToMailEntry(payload: SharedReportPayload): MailEntry
       payload.combatDetail?.coordinates,
     scoutDetail: payload.scoutDetail,
     combatDetail: payload.combatDetail,
+    battle: payload.battle,
   });
 }
 
@@ -1395,6 +1404,10 @@ export function formatMailShareText(mail: MailEntry): string {
     const resLabel = c.victory ? 'SIEG' : 'NIEDERLAGE';
     return `[BERICHT:combat:${mail.id}] ⚔️ ${mail.title} (${resLabel}) ${coords} ${c.attacker.name} vs. ${c.defender.name} · Verluste: ${c.attacker.fallen}/${c.defender.fallen} · Verletzt: ${c.attacker.injured}/${c.defender.injured}`;
   }
+  if (mail.battle) {
+    const { attacker: a, defender: d } = mail.battle;
+    return `[BERICHT:combat:${mail.id}] ⚔️ ${mail.title} (${mail.outcome === 'victory' ? 'SIEG' : 'NIEDERLAGE'}) [X:${mail.battle.x ?? 600} Y:${mail.battle.y ?? 600}] ${a.name} vs. ${d.name} · Verluste: ${a.fallen}/${d.fallen} · Verletzt: ${a.injured}/${d.injured}`;
+  }
   return `📜 ${mail.title} ${coords} — ${mail.summary}`;
 }
 
@@ -1413,7 +1426,7 @@ export function extractSharedReportFromChatMessage(msg: {
   tribeName?: string;
 }): SharedReportPayload | null {
   if (!msg) return null;
-  if (msg.sharedReport && (msg.sharedReport.scoutDetail || msg.sharedReport.combatDetail)) {
+  if (msg.sharedReport && (msg.sharedReport.scoutDetail || msg.sharedReport.combatDetail || msg.sharedReport.battle)) {
     registerSharedReport(msg.sharedReport);
     return msg.sharedReport;
   }

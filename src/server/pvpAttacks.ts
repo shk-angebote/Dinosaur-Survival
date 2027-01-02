@@ -15,12 +15,15 @@ import { homeTroops } from './economyCombat.ts';
 import { advanceLedger } from './economyCommands.ts';
 import { awayHeroes, awayTroops, marchCount, type Reservation } from './economyGather.ts';
 import { queueCasualties } from './economyTroops.ts';
-import { pvpDefender, pvpForce, resolvePvp } from './pvpCombat.ts';
+import { pvpDefender, pvpForce, resolvePvp, type PvpForce, type PvpResult } from './pvpCombat.ts';
 import { SHIELD_WARNING, dropShieldForAttack, effectiveShieldUntil, shieldRemainingMs } from '../shared/shieldRules.ts';
 import { pvpScoutDetail, pvpScoutAbortMail, pvpScoutMail } from './pvpScout.ts';
 import type { PvpBattle } from '../shared/pvpRanking.ts';
 import { playerPower } from '../shared/powerRules.ts';
 import { fightCompanions, mailCompanions } from '../shared/companionReport.ts';
+import { battleFighter, battleTiers, lostPower, withBattle } from './battleFighters.ts';
+import type { BattleReport } from '../shared/battleReport.ts';
+import { pvpBarricade } from '../shared/pvpRules.ts';
 import { pvpAbortMail, pvpAttackerMail, pvpDefenderMail } from './pvpReports.ts';
 
 type Troops = { slinger: number; clubman: number; dinorider: number };
@@ -250,6 +253,47 @@ function scoutArrives(ctx: PvpContext, a: PvpAttackDTO, moved: boolean): void {
   ctx.mail(a.attackerUid, pvpScoutMail(a, detail));
 }
 
+function settlementBattle(
+  ctx: PvpContext, a: PvpAttackDTO, atk: EconomyLedgerDTO | undefined, def: EconomyLedgerDTO,
+  defence: PvpForce, r: PvpResult, village: { tileX?: number; tileY?: number } | undefined,
+): BattleReport {
+  const home = ctx.settlement(a.attackerUid);
+  const atkTag = ctx.allianceTag?.(a.attackerUid);
+  const defTag = ctx.allianceTag?.(a.defenderUid);
+  const barricade = def.buildings.barricade?.level ?? 0;
+  const wall = pvpBarricade(barricade);
+  const fighter = (uid: string, name: string, tag: string | undefined, f: PvpForce, ledger: EconomyLedgerDTO | undefined, side: 'attack' | 'defense') => {
+    const lethality = f.companion?.bonus.lethality ?? 0;
+    return battleFighter(ledger, { uid, name, tag, heroIds: f.heroIds, troops: f.troops, companion: f.companion }, side, {
+      lossFactor: side === 'defense' ? f.lossFactor * (1 - wall.lossCutPct / 100) : f.lossFactor,
+      extra: { ...(lethality > 0 ? { lethality } : {}), ...(side === 'defense' && wall.pct > 0 ? { barricade: wall.pct } : {}) },
+    });
+  };
+  const fallen = troopSum(r.attackerFallen);
+  return {
+    role: 'attacker',
+    attackerWon: r.won,
+    x: a.targetTile.tileX,
+    y: a.targetTile.tileY,
+    attacker: {
+      name: a.attackerName, ...(atkTag ? { tag: atkTag } : {}), uid: a.attackerUid,
+      ...(home ? { x: Number(home.tileX) || 0, y: Number(home.tileY) || 0 } : {}),
+      power: r.attackerPower, powerLost: lostPower(atk, a.force.heroIds, r.attackerLost, a.force.bonusPct),
+      fallen, injured: troopSum(r.attackerLost) - fallen,
+      troops: a.force.troops, tiers: battleTiers([{ ledger: atk, troops: a.force.troops }]),
+      fighters: [fighter(a.attackerUid, a.attackerName, atkTag, a.force, atk, 'attack')],
+    },
+    defender: {
+      name: a.defenderName, ...(defTag ? { tag: defTag } : {}), uid: a.defenderUid,
+      x: Number(village?.tileX) || 0, y: Number(village?.tileY) || 0,
+      power: r.defenderPower, powerLost: lostPower(def, defence.heroIds, r.defenderLost, defence.bonusPct),
+      fallen: 0, injured: troopSum(r.defenderLost),
+      troops: defence.troops, tiers: battleTiers([{ ledger: def, troops: defence.troops }]),
+      fighters: [fighter(a.defenderUid, a.defenderName, defTag, defence, def, 'defense')],
+    },
+  };
+}
+
 function arrive(ctx: PvpContext, a: PvpAttackDTO): boolean {
   a.status = 'returning';
   const at = a.arrivesAt;
@@ -310,8 +354,9 @@ function arrive(ctx: PvpContext, a: PvpAttackDTO): boolean {
     [{ uid: a.attackerUid, name: a.attackerName, companion: a.force.companion }],
     [{ uid: a.defenderUid, name: a.defenderName, companion: defence.companion }]
   );
-  ctx.mail(a.attackerUid, { ...pvpAttackerMail(a, result), ...mailCompanions(companions, a.attackerUid) });
-  ctx.mail(a.defenderUid, { ...pvpDefenderMail(a, result), ...mailCompanions(companions, a.defenderUid) });
+  const battle = settlementBattle(ctx, a, attackerLedger, def, defence, result, village);
+  ctx.mail(a.attackerUid, withBattle({ ...pvpAttackerMail(a, result), ...mailCompanions(companions, a.attackerUid) }, battle, a.attackerUid, 'attacker'));
+  ctx.mail(a.defenderUid, withBattle({ ...pvpDefenderMail(a, result), ...mailCompanions(companions, a.defenderUid) }, battle, a.defenderUid, 'defender'));
   return result.won;
 }
 

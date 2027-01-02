@@ -22,6 +22,8 @@ import {
   type MailRewardItem,
   type SharedReportPayload,
 } from '../shared/mailboxStore';
+import { BattleReportView } from './BattleReportView';
+import { cleanBattleReport } from '../shared/battleReport';
 import { MailboxCombatReportView } from './MailboxCombatReportView';
 import { FightCompanions } from './FightCompanions';
 import { MailboxScoutReportView } from './MailboxScoutReportView';
@@ -480,6 +482,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
         outcome: mail.outcome,
         scoutDetail: mail.scoutDetail,
         combatDetail: mail.combatDetail,
+        battle: mail.battle,
       });
       setExternalSharedMail(saved);
       setSelectedId(saved.id);
@@ -498,6 +501,8 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
         : tm('Stern-Markierung entfernt.'),
     });
   };
+
+  const selectedBattle = useMemo(() => cleanBattleReport(selectedMail?.battle), [selectedMail?.battle]);
 
   const handleShareMail = async (channel: 'world' | 'alliance' | 'copy', mail: MailEntry) => {
     const text = formatMailShareText(mail);
@@ -885,7 +890,9 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                       </button>
                     )}
 
-                  {selectedMail.scoutDetail ? (
+                  {selectedBattle ? (
+                    <BattleReportView mail={selectedMail} report={selectedBattle} onJumpToCoordinates={handleJumpCoords} />
+                  ) : selectedMail.scoutDetail ? (
                     <MailboxScoutReportView
                       mail={localizeMail(selectedMail)}
                       detail={localizeMail(selectedMail.scoutDetail)}
@@ -1075,21 +1082,21 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                         onClick={() => void handleShareMail('world', selectedMail)}
                         className="rounded-lg border border-stone-700 bg-[#2a1d14] px-3 py-1.5 text-left text-xs font-bold text-amber-100 hover:border-amber-400/60"
                       >
-                        🌍 Im Welt-Chat teilen
+                        🌍 {tm('Im Welt-Chat teilen')}
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleShareMail('alliance', selectedMail)}
                         className="rounded-lg border border-stone-700 bg-[#2a1d14] px-3 py-1.5 text-left text-xs font-bold text-amber-100 hover:border-amber-400/60"
                       >
-                        🛡️ Im Allianz-Chat teilen
+                        🛡️ {tm('Im Allianz-Chat teilen')}
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleShareMail('copy', selectedMail)}
                         className="rounded-lg border border-stone-700 bg-[#2a1d14] px-3 py-1.5 text-left text-xs font-bold text-stone-300 hover:border-amber-400/60"
                       >
-                        📋 Bericht kopieren
+                        📋 {tm('Bericht kopieren')}
                       </button>
                     </div>
                   )}

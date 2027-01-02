@@ -166,6 +166,9 @@ import { checkAllianceField, isPointOpen, testPhaseFrom, zoneStatus } from './sr
 import { heroMarchPct } from './src/shared/marchRules.ts';
 import { boostJointMarch, boostRallyMarch, MARCH_BOOSTS } from './src/server/marchBoost.ts';
 import { canJoinRally, canSeeRally, rallyStartAllianceId, ralliesForAlliance } from './src/server/rallyAccess.ts';
+import { bossRallyBattle, fortressBattle, withBattle, type BattleLookup } from './src/server/battleFighters.ts';
+import { type BattleReport } from './src/shared/battleReport.ts';
+import { splitFallen } from './src/server/caveReports.ts';
 import { returnOutcome, settleReturns } from './src/server/rallyReturns.ts';
 import { canAddMarch,
   canProposeTrade, clampMarchTimes, createHitLimiter, createTtlMemo, limitSharedReport } from './src/server/abuseLimits.ts';
@@ -227,7 +230,7 @@ import { hourlyProduction } from './src/server/economyShadow.ts';
 import { sanitizeAvatar } from './src/shared/avatarRules.ts';
 import { chatAvatars, chatVipLevels } from './src/server/chatAuthors.ts';
 import { checkRename, cleanName } from './src/shared/renameRules.ts';
-import { volcanoDefenseMail } from './src/server/serverReports.ts';
+import { volcanoAttackMail, volcanoDefenseMail } from './src/server/serverReports.ts';
 import { fightCompanions, mailCompanions } from './src/shared/companionReport.ts';
 import { gatherFightMails, type FightParty } from './src/server/gatherReports.ts';
 import { MailboxFiles } from './src/server/mailboxFiles.ts';
@@ -595,12 +598,23 @@ async function startServer() {
     sendToAllianceMembers(rally.allianceId, { type: 'rally:update', payload: rally });
   }
 
+  const battleLookup: BattleLookup = {
+    ledger: (uid) => worldStore.getEconomyLedger(uid),
+    tag: (uid) => worldStore.getAllianceByUid(uid)?.tag,
+    fallenOf: splitFallen,
+  };
+  /** Kämpfe von Rallyes am Vulkan, bis die Berichte geschrieben sind (gleich beim nächsten Durchgang). Nach einem Neustart bleibt der kurze Bericht. */
+  const volcanoBattles = new Map<string, BattleReport>();
+  const rallyBattle = (rally: RallyDTO) => volcanoBattles.get(rally.rallyId) ?? bossRallyBattle(rally, battleLookup);
+  const tileOf = (xPct: number, yPct: number) => ({ x: Math.round((xPct / 100) * WORLD_GRID_COLS), y: Math.round((yPct / 100) * WORLD_GRID_ROWS) });
+
   /** Trupps, die zu Hause sind: Der Server bucht und berichtet selbst, auch wenn der Spieler gerade nicht da ist. */
   function settleRallyReturns(rally: RallyDTO, nowMs: number): RallyDTO {
-    const settled = ECONOMY_AUTHORITY ? settleReturns(rally, nowMs, (uid) => worldStore.getEconomyLedger(uid), (uid, ledger) => worldStore.setEconomyLedger(uid, ledger)) : null;
+    const settled = ECONOMY_AUTHORITY ? settleReturns(rally, nowMs, (uid) => worldStore.getEconomyLedger(uid), (uid, ledger) => worldStore.setEconomyLedger(uid, ledger), rallyBattle) : null;
     if (!settled) return rally;
     publishRally(settled.rally);
     for (const { uid, mail } of settled.mails) mailboxes.deliver(uid, mail);
+    if (settled.rally.participants.every((p) => p.claimed)) volcanoBattles.delete(rally.rallyId);
     return settled.rally;
   }
 
@@ -2244,6 +2258,7 @@ async function startServer() {
     }
 
     let battle: WorldVolcanoBattleLogDTO | null = null;
+    const report = fight ? fortressBattle(battleLookup, fight, attackers, fight.garrison, { uid: leaderUid, name: leaderName }, nest ? tileOf(nest.x, nest.y) : tileOf(50, 50)) : undefined;
     if (fight) {
       battle = {
         battleId: `${nest ? 'nest' : 'volc'}_${nowMs}_${Math.floor(Math.random() * 9999)}`,
@@ -2266,7 +2281,7 @@ async function startServer() {
       for (const [uid, lost] of Object.entries(fight.defenderLost)) {
         const booked = bookCasualties(uid, `${battle.battleId}:d`, fight.won ? 'capacity' : 'infirmary', lost);
         if (uid === fight.defenderUid) battle.defenderBooked = booked;
-        mailboxes.deliver(uid, { ...volcanoDefenseMail({ ...battle, defenderUid: uid, defenderWounded: lost }, Boolean(nest)), ...mailCompanions(fight.companions, uid) });
+        mailboxes.deliver(uid, withBattle({ ...volcanoDefenseMail({ ...battle, defenderUid: uid, defenderWounded: lost }, Boolean(nest)), ...mailCompanions(fight.companions, uid) }, report, uid, 'defender'));
       }
     }
 
@@ -2282,7 +2297,7 @@ async function startServer() {
       broadcast({ type: 'world:volcano', payload: v });
       if (battle?.attackerWon) announceVolcanoCapture(v, leaderUid, leaderName, battle.attackerPower, battle.defenderTribeName, nowMs);
     }
-    return { reinforce, fight };
+    return { reinforce, fight, report, battleId: battle?.battleId };
   }
 
   /** Marschgröße mit dem gewählten Begleiter. */
@@ -2308,6 +2323,7 @@ async function startServer() {
       ? settleFortress(nest, attackers, rally.leaderId, nameOf(rally.leaderId, rally.leaderName), ledgerRallyCapacity(worldStore.getEconomyLedger(rally.leaderId)), nowMs)
       : null;
     const fight = settled?.fight ?? null;
+    if (settled?.report) volcanoBattles.set(rally.rallyId, settled.report);
 
     // Jeder Mitkämpfer bekommt bei einem Sieg am Vulkan die Beute
     const outcomes = fortressOutcomes(onTime, fight);
@@ -2375,7 +2391,8 @@ async function startServer() {
         return fail(409, 'invalid_heroes', 'Höchstens 3 Helden je Spieler in der Besatzung.');
       }
     }
-    const { reinforce, fight } = settleFortress(nest, [mine], identity.uid, tribeName, squadCapacity(identity.uid, squad.heroIds), nowMs);
+    const { reinforce, fight, report, battleId } = settleFortress(nest, [mine], identity.uid, tribeName, squadCapacity(identity.uid, squad.heroIds), nowMs);
+    if (fight && battleId) mailboxes.deliver(identity.uid, withBattle(volcanoAttackMail(battleId, fight, fight.attackerLost[identity.uid] ?? noTroops(), nowMs, true), report, identity.uid, 'attacker'));
     res.json({ ok: true, won: reinforce || Boolean(fight?.won), reinforced: reinforce, attackerLossRate: fight?.attackerLossRate ?? 0, nest, serverTimeMs: nowMs });
   });
 
@@ -2618,11 +2635,18 @@ async function startServer() {
 
     const casualtiesBooked = bookCasualties(identity.uid, `${battle.battleId}:a`, attackerWon ? 'capacity' : 'split', attackerLosses);
     const companions = fightCompanions([mine], garrison);
+    const report = fortressBattle(
+      battleLookup,
+      { won: attackerWon, attackerPower: squadPower, defenderPower, defenderUid, defenderName, attackerLost: { [identity.uid]: attackerLosses }, defenderLost: defence.lost },
+      [mine], garrison, { uid: identity.uid, name: tribeName }, tileOf(50, 50),
+    );
     for (const [uid, lost] of Object.entries(defence.lost)) {
       const booked = bookCasualties(uid, `${battle.battleId}:d`, attackerWon ? 'capacity' : 'infirmary', lost);
       if (uid === defenderUid) battle.defenderBooked = booked;
-      if (uid !== identity.uid) mailboxes.deliver(uid, { ...volcanoDefenseMail({ ...battle, defenderUid: uid, defenderWounded: lost }), ...mailCompanions(companions, uid) });
+      if (uid !== identity.uid) mailboxes.deliver(uid, withBattle({ ...volcanoDefenseMail({ ...battle, defenderUid: uid, defenderWounded: lost }), ...mailCompanions(companions, uid) }, report, uid, 'defender'));
     }
+
+    mailboxes.deliver(identity.uid, withBattle(volcanoAttackMail(battle.battleId, { won: attackerWon, attackerPower: squadPower, defenderPower, defenderName }, attackerLosses, nowMs, false), report, identity.uid, 'attacker'));
 
     // Die Beute bucht der Server, der Browser zeigt sie nur an
     let loot: ReturnType<typeof bookVolcanoLoot> | undefined;

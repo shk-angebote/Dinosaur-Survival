@@ -16,7 +16,10 @@ import { volcanoSide, type VolcanoSide } from '../shared/volcanoControl.ts';
 import type { VolcanoContribution } from '../shared/volcanoGarrison.ts';
 import { assaultCave, type Cave, type CaveWorld } from './caves.ts';
 import { mailCompanions } from '../shared/companionReport.ts';
-import { caveAttackerMail, caveDefenderMail, caveRestMail, caveReturnMail } from './caveReports.ts';
+import type { BattleReport } from '../shared/battleReport.ts';
+import { WORLD_GRID_COLS, WORLD_GRID_ROWS } from '../shared/worldDinos.ts';
+import { fortressBattle, withBattle } from './battleFighters.ts';
+import { caveAttackerMail, caveDefenderMail, caveRestMail, caveReturnMail, splitFallen } from './caveReports.ts';
 import { fortressLossFactor, garrisonContribution } from './economyCombat.ts';
 import { queueCasualties } from './economyTroops.ts';
 import { refillNest } from './nests.ts';
@@ -151,7 +154,7 @@ export function enterCave(
   leaderUid: string,
   battleId: string,
   atMs: number
-): { fight: AssaultResult | null; home: Map<string, Squad> } {
+): { fight: AssaultResult | null; home: Map<string, Squad>; battle?: BattleReport } {
   const { cave, side, own } = goal;
   const home = new Map<string, Squad>();
   if (own) {
@@ -182,11 +185,14 @@ export function enterCave(
     if (!fight.won) home.set(a.uid, { troops: minus(a.troops, lost), heroIds: a.heroIds });
   }
   const attackerName = attackers.find((a) => a.uid === leaderUid)?.name ?? side.name;
+  const look = { ledger: (uid: string) => cc.ledger(uid), tag: (uid: string) => cc.allianceOf(uid)?.tag, fallenOf: splitFallen };
+  const spot = { x: Math.round((cave.x / 100) * WORLD_GRID_COLS), y: Math.round((cave.y / 100) * WORLD_GRID_ROWS) };
+  const battle = fortressBattle(look, fight, attackers, fight.garrison, { uid: leaderUid, name: attackerName }, spot);
   for (const [uid, lost] of Object.entries(fight.defenderLost)) {
     bookLosses(cc, uid, `${battleId}:d`, fight.won ? 'capacity' : 'infirmary', lost);
-    cc.mail(uid, { ...caveDefenderMail(battleId, cave.name, attackerName, fight, lost, atMs), ...mailCompanions(fight.companions, uid) });
+    cc.mail(uid, withBattle({ ...caveDefenderMail(battleId, cave.name, attackerName, fight, lost, atMs), ...mailCompanions(fight.companions, uid) }, battle, uid, 'defender'));
   }
-  return { fight, home };
+  return { fight, home, battle };
 }
 
 /** Ein einzelner Trupp kommt an. Bleibt er ganz in der Höhle, ist der Marsch zu Ende (false), sonst läuft der Rest heim. */
@@ -204,8 +210,8 @@ function caveArrives(cc: CaveContext, a: PvpAttackDTO): boolean {
     { uid, name: tribeName(cc, uid, a.attackerName), heroIds: force.heroIds, heroNames: force.heroIds, troops: force.troops },
     Math.round(powerOf(force))
   );
-  const { fight, home } = enterCave(cc, goal, [squad], uid, a.attackId, at);
-  if (fight) cc.mail(uid, { ...caveAttackerMail(a.attackId, a.defenderName, fight, fight.attackerLost[uid], at), ...mailCompanions(fight.companions, uid) });
+  const { fight, home, battle } = enterCave(cc, goal, [squad], uid, a.attackId, at);
+  if (fight) cc.mail(uid, withBattle({ ...caveAttackerMail(a.attackId, a.defenderName, fight, fight.attackerLost[uid], at), ...mailCompanions(fight.companions, uid) }, battle, uid, 'attacker'));
   const rest = home.get(uid);
   if (!goesHome(rest)) {
     cc.attacks.delete(a.attackId);
@@ -241,7 +247,7 @@ function resolveCaveRally(cc: CaveContext, rally: RallyDTO): RallyDTO {
     fight = entered.fight;
     for (const { uid } of squads) {
       const rest = entered.home.get(uid);
-      if (fight) cc.mail(uid, { ...caveAttackerMail(battleId, target.targetName, fight, fight.attackerLost[uid], at, true), ...mailCompanions(fight.companions, uid) });
+      if (fight) cc.mail(uid, withBattle({ ...caveAttackerMail(battleId, target.targetName, fight, fight.attackerLost[uid], at, true), ...mailCompanions(fight.companions, uid) }, entered.battle, uid, 'attacker'));
       else if (goesHome(rest)) cc.mail(uid, caveRestMail(battleId, target.targetName, rest, at));
     }
   } else {

@@ -36,6 +36,8 @@ export interface AssaultResult {
   defenderLost: Record<string, Troops>;
   /** Begleiter beider Seiten für die Berichte. */
   companions: FightCompanion[];
+  /** Die Besatzung vor dem Kampf, für die Berichte. */
+  garrison: VolcanoContribution[];
 }
 
 /** Was Vulkan und Dinonest gemeinsam haben. */
@@ -90,7 +92,7 @@ export function assaultVolcano<T extends Fortress = WorldVolcanoStateDTO>(
     rules.apply(v, defence.next);
   }
 
-  return { won, attackerPower, defenderPower, defenderUid, defenderName, attackerLossRate, defenderLossRate, attackerLost: attack.lost, defenderLost: defence.lost, companions: fightCompanions(attackers, garrison) };
+  return { won, attackerPower, defenderPower, defenderUid, defenderName, attackerLossRate, defenderLossRate, attackerLost: attack.lost, defenderLost: defence.lost, companions: fightCompanions(attackers, garrison), garrison };
 }
 
 /** Eigene Seite hält den Vulkan: auffüllen, so weit Platz ist. */

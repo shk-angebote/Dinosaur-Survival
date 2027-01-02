@@ -2,10 +2,49 @@
  * Berichte, die der Server selbst ins Postfach legt, weil der Betroffene dabei nicht zusehen muss.
  * Kämpfe um Sammelstellen: gatherReports.ts. Rückkehr aus einer Rallye: rallyReturns.ts.
  */
+import { splitFallen } from './caveReports.ts';
 import type { WorldVolcanoBattleLogDTO } from '../shared/apiTypes.ts';
 import type { MailEntry } from '../shared/mailboxStore.ts';
 
 const num = (n: number) => Math.round(n).toLocaleString('de-DE');
+
+/** Einzelner Angriff auf Zitadelle oder Nest. `lost`: die eigenen Verluste. */
+export function volcanoAttackMail(
+  battleId: string,
+  fight: { won: boolean; attackerPower: number; defenderPower: number; defenderName: string },
+  lost: { slinger: number; clubman: number; dinorider: number },
+  atMs: number,
+  nest: boolean,
+): MailEntry {
+  const total = lost.slinger + lost.clubman + lost.dinorider;
+  const dead = splitFallen(lost);
+  const fallen = dead.slinger + dead.clubman + dead.dinorider;
+  const title = nest
+    ? fight.won ? 'Dinonest erobert' : 'Angriff auf das Dinonest gescheitert'
+    : fight.won ? 'Vulkan-Zitadelle erobert' : 'Angriff auf die Vulkan-Zitadelle gescheitert';
+  const parts = [
+    `Dein Trupp hat gekämpft (Kampfkraft ${num(fight.attackerPower)} gegen ${num(fight.defenderPower)}).`,
+    fight.won
+      ? `${num(total)} Soldaten sind verletzt (Krankenzelt, bei voller Belegung Friedhof).`
+      : `${num(fallen)} Soldaten sind gefallen, ${num(total - fallen)} liegen verletzt im Krankenzelt.`,
+    fight.won
+      ? nest ? 'Dein Trupp hält jetzt das Nest.' : 'Dein Trupp hält jetzt die Zitadelle.'
+      : 'Der Rest deines Trupps kehrt heim.',
+  ];
+  return {
+    id: `srv_${battleId}_a`,
+    category: 'combat',
+    title,
+    sender: nest ? 'Nest-Wache' : 'Vulkan-Wache',
+    summary: `Gegner: ${fight.defenderName}`,
+    body: parts.join('\n\n'),
+    createdAt: atMs,
+    read: false,
+    starred: false,
+    combatRole: 'attacker',
+    outcome: fight.won ? 'victory' : 'defeat',
+  };
+}
 
 export function volcanoDefenseMail(battle: WorldVolcanoBattleLogDTO, nest = false): MailEntry {
   const lost = battle.attackerWon;

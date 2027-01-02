@@ -7,6 +7,8 @@ import type { MailEntry } from '../shared/mailboxStore.ts';
 import { canPlayerClaimRally, emptyRallyTroops, sanitizeRallyTroops, type RallyDTO, type RallyParticipantDTO, type RallyParticipantOutcomeDTO } from '../shared/rallyEngine.ts';
 import { isLateJoiner, settledAtBattle } from '../shared/rallyJoin.ts';
 import { rallyReturnMail } from '../shared/rallyReport.ts';
+import type { BattleReport } from '../shared/battleReport.ts';
+import { withBattle } from './battleFighters.ts';
 import { addRallyParcel } from './economyCompanions.ts';
 import { bookRallyReturn } from './rallyTroops.ts';
 
@@ -29,9 +31,12 @@ export function settleReturns(
   nowMs: number,
   getLedger: (uid: string) => EconomyLedgerDTO | undefined,
   putLedger: (uid: string, ledger: EconomyLedgerDTO) => void,
+  /** Ausführlicher Bericht zum Kampf, falls es einen gab. */
+  battle?: (rally: RallyDTO) => BattleReport | undefined,
 ): { rally: RallyDTO; mails: { uid: string; mail: MailEntry }[] } | null {
   const mails: { uid: string; mail: MailEntry }[] = [];
   let settled = false;
+  let report: BattleReport | undefined | null = null;
   const participants = rally.participants.map((p) => {
     if (!p.reserved || !canPlayerClaimRally(rally, p.playerId, nowMs)) return p;
     settled = true;
@@ -46,7 +51,11 @@ export function settleReturns(
         putLedger(p.playerId, ledger);
       }
       // Wer entfernt wurde, hat seine Nachricht schon bekommen
-      if (!outcome.reported && p.kickedAt === undefined) mails.push({ uid: p.playerId, mail: rallyReturnMail(rally, p, outcome) });
+      if (!outcome.reported && p.kickedAt === undefined) {
+        if (report === null) report = battle?.(rally);
+        const fought = !outcome.late && !outcome.missed && !outcome.cancelled;
+        mails.push({ uid: p.playerId, mail: withBattle(rallyReturnMail(rally, p, outcome), fought ? report : undefined, p.playerId, 'attacker') });
+      }
     }
     return { ...p, claimed: true };
   });

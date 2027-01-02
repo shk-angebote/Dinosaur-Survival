@@ -1,4 +1,5 @@
 import React from 'react';
+import { cleanBattleReport, type BattleSide } from '../shared/battleReport';
 import {
   formatFullMailDateTime,
   openSharedReportInModal,
@@ -16,6 +17,8 @@ function formatNumDe(val: number): string {
   return Math.max(0, Math.round(Number(val || 0))).toLocaleString('de-DE');
 }
 
+const sideName = (s: BattleSide): string => (s.tag ? `[${s.tag}] ` : '') + (s.uid ? s.name : tm(s.name));
+
 export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
   report: rawReport,
   onJumpToCoordinates,
@@ -25,11 +28,12 @@ export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
   const isScout = report.reportType === 'scout' || Boolean(report.scoutDetail);
   const scout = report.scoutDetail;
   const combat = report.combatDetail;
+  const battle = cleanBattleReport(report.battle);
 
   const coords =
     report.coordinates ||
     scout?.coordinates ||
-    combat?.coordinates || { x: 600, y: 600 };
+    combat?.coordinates || { x: battle?.x ?? 600, y: battle?.y ?? 600 };
 
   const handleOpen = () => {
     if (onOpenReport) {
@@ -131,12 +135,12 @@ export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
     ? combat.attacker.allianceTag
       ? `[${combat.attacker.allianceTag}] ${combat.attacker.name}`
       : combat.attacker.name
-    : tm('Angreifer');
+    : battle ? sideName(battle.attacker) : tm('Angreifer');
   const defName = combat
     ? combat.defender.allianceTag
       ? `[${combat.defender.allianceTag}] ${combat.defender.name}`
       : combat.defender.name
-    : tm('Verteidiger');
+    : battle ? sideName(battle.defender) : tm('Verteidiger');
 
   return (
     <div

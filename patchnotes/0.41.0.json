@@ -1,0 +1,15 @@
+{
+  "version": "0.41.0",
+  "kind": "patch",
+  "date": "2027-01-02",
+  "title": "Ausführliche Kampfberichte",
+  "points": [
+    "Kampfberichte sind neu aufgebaut: Du stehst immer links in Blau, dein Gegner rechts in Rot. Oben siehst du Kampfkraft, verlorene Kampfkraft, Schwadron, Verluste, Verletzte und Überlebende.",
+    "Der Begleitervergleich zeigt von beiden Seiten den Begleiter mit seinem Skin, Stufe, Sternen und Ausrüstung.",
+    "Der Heldenvergleich zeigt jeden beteiligten Helden mit Stufe, Sternen und angelegter Ausrüstung.",
+    "Dazu kommen ein Vergleich der Truppen und alle Boni, die im Kampf gezählt haben.",
+    "Das gilt für Siedlungen, Sammelstellen, Allianz-Bauwerke, Dino-Höhlen, Dinonester, den Vulkan und Rallyes gegen Bosse. Bei mehreren Beteiligten tippst du unter Bonusquelle an, wessen Helden und Boni du sehen willst.",
+    "Wer allein ein Dinonest oder den Vulkan angreift, bekommt jetzt auch einen Bericht ins Postfach.",
+    "Ältere Berichte behalten ihre bisherige Ansicht."
+  ]
+}
