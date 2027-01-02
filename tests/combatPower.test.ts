@@ -6,7 +6,7 @@ import { executeEconomyCommand } from '../src/server/economyCommands.ts';
 import { reconcileEconomy } from '../src/server/economyAuthority.ts';
 import { evaluateHuntSquad, homeTroops, buildExplorationSquad } from '../src/server/economyCombat.ts';
 import { gearItemPower, heroPower, huntSquadPower, bestSquadHeroIds } from '../src/shared/combatPower.ts';
-import { gearPower } from '../src/shared/gearRules.ts';
+import { gearPower, gearStages } from '../src/shared/gearRules.ts';
 import { createInitialHeroState } from '../src/shared/heroRules.ts';
 import { companionAttackPct, type CompanionBonus } from '../src/shared/companionRules.ts';
 import { TROOP_RULES } from '../src/shared/troopRules.ts';
@@ -48,8 +48,8 @@ test('Heldenkraft: Basis, Stufe, Sterne, Ausrüstung, Fähigkeiten (wie im Brows
   // gesperrt oder unbekannt = 0
   assert.equal(heroPower('zara', { ...hero(), unlocked: false }, {}), 0);
   assert.equal(heroPower('nix', hero(), {}), 0);
-  // Ausrüstung: gold (1300) Stufe 1 = 1300; Stufe 11 = round(1300*2.2) = 2860
-  assert.equal(gearItemPower({ id: 'g', slot: 'waffe', role: 'ranged', rarity: 'gold', name: '', level: 11 }), 2860);
+  // Ausrüstung: gold (1300) +0 = 1300; +10 = round(1300*2.2) = 2860
+  assert.equal(gearItemPower({ id: 'g', slot: 'waffe', role: 'ranged', rarity: 'gold', name: '', plus: 10 }), 2860);
   assert.equal(heroPower('zara', hero({ equipped: { waffe: 'g', ruestung: null, helm: null, amulett: null } }), { g: { id: 'g', slot: 'waffe', role: 'ranged', rarity: 'grey', name: '' } }), 360);
   // Fähigkeiten: jede Stufe über dem Start (12 statt 6 = 6 Extra-Stufen) gibt 120
   assert.equal(heroPower('zara', hero({ skills: { pvp: [2, 2, 2], pve: [2, 2, 2] } }), {}), 260 + 6 * 120);
@@ -69,17 +69,17 @@ test('Jagdtrupp: Truppen mal Basiskraft, PvE-Bonus, Gegen-Rolle, VIP', () => {
 
 test('Dino-Höhlen: Die Vorschau im Browser rechnet für jede Kammer dieselbe Kampfkraft wie der Server', () => {
   const code = [
-    line('const HERO_STAR_PARTS = '), line('const GEAR_MAX_LEVEL = '), block('const RARITY_META = {'), block('const HEROES_LIST = ['),
+    line('const HERO_STAR_PARTS = '), block('const RARITY_META = {'), block('const HEROES_LIST = ['),
     block('const GEAR_SLOTS = ['), block('const GEAR_RARITIES = ['), line('const GEAR_RARITY_MAP = '),
     block('const TROOP_DEFS = {'), 'for (const k of Object.keys(TROOP_DEFS)) Object.assign(TROOP_DEFS[k], TROOP_RULES[k]);',
-    ...['fmtInt', 'getHeroStarTier', 'getHeroEffectiveStars', 'getGearItemLevel', 'computeGearDetailedStats', 'syncGearItemComputedStats', 'getHeroGearPower',
+    ...['fmtInt', 'getHeroStarTier', 'getHeroEffectiveStars', 'computeGearDetailedStats', 'syncGearItemComputedStats', 'getHeroGearPower',
       'getHeroSkillTotalLevels', 'getHeroSkillPower', 'getHeroPower', 'computeHuntSquadPower'].map(fn),
   ].join('\n');
-  const build = new Function('state', 'calcHuntSquadPower', 'TROOP_RULES', 't', 'getTroopBonusPct', 'gearPower', 'currentBonus', 'companionAttackPct', `${code}; return computeHuntSquadPower;`);
+  const build = new Function('state', 'calcHuntSquadPower', 'TROOP_RULES', 't', 'getTroopBonusPct', 'gearPower', 'gearStages', 'currentBonus', 'companionAttackPct', `${code}; return computeHuntSquadPower;`);
 
   const gear = {
-    g1: { id: 'g1', slot: 'waffe', role: 'tank', rarity: 'gold', name: '', level: 41 },
-    g2: { id: 'g2', slot: 'helm', role: 'ranged', rarity: 'blue', name: '', level: 4 },
+    g1: { id: 'g1', slot: 'waffe', role: 'tank', rarity: 'gold', name: '', plus: 41, mastery: 7 },
+    g2: { id: 'g2', slot: 'helm', role: 'ranged', rarity: 'blue', name: '', plus: 4, mastery: 0 },
   } as const;
   const heroes: any = {
     rexar: hero({ level: 23, stars: 3, starTier: 2, skills: { pvp: [2, 1, 1], pve: [4, 3, 1] }, equipped: { waffe: 'g1', ruestung: null, helm: null, amulett: null } }),
@@ -90,7 +90,7 @@ test('Dino-Höhlen: Die Vorschau im Browser rechnet für jede Kammer dieselbe Ka
   for (const h of Object.values<any>(inBrowser)) for (const slot of Object.keys(h.equipped ?? {})) h.equipped[slot] = h.equipped[slot] ? { ...(gear as any)[h.equipped[slot]] } : null;
   const completed = ['war_slinger_1', 'war_slinger_2', 'war_rider_1', 'war_heroes_1'];
   let bonus: CompanionBonus | undefined;
-  const power = build({ heroes: inBrowser, completedTechs: completed }, (BrowserPower as any).calcHuntSquadPower, TROOP_RULES, String, () => 6, gearPower, () => bonus, companionAttackPct);
+  const power = build({ heroes: inBrowser, completedTechs: completed }, (BrowserPower as any).calcHuntSquadPower, TROOP_RULES, String, () => 6, gearPower, gearStages, () => bonus, companionAttackPct);
   const troops = { slinger: 1234, clubman: 567, dinorider: 89 };
   const totals = new Set<number>();
   for (let n = 1; n <= CHAMBER_COUNT; n++) {

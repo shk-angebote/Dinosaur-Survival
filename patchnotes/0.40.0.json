@@ -1,0 +1,14 @@
+{
+  "version": "0.40.0",
+  "kind": "patch",
+  "date": "2027-01-02",
+  "title": "Ausrüstung: + Stufe und Level",
+  "points": [
+    "Jedes Ausrüstungsteil hat jetzt zwei Werte: oben rechts die + Stufe bis +100, unten rechts das Level bis 20.",
+    "Die + Stufe steigt mit Ausrüstungsteilen und Amethysten. Bei +20, +40, +60 und +80 schaltet ihr die Verstärkungs-Boni frei.",
+    "Das Level steigt beim Meister-Schmieden, und zwar nur noch mit Dodo-Runen aus der Dodo-Jagd. Goldene Teile braucht ihr dafür nicht mehr. Jedes Level macht das ganze Teil um 10 % stärker.",
+    "Eure bisherigen Level bleiben als + Stufe erhalten: Aus Level 100 wird +100. Kein Teil wird schwächer.",
+    "Die Schnellauswahl beim Aufwerten lässt Teile aus, in denen schon Dodo-Runen stecken, und wählt nicht mehr Teile aus, als bis +100 nötig sind.",
+    "Behoben: Wer mehr als 60 Teile auf einmal zum Aufwerten auswählte, bekam weniger Stufen als angezeigt. Jetzt zählen bis zu 500 Teile auf einmal."
+  ]
+}

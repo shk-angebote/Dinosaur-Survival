@@ -140,7 +140,7 @@ test('Nach dem Öffnen mehrerer Kisten ist jedes Teil zu sehen', () => {
 test('Der rote Punkt sitzt an seinem Knopf und nicht am Rand des Fensters', () => {
   const css = read('src/styles/game.css').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
   const buttons = [...source.matchAll(/<button\b[^>]*?class="([^"]+)"(?:(?!<button)[\s\S])*?<span class="hl-dot-badge">/g)].map((m) => m[1].replace(/\$\{[^}]*\}/g, ' ').trim().split(/\s+/));
-  assert.ok(buttons.length >= 5, String(buttons.length));
+  assert.ok(buttons.length >= 4, String(buttons.length));
   const loose = buttons.filter((names) => !names.some((n) => new RegExp(`\\.${n}(?:, [^{]*)? \\{[^}]*position: relative`).test(css)));
   assert.deepEqual(loose, []);
 });

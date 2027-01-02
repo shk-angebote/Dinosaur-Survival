@@ -7,7 +7,7 @@ import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared
 import { dropHint, expeditionDrop, gatherDrop, goldenBoneHint, huntDrop } from '../shared/playDrops';
 import { SECOND_BUILD_QUEUE_DURATION_MS, SECOND_BUILD_QUEUE_SAPPHIRE_COST } from '../shared/buildingRules';
 import { caveTarget, nestTarget, volcanoTarget } from '../shared/volcanoRallyTarget';
-import { GEAR_MILESTONES, gearPower } from '../shared/gearRules';
+import { GEAR_MAX_MASTERY, GEAR_MAX_PLUS, GEAR_MILESTONES, gearEnhanceXpRequired, gearMasteryDodoRequired, gearPower, gearReforgeRefund, gearStages, MAX_FODDER_PER_ACTION, pickFodder, simulateEnhance } from '../shared/gearRules';
 import { fitTroops, heroMarchCapacity, marchCapacity, maxMarchCapacity, rallyCapacity, tavernBonus, tavernLevel, troopSliderMax } from '../shared/marchSize';
 import { marchSpeedPct } from '../shared/marchRules';
 import { pvpBarricade } from '../shared/pvpRules';
@@ -1649,8 +1649,6 @@ export function initGameRuntime(hooks = {}) {
           mode: 'details', // 'details' | 'mastery' | 'enhance'
           entryKey: null,  // 'eq:heroId:slotKey' | 'bag:itemId'
           swapDrawerOpen: false,
-          goldPickerOpen: false,
-          selectedGoldIds: [],
           queuedSmallAmethyst: 0,
           queuedLargeAmethyst: 0,
           queuedFodderIds: []
@@ -2431,52 +2429,30 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return GEAR_ROLE_FROM_LABEL[roleLabel] || 'melee';
         }
 
-        // ==================== AUSRÜSTUNGS-BERECHNUNG (REINE LEVEL-/RARITÄTS-SKALIERUNG OHNE +XX) ====================
-        const GEAR_MAX_LEVEL = 100;
-
-        function getGearItemLevel(item) {
-          if (!item) return 1;
-          if (typeof item.level === 'number' && Number.isFinite(item.level) && item.level >= 1) {
-            return Math.max(1, Math.min(GEAR_MAX_LEVEL, Math.floor(item.level)));
-          }
-          // Migration bestehender Spielstände: alte +XX / Meisterschafts-Werte einmalig in einheitliches Item-Level überführen
-          const legacyEnh = Math.max(0, Math.floor(Number(item.enhanceLevel || 0)));
-          const legacyMast = Math.max(0, Math.floor(Number(item.masteryLevel || 0)));
-          return Math.max(1, Math.min(GEAR_MAX_LEVEL, 1 + legacyEnh + legacyMast * 2));
+        // ==================== AUSRÜSTUNGS-BERECHNUNG (+ Stufe aus Teilen und Amethysten, Level aus Dodo-Runen) ====================
+        /** Kurztext für Zeilen: „+36 · Lv.11“. */
+        function gearStageText(item) {
+          const { plus, mastery } = gearStages(item);
+          return `+${plus} · Lv.${mastery}`;
         }
 
-        function getGearEnhanceXpRequired(itemLevel = 1) {
-          const step = Math.max(0, Math.floor(Number(itemLevel) || 1) - 1);
-          return 10 + step * 15;
-        }
-
-        function getRequiredGoldenGearForMastery(itemLevel = 1) {
-          const lv = Math.max(1, Math.floor(Number(itemLevel) || 1));
-          if (lv < 10) return 1;
-          if (lv < 25) return 2;
-          if (lv < 50) return 3;
-          if (lv < 75) return 4;
-          return 5;
-        }
-
-        function getRequiredDodoEssenceForMastery(itemLevel = 1) {
-          const tier = Math.max(1, Math.ceil(Math.max(1, Math.floor(Number(itemLevel) || 1)) / 5));
-          return tier * 10;
+        /** Ecken einer Kachel: oben rechts die + Stufe, unten rechts das Level. Frische Teile zeigen nichts. */
+        function gearStageBadgesHTML({ plus, mastery }) {
+          return `${plus > 0 ? `<span class="rk-tile-enh mono ${plus >= GEAR_MAX_PLUS ? 'is-max' : ''}">+${plus}</span>` : ''}${mastery > 0 ? `<span class="rk-tile-lv mono">Lv.${mastery}</span>` : ''}`;
         }
 
         /** Kampfkraft eines Teils und woraus sie besteht (gearRules.ts, der Server rechnet genauso). */
-        function computeGearDetailedStats(item, overrideLevel = null) {
-          return gearPower(item?.rarity, overrideLevel ?? getGearItemLevel(item));
+        function computeGearDetailedStats(item, override = {}) {
+          const { plus, mastery } = { ...gearStages(item), ...override };
+          return gearPower(item?.rarity, plus, mastery);
         }
 
         function syncGearItemComputedStats(item) {
           if (!item) return item;
-          const resolvedLv = getGearItemLevel(item);
-          item.level = resolvedLv;
-          item.enhanceLevel = 0;
-          item.masteryLevel = 0;
+          Object.assign(item, gearStages(item));
+          delete item.level;
           if (typeof item.enhanceXp !== 'number') item.enhanceXp = 0;
-          item.bonus = computeGearDetailedStats(item, resolvedLv).power;
+          item.bonus = computeGearDetailedStats(item).power;
           item.stat = `+${fmtInt(item.bonus)} ${t('hud.power.short')}`;
           return item;
         }
@@ -4140,10 +4116,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             role: pickedRole,
             name: `${GEAR_NAMES[pickedRole][pickedSlot]} (${pickedRarity.label})`,
             rarity: pickedRarity.key,
-            level: 1,
-            enhanceLevel: 0,
-            enhanceXp: 0,
-            masteryLevel: 0
+            plus: 0,
+            mastery: 0,
+            enhanceXp: 0
           });
         }
 
@@ -4205,7 +4180,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               for (const d of resp.gearDrops) {
                 const item = syncGearItemComputedStats({
                   id: d.id, slot: d.slot, role: d.role, name: d.name, rarity: d.rarity,
-                  level: 1, enhanceLevel: 0, enhanceXp: 0, masteryLevel: 0,
+                  plus: 0, mastery: 0, enhanceXp: 0,
                   bonus: (GEAR_RARITY_MAP[d.rarity] || GEAR_RARITIES[0]).bonus, stat: ''
                 });
                 state.equipmentBag.unshift(item);
@@ -4251,8 +4226,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const reg = resp.gear;
           const apply = (it) => {
             const sv = reg[it.id];
-            if (!sv || sv.level === undefined) return;
-            it.level = sv.level;
+            if (!sv || sv.plus === undefined) return;
+            it.plus = sv.plus;
+            it.mastery = sv.mastery || 0;
             it.enhanceXp = sv.enhanceXp || 0;
             it.investedEnhanceXp = sv.investedXp || 0;
             it.investedDodoEssence = sv.investedDodo || 0;
@@ -11931,8 +11907,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const rB = rarityOrder[itB.rarity] ?? 5;
             const pwrA = Number(itA.bonus || 0);
             const pwrB = Number(itB.bonus || 0);
-            const lvA = getGearItemLevel(itA);
-            const lvB = getGearItemLevel(itB);
+            const stA = gearStages(itA);
+            const stB = gearStages(itB);
+            const lvA = stA.plus;
+            const lvB = stB.plus;
             const slotA = slotOrder[itA.slot] ?? 9;
             const slotB = slotOrder[itB.slot] ?? 9;
 
@@ -11945,7 +11923,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (sMode === 'power_desc') {
               return pwrB - pwrA || rA - rB || lvB - lvA;
             }
-            if (sMode === 'enhance_desc' || sMode === 'mastery_desc') {
+            if (sMode === 'mastery_desc') {
+              return stB.mastery - stA.mastery || lvB - lvA || rA - rB || pwrB - pwrA;
+            }
+            if (sMode === 'enhance_desc') {
               return lvB - lvA || rA - rB || pwrB - pwrA;
             }
             if (sMode === 'type') {
@@ -12576,19 +12557,18 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               const rInfo = eq ? GEAR_RARITY_MAP[eq.rarity] || GEAR_RARITIES[0] : null;
               const hasBetter = heroSlotHasBetterGear(activeHero, activeState, slotKey);
               const isSelected = selectedGearSlotFilter === slotKey;
-              const itemLv = eq ? getGearItemLevel(eq) : 1;
               const eqName = eq ? getGearItemDisplayName(eq, true) : '';
               return `
                 <button
                   type="button"
                   class="hd-gear-slot ${eq ? `is-filled gear-rarity-${eq.rarity}` : 'is-empty'} ${isSelected ? 'is-selected' : ''}"
                   data-gear-slot-click="${slotKey}"
-                  title="${eq ? `${eqName} (Lv.${itemLv} · ${eq.stat})` : `${slotTitle} (${t('hd.empty')})`}"
+                  title="${eq ? `${eqName} (${gearStageText(eq)} · ${eq.stat})` : `${slotTitle} (${t('hd.empty')})`}"
                 >
                   <span class="hd-gear-slot-role">${renderHeroClassCrestSVG(activeHero.role, 14)}</span>
                   ${hasBetter ? `<span class="hd-gear-slot-up" aria-label="Bessere Ausrüstung vorhanden">▲</span>` : ''}
                   <div class="hd-gear-slot-icon">${eq ? renderRucksackGearArtSVG(slotKey, eq.rarity) : renderGearSlotIconSVG(slotKey, rInfo ? rInfo.color : '#93c5fd')}</div>
-                  <span class="hd-gear-slot-label">${eq ? `Lv.${itemLv}` : slotTitle}</span>
+                  ${eq ? gearStageBadgesHTML(gearStages(eq)) : `<span class="hd-gear-slot-label">${slotTitle}</span>`}
                 </button>
               `;
             };
@@ -12752,7 +12732,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                           <div class="hd-equipped-strip gear-rarity-${selectedSlotEq.rarity}">
                             <div>
                               <div class="hd-bag-item-name">${t('hd.equippedPrefix')} ${getGearItemDisplayName(selectedSlotEq, false)}</div>
-                              <div class="hd-bag-item-sub">${selectedSlotTitle} · <span class="mono">Lv.${getGearItemLevel(selectedSlotEq)} · ${selectedSlotEq.stat}</span></div>
+                              <div class="hd-bag-item-sub">${selectedSlotTitle} · <span class="mono">${gearStageText(selectedSlotEq)} · ${selectedSlotEq.stat}</span></div>
                             </div>
                             <button type="button" class="hd-bag-btn is-unequip" data-gear-unequip="${activeHero.id}|${selectedSlotDef.key}">${t('hd.unequip')}</button>
                           </div>
@@ -12771,13 +12751,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                                 const roleDisplay = getRoleDisplayLabel(item.role);
                                 const slotDisplay = getGearSlotDisplayTitle(item.slot);
                                 const itemDisplayName = getGearItemDisplayName(item, false);
-                                const itemLv = getGearItemLevel(item);
                                 const matchesHero = item.role === activeRoleKey && activeState.unlocked;
                                 return `
                                   <div class="hd-bag-row gear-rarity-${item.rarity}">
                                     <div class="hd-bag-icon" data-open-gear-modal="bag:${item.id}" style="cursor:pointer;">${renderRucksackGearArtSVG(item.slot, item.rarity)}</div>
                                     <div class="hd-bag-meta" data-open-gear-modal="bag:${item.id}" style="cursor:pointer;">
-                                      <div class="hd-bag-item-name">${itemDisplayName} <span class="mono" style="color:#7dd3fc;font-size:11px;">Lv.${itemLv}</span></div>
+                                      <div class="hd-bag-item-name">${itemDisplayName} <span class="mono" style="color:#7dd3fc;font-size:11px;">${gearStageText(item)}</span></div>
                                       <div class="hd-bag-item-sub">
                                         <span class="gear-role-tag ${roleInfo.cssClass}">${roleDisplay}</span>
                                         <span>${slotDisplay}</span>
@@ -12978,17 +12957,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             });
             if (state.equipmentBag.length === 0 && !hasAnyEquipped) {
               state.equipmentBag = createInitialEquipmentBag();
-            } else {
-              // Stelle sicher, dass mindestens 2 goldene Ausrüstungsteile im Rucksack sind, um das Opfern beim Meister-Schmieden zu testen
-              const goldInBag = state.equipmentBag.filter((it) => it && it.rarity === 'gold').length;
-              if (goldInBag < 2) {
-                const starters = createInitialEquipmentBag().filter((it) => it.rarity === 'gold');
-                for (const stItem of starters) {
-                  if (!state.equipmentBag.some((b) => b.id === stItem.id)) {
-                    state.equipmentBag.push(stItem);
-                  }
-                }
-              }
             }
           }
 
@@ -13152,7 +13120,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (a.source !== b.source) return a.source === 'equipped' ? -1 : 1;
             const rDiff = (rarityOrder[a.item.rarity] ?? 5) - (rarityOrder[b.item.rarity] ?? 5);
             if (rDiff !== 0) return rDiff;
-            return getGearItemLevel(b.item) - getGearItemLevel(a.item);
+            return Number(b.item.bonus || 0) - Number(a.item.bonus || 0);
           });
 
           return entries;
@@ -13176,8 +13144,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             mode: mode || 'details',
             entryKey: entry.key,
             swapDrawerOpen: false,
-            goldPickerOpen: false,
-            selectedGoldIds: [],
             queuedSmallAmethyst: 0,
             queuedLargeAmethyst: 0,
             queuedFodderIds: []
@@ -13198,7 +13164,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const qLarge = Math.max(0, Math.min(inv.amethystLarge || 0, gearModalState.queuedLargeAmethyst || 0));
           const validFodderIds = (gearModalState.queuedFodderIds || []).filter((fid) =>
             bag.some((b) => b && String(b.id) === String(fid) && String(b.id) !== String(item.id))
-          );
+          ).slice(0, MAX_FODDER_PER_ACTION); // mehr nimmt der Server nicht auf einmal
 
           let fodderXp = 0;
           for (const fid of validFodderIds) {
@@ -13210,20 +13176,16 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
 
           const addedXp = qSmall * 10 + qLarge * 100 + fodderXp;
-          let simLevel = getGearItemLevel(item);
-          let simXp = Math.max(0, Math.floor(Number(item.enhanceXp || 0))) + addedXp;
-
-          while (simLevel < GEAR_MAX_LEVEL && simXp >= getGearEnhanceXpRequired(simLevel)) {
-            simXp -= getGearEnhanceXpRequired(simLevel);
-            simLevel += 1;
-          }
-          const nextReq = getGearEnhanceXpRequired(simLevel);
+          const sim = simulateEnhance(gearStages(item).plus, Math.max(0, Math.floor(Number(item.enhanceXp || 0))), addedXp);
+          const simPlus = sim.plus;
+          const simXp = sim.xp;
+          const nextReq = gearEnhanceXpRequired(simPlus);
           return {
             qSmall,
             qLarge,
             validFodderIds,
             addedXp,
-            simLevel,
+            simPlus,
             simXp,
             nextReq
           };
@@ -13231,9 +13193,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
         function autoSelectAmethystsOnlyForNextStage(item, silent = false) {
           const inv = state.inventory || {};
-          const curLv = getGearItemLevel(item);
-          if (curLv >= GEAR_MAX_LEVEL) {
-            if (!silent) showToast(`Maximales Ausrüstungs-Level (Lv. ${GEAR_MAX_LEVEL}) bereits erreicht!`, 'info');
+          if (gearStages(item).plus >= GEAR_MAX_PLUS) {
             return false;
           }
           const preview = computeQueuedEnhancePreview(item);
@@ -13274,16 +13234,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         function autoSelectAmethystsForNextStage(item) {
-          const curLv = getGearItemLevel(item);
-          if (curLv >= GEAR_MAX_LEVEL) {
-            showToast(`Maximales Ausrüstungs-Level (Lv. ${GEAR_MAX_LEVEL}) bereits erreicht!`, 'info');
+          if (gearStages(item).plus >= GEAR_MAX_PLUS) {
             return;
           }
           const bag = Array.isArray(state.equipmentBag) ? state.equipmentBag : [];
-          // Schnellauswahl: alle verfügbaren Ausrüstungsstufen AUSSER Gold automatisch auswählen
-          const nonGoldIds = bag
-            .filter((b) => b && String(b.id) !== String(item.id) && b.rarity !== 'gold')
-            .map((b) => String(b.id));
+          // Schnellauswahl: alles AUSSER goldenen Teilen und Teilen, in denen schon Dodo-Runen stecken
+          const nonGoldIds = pickFodder(item, bag);
 
           const prevIds = (gearModalState.queuedFodderIds || []).map((id) => String(id));
           const allNonGoldAlreadySelected =
@@ -13332,7 +13288,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
           if (isServerManaged()) {
             const itemRef = item;
-            const oldLvM = getGearItemLevel(itemRef);
+            const oldPlusM = gearStages(itemRef).plus;
             void runGearEquipCommand(
               { type: 'gear_enhance', itemId: String(itemRef.id), smallAmethyst: preview.qSmall, largeAmethyst: preview.qLarge, itemIds: preview.validFodderIds },
               () => {
@@ -13344,8 +13300,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               }
             ).then((ok) => {
               if (!ok) return;
-              SoundFX.play(getGearItemLevel(itemRef) > oldLvM ? 'horn' : 'complete');
-              showToast(getGearItemLevel(itemRef) > oldLvM ? `Auf Level ${itemRef.level} aufgewertet (${itemRef.stat})!` : `+${preview.addedXp} Ausrüstungs-XP hinzugefügt.`, 'ok');
+              SoundFX.play(gearStages(itemRef).plus > oldPlusM ? 'horn' : 'complete');
               saveState();
             });
             return;
@@ -13357,9 +13312,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             state.equipmentBag = state.equipmentBag.filter((b) => !preview.validFodderIds.includes(String(b.id)));
           }
 
-          const oldLv = getGearItemLevel(item);
-          item.level = preview.simLevel;
-          item.enhanceLevel = 0;
+          const oldPlus = gearStages(item).plus;
+          item.plus = preview.simPlus;
           item.enhanceXp = preview.simXp;
           item.investedEnhanceXp = Number(item.investedEnhanceXp || 0) + preview.addedXp;
           syncGearItemComputedStats(item);
@@ -13368,9 +13322,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           gearModalState.queuedLargeAmethyst = 0;
           gearModalState.queuedFodderIds = [];
 
-          if (item.level > oldLv) {
+          if (item.plus > oldPlus) {
             SoundFX.play('horn');
-            showToast(`${item.name.replace(/\s*\([^)]*\)$/, '')} auf Level ${item.level} aufgewertet (${item.stat})!`, 'ok');
           } else {
             SoundFX.play('complete');
             showToast(`+${preview.addedXp} Ausrüstungs-XP hinzugefügt (${item.enhanceXp}/${preview.nextReq}).`, 'ok');
@@ -13383,113 +13336,42 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const entry = resolveGearEntryByKey(gearModalState.entryKey);
           if (!entry || !entry.item) return;
           const item = entry.item;
-          const curLv = getGearItemLevel(item);
-          if (curLv >= GEAR_MAX_LEVEL) {
+          const curLv = gearStages(item).mastery;
+          if (curLv >= GEAR_MAX_MASTERY) {
             SoundFX.play('tap');
-            showToast(`Maximales Ausrüstungs-Level (Lv. ${GEAR_MAX_LEVEL}) bereits erreicht!`, 'info');
             return;
           }
-
-          const reqDodo = getRequiredDodoEssenceForMastery(curLv);
-          const reqGold = getRequiredGoldenGearForMastery(curLv);
+          const reqDodo = gearMasteryDodoRequired(curLv);
           const haveDodo = (state.inventory && state.inventory.dodoEssence) || 0;
-
           if (haveDodo < reqDodo) {
             SoundFX.play('error');
             showToast(`Benötigt ${reqDodo} Dodo-Runen (${haveDodo}/${reqDodo}) aus dem Allianz-Event „Dodo-Jagd“.`, 'err');
             return;
           }
 
-          const bag = Array.isArray(state.equipmentBag) ? state.equipmentBag : [];
-          const availGoldItems = bag.filter((b) => b && b.rarity === 'gold' && String(b.id) !== String(item.id));
-          let chosenIds = (gearModalState.selectedGoldIds || []).filter((gid) =>
-            availGoldItems.some((g) => String(g.id) === String(gid))
-          );
-
-          // Falls noch nicht genug manuell ausgewählt wurden, fülle automatisch mit verfügbaren goldenen Items auf
-          if (chosenIds.length < reqGold) {
-            for (const g of availGoldItems) {
-              if (!chosenIds.includes(String(g.id))) {
-                chosenIds.push(String(g.id));
-              }
-              if (chosenIds.length >= reqGold) break;
-            }
-          }
-
-          if (chosenIds.length < reqGold) {
-            SoundFX.play('error');
-            showToast(
-              `Benötigt ${reqGold}× goldene (Mythische) Ausrüstung im Rucksack zum Opfern (${availGoldItems.length}/${reqGold} verfügbar).`,
-              'err'
-            );
-            return;
-          }
-
-          const sacrificeIds = chosenIds.slice(0, reqGold);
           if (isServerManaged()) {
-            const itemRef = item;
-            void runGearEquipCommand({ type: 'gear_mastery', itemId: String(itemRef.id), itemIds: sacrificeIds }, () => {
+            void runGearEquipCommand({ type: 'gear_mastery', itemId: String(item.id) }, () => {
               state.inventory.dodoEssence = Math.max(0, (state.inventory.dodoEssence || 0) - reqDodo);
-              gearModalState.selectedGoldIds = [];
-              gearModalState.goldPickerOpen = false;
             }).then((ok) => {
               if (!ok) return;
               SoundFX.play('horn');
-              showToast(`Meister-Schmieden erfolgreich! Lv. ${itemRef.level} (${itemRef.stat})!`, 'ok');
               saveState();
             });
             return;
           }
           state.inventory.dodoEssence -= reqDodo;
-          state.equipmentBag = bag.filter((b) => !sacrificeIds.includes(String(b.id)));
-
-          item.level = Math.min(GEAR_MAX_LEVEL, curLv + 1);
-          item.masteryLevel = 0;
-          item.enhanceLevel = 0;
+          item.mastery = curLv + 1;
           item.investedDodoEssence = Number(item.investedDodoEssence || 0) + reqDodo;
           syncGearItemComputedStats(item);
-
-          gearModalState.selectedGoldIds = [];
-          gearModalState.goldPickerOpen = false;
-
           SoundFX.play('horn');
-          showToast(
-            `Meister-Schmieden erfolgreich! ${item.name.replace(/\s*\([^)]*\)$/, '')} erreicht Lv. ${item.level} (${item.stat})!`,
-            'ok'
-          );
           saveState();
           renderAll();
         }
 
+        /** Hälfte der verwendeten Amethysten und Dodo-Runen zurück (gearRules.ts, der Server rechnet genauso). */
         function computeGearReforgeRefund(item) {
-          if (!item) return { canReforge: false, totalXp: 0, refundXp: 0, refundLarge: 0, refundSmall: 0, totalDodo: 0, refundDodo: 0 };
-          const curLv = getGearItemLevel(item);
-          const enhXp = Number(item.enhanceXp || 0);
-          if (curLv <= 1 && enhXp <= 0) {
-            return { canReforge: false, totalXp: 0, refundXp: 0, refundLarge: 0, refundSmall: 0, totalDodo: 0, refundDodo: 0 };
-          }
-          let totalXp = Number(item.investedEnhanceXp || 0);
-          if (totalXp <= 0) {
-            for (let l = 1; l < curLv; l++) totalXp += getGearEnhanceXpRequired(l);
-            totalXp += enhXp;
-          }
-          const totalDodo = Number(item.investedDodoEssence || 0);
-
-          // Hälfte (50%) der verwendeten Ressourcen zurückerstatten
-          const refundXp = Math.floor(totalXp * 0.5);
-          const refundLarge = Math.floor(refundXp / 100);
-          const refundSmall = Math.max(totalXp > 0 && refundLarge === 0 ? 1 : 0, Math.floor((refundXp % 100) / 10));
-          const refundDodo = totalDodo > 0 ? Math.max(1, Math.floor(totalDodo * 0.5)) : 0;
-
-          return {
-            canReforge: true,
-            totalXp,
-            refundXp,
-            refundLarge,
-            refundSmall,
-            totalDodo,
-            refundDodo
-          };
+          const { plus, mastery } = gearStages(item);
+          return gearReforgeRefund(plus, mastery, Number(item?.enhanceXp || 0), Number(item?.investedEnhanceXp || 0), Number(item?.investedDodoEssence || 0));
         }
 
         function requestReforgeGearEntry() {
@@ -13498,7 +13380,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const refundInfo = computeGearReforgeRefund(entry.item);
           if (!refundInfo.canReforge) {
             SoundFX.play('tap');
-            showToast('Diese Ausrüstung ist bereits auf Level 1 (Lv. 1).', 'info');
+            showToast('Dieses Teil ist noch nicht verbessert.', 'info');
             return;
           }
           SoundFX.play('tap');
@@ -13527,7 +13409,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             }).then((ok) => {
               if (!ok) return;
               SoundFX.play('stoke');
-              showToast('Auf Lv. 1 zurückgesetzt! 50% Rückerstattung gutgeschrieben.', 'ok');
               saveState();
             });
             return;
@@ -13536,10 +13417,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (refund.refundSmall > 0) addInventoryItem('amethystSmall', refund.refundSmall, 'refund');
           if (refund.refundDodo > 0) addInventoryItem('dodoEssence', refund.refundDodo, 'refund');
 
-          item.level = 1;
-          item.enhanceLevel = 0;
+          item.plus = 0;
+          item.mastery = 0;
           item.enhanceXp = 0;
-          item.masteryLevel = 0;
           item.investedEnhanceXp = 0;
           item.investedDodoEssence = 0;
           syncGearItemComputedStats(item);
@@ -13547,10 +13427,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           gearModalState.reforgeConfirmOpen = false;
 
           SoundFX.play('stoke');
-          showToast(
-            `Auf Lv. 1 zurückgesetzt! 50% Rückerstattung: +${refund.refundLarge} Urzeit-Amethyst, +${refund.refundSmall} Splitter-Amethyst & +${refund.refundDodo} Dodo-Runen!`,
-            'ok'
-          );
           saveState();
           renderAll();
         }
@@ -13561,16 +13437,17 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return [
             [t('gm.stat.power'), fmtInt(stats.power), fmtInt(next.power)],
             [t('gm.stat.base', { rarity: getRarityDisplayLabel(item.rarity) }), fmtInt(stats.base), fmtInt(next.base)],
-            [t('gm.stat.level'), pct(stats.levelPct), pct(next.levelPct)],
-            [t('gm.sec.empowerment'), pct(stats.milestonePct), pct(next.milestonePct)]
+            [t('gm.stat.plus'), pct(stats.plusPct), pct(next.plusPct)],
+            [t('gm.sec.empowerment'), pct(stats.milestonePct), pct(next.milestonePct)],
+            [t('gm.stat.level'), pct(stats.masteryPct), pct(next.masteryPct)]
           ];
         }
 
-        function renderEmpowermentMilestonesHTML(level) {
+        function renderEmpowermentMilestonesHTML(plus) {
           return GEAR_MILESTONES.map(
             (m) => `
-                <div class="gm-emp-row ${level >= m.level ? 'is-unlocked' : ''}">
-                  <span class="gm-emp-badge m${m.level} mono">Lv.${m.level}</span>
+                <div class="gm-emp-row ${plus >= m.level ? 'is-unlocked' : ''}">
+                  <span class="gm-emp-badge m${m.level} mono">+${m.level}</span>
                   <span class="gm-emp-desc">${t('gm.emp.desc')}</span>
                   <strong class="gm-emp-val mono">+${m.pct.toLocaleString('de-DE')}%</strong>
                 </div>
@@ -13602,7 +13479,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const largeAmLoc = getInventoryItemDisplay({ id: 'amethystLarge', name: 'Urzeit-Amethyst' });
           const dodoLoc = getInventoryItemDisplay({ id: 'dodoEssence', name: 'Riesen-Dodo-Runenstein' });
 
-          const renderMiniTileHTML = (itemLv, showHero = true) => `
+          const renderMiniTileHTML = (shown, showHero = true) => `
             <div class="rk-gear-tile gm-mini-tile is-${item.rarity || 'gold'}">
               <span class="rk-tile-crest">${renderHeroClassCrestSVG(roleInfo.label, 18)}</span>
               <div class="rk-tile-art">${renderRucksackGearArtSVG(item.slot, item.rarity)}</div>
@@ -13611,62 +13488,18 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   ? `<span class="rk-tile-hero">${renderHeroPortraitHTML(wearingHero, 'mini')}</span>`
                   : ''
               }
-              <span class="rk-tile-lv mono">Lv. ${itemLv}</span>
+              ${gearStageBadgesHTML(shown)}
             </div>
           `;
 
-          // ==================== FENSTER 2 (BILD 2): MEISTER-SCHMIEDEN (ITEM-LEVEL ERHÖHEN) ====================
+          // ==================== FENSTER 2: MEISTER-SCHMIEDEN (LEVEL, NUR DODO-RUNEN) ====================
           if (gearModalState.mode === 'mastery') {
-            const curLv = stats.level;
-            // Auf der Höchststufe gibt es nichts mehr zu opfern: kein Vergleich, keine Auswahl, keine Kosten.
-            const atMax = curLv >= GEAR_MAX_LEVEL;
-            const nextLv = Math.min(GEAR_MAX_LEVEL, curLv + 1);
-            const nextStats = computeGearDetailedStats(item, nextLv);
-            const reqDodo = getRequiredDodoEssenceForMastery(curLv);
+            const curLv = stats.mastery;
+            const atMax = curLv >= GEAR_MAX_MASTERY;
+            const nextLv = Math.min(GEAR_MAX_MASTERY, curLv + 1);
+            const nextStats = computeGearDetailedStats(item, { mastery: nextLv });
+            const reqDodo = gearMasteryDodoRequired(curLv);
             const haveDodo = inv.dodoEssence || 0;
-            const reqGold = getRequiredGoldenGearForMastery(curLv);
-            const availGoldItems = bag.filter((b) => b && b.rarity === 'gold' && String(b.id) !== String(item.id));
-            const selectedGoldIds = (gearModalState.selectedGoldIds || []).filter((gid) =>
-              availGoldItems.some((g) => String(g.id) === String(gid))
-            );
-            gearModalState.selectedGoldIds = selectedGoldIds;
-
-            const goldPickerHtml = gearModalState.goldPickerOpen && !atMax
-              ? `
-                <div class="gm-gold-picker">
-                  <div class="gm-gold-picker-head">
-                    <span>${t('gm.mastery.pickGoldHead', { cur: selectedGoldIds.length, req: reqGold })}</span>
-                    <button type="button" class="hd-mini-pill-btn" data-gm-toggle-gold-picker="1">${t('gm.mastery.done')}</button>
-                  </div>
-                  ${
-                    availGoldItems.length === 0
-                      ? `<div class="gm-gold-picker-empty">${t('gm.mastery.pickGoldEmpty')}</div>`
-                      : `<div class="gm-gold-picker-grid">
-                          ${availGoldItems
-                            .map((gItem) => {
-                              const gSel = selectedGoldIds.includes(String(gItem.id));
-                              const gRole = GEAR_ROLE_INFO[gItem.role] || GEAR_ROLE_INFO.melee;
-                              const gLv = getGearItemLevel(gItem);
-                              return `
-                                <button
-                                  type="button"
-                                  class="rk-gear-tile is-gold ${gSel ? 'is-selected' : ''}"
-                                  data-gm-select-gold="${gItem.id}"
-                                  title="${getGearItemDisplayName(gItem, true)}"
-                                >
-                                  <span class="rk-tile-crest">${renderHeroClassCrestSVG(gRole.label, 16)}</span>
-                                  ${gSel ? `<span class="rk-tile-plus mono">✓</span>` : ''}
-                                  <div class="rk-tile-art">${renderRucksackGearArtSVG(gItem.slot, 'gold')}</div>
-                                  <span class="rk-tile-lv mono">Lv.${gLv}</span>
-                                </button>
-                              `;
-                            })
-                            .join('')}
-                        </div>`
-                  }
-                </div>
-              `
-              : '';
 
             return `
               <div class="gm-overlay is-full-blue" role="dialog" aria-modal="true" aria-label="${t('gm.mastery.title')}">
@@ -13679,10 +13512,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     <button type="button" class="gm-close-btn" data-gm-close="1" aria-label="${t('gm.details.close')}">✕</button>
                   </header>
 
-                  <div class="gm-mastery-preview-pair">
-                    ${renderMiniTileHTML(curLv, false)}
-                    ${atMax ? '' : `<span class="gm-big-chevron" aria-hidden="true">❯</span>${renderMiniTileHTML(nextLv, false)}`}
-                  </div>
+                  <div class="gm-mastery-preview-pair">${renderMiniTileHTML(stats, true)}</div>
+                  <div class="gm-item-title">${cleanName}</div>
 
                   <div class="gm-mastery-card">
                     <div class="gm-cmp-head">
@@ -13707,14 +13538,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                         )
                         .join('')}
                     </div>
-
-                    <div class="gm-sub-banner">${t('gm.sec.empowerment')}</div>
-                    <div class="gm-emp-list">
-                      ${renderEmpowermentMilestonesHTML(stats.level)}
-                    </div>
                   </div>
-
-                  ${goldPickerHtml}
 
                   ${atMax ? '' : `<div class="gm-req-pair">
                     <div class="gm-req-slot" title="${dodoLoc.name}">
@@ -13722,31 +13546,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       <span class="gm-req-count mono ${haveDodo < reqDodo ? 'is-low' : ''}">${haveDodo}/${reqDodo}</span>
                       <span class="gm-req-caption">${t('gm.mastery.dodoCaption')}</span>
                     </div>
-
-                    <button
-                      type="button"
-                      class="gm-req-slot is-plus-slot"
-                      data-gm-toggle-gold-picker="1"
-                      title="${t('gm.mastery.pickGoldHead', { cur: selectedGoldIds.length, req: reqGold })}"
-                    >
-                      ${
-                        availGoldItems.length >= reqGold
-                          ? `<span class="hl-dot-badge"></span>`
-                          : ''
-                      }
-                      <div class="gm-plus-cross" aria-hidden="true">+</div>
-                      <span class="gm-req-count mono ${selectedGoldIds.length < reqGold ? 'is-low' : ''}">${selectedGoldIds.length}/${reqGold}</span>
-                      <span class="gm-req-caption">${t('gm.mastery.goldCaption')}</span>
-                    </button>
                   </div>`}
 
                   <div class="gm-mastery-footer">
-                    <button
-                      type="button"
-                      class="gm-big-blue-btn"
-                      data-gm-confirm-mastery="1"
-                      ${atMax ? 'disabled' : ''}
-                    >
+                    <button type="button" class="gm-big-blue-btn" data-gm-confirm-mastery="1" ${atMax || haveDodo < reqDodo ? 'disabled' : ''}>
                       ${atMax ? t('gm.mastery.maxBtn') : t('gm.mastery.upBtn')}
                     </button>
                   </div>
@@ -13757,9 +13560,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
           // ==================== FENSTER 3 (BILD 3): AUSRÜSTUNGS-AUFWERTUNG (ITEM-LEVEL MIT AMETHYSTEN) ====================
           if (gearModalState.mode === 'enhance') {
-            const atMax = stats.level >= GEAR_MAX_LEVEL;
+            const atMax = stats.plus >= GEAR_MAX_PLUS;
             const preview = computeQueuedEnhancePreview(item);
-            const previewStats = computeGearDetailedStats(item, preview.simLevel);
+            const previewStats = computeGearDetailedStats(item, { plus: preview.simPlus });
             const fillPct = Math.min(100, Math.round((preview.simXp / Math.max(1, preview.nextReq)) * 100));
             const availSmall = inv.amethystSmall || 0;
             const availLarge = inv.amethystLarge || 0;
@@ -13781,15 +13584,15 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
                     <div class="gm-dialog-body">
                       <div class="gm-enhance-top-tile">
-                        ${renderMiniTileHTML(preview.simLevel, true)}
+                        ${renderMiniTileHTML(previewStats, true)}
                       </div>
 
                       <div class="gm-enhance-stat-card">
                         <div class="gm-enh-head-row">
                           <span>${t('gm.enhance.stageLabel')}</span>
                           <strong class="mono">
-                            ${t('gm.stagePrefix', { lv: stats.level })}
-                            ${preview.simLevel > stats.level ? `<span class="gm-val-up"> ➜ ${t('gm.stagePrefix', { lv: preview.simLevel })}</span>` : ''}
+                            <span class="gm-plus-pill">+${stats.plus}</span>
+                            ${preview.simPlus > stats.plus ? `<span class="gm-val-up"> ➜ </span><span class="gm-plus-pill">+${preview.simPlus}</span>` : ''}
                           </strong>
                         </div>
                         ${gearStatRows(item, stats, previewStats)
@@ -13807,10 +13610,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       </div>
 
                       <div class="gm-xp-bar-row">
-                        <span class="gm-xp-lv mono">${t('gm.stagePrefix', { lv: preview.simLevel })}</span>
+                        <span class="gm-plus-pill mono">+${preview.simPlus}</span>
                         <div class="gm-xp-track">
                           <div class="gm-xp-fill" style="width:${atMax ? 100 : fillPct}%;"></div>
-                          <span class="gm-xp-text mono">${atMax ? t('gm.mastery.maxBtn') : `${preview.simXp}/${preview.nextReq}${preview.addedXp > 0 ? ` (+${preview.addedXp} XP)` : ''}`}</span>
+                          <span class="gm-xp-text mono">${atMax ? `Max. +${GEAR_MAX_PLUS}` : `${preview.simXp}/${preview.nextReq}${preview.addedXp > 0 ? ` (+${preview.addedXp} XP)` : ''}`}</span>
                         </div>
                       </div>
 
@@ -13901,14 +13704,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           );
 
           const canMasteryDot =
-            stats.level < GEAR_MAX_LEVEL &&
-            (inv.dodoEssence || 0) >= getRequiredDodoEssenceForMastery(stats.level) &&
-            bag.filter((b) => b && b.rarity === 'gold' && String(b.id) !== String(item.id)).length >=
-              getRequiredGoldenGearForMastery(stats.level);
+            stats.mastery < GEAR_MAX_MASTERY && (inv.dodoEssence || 0) >= gearMasteryDodoRequired(stats.mastery);
           const canEnhanceDot =
-            stats.level < GEAR_MAX_LEVEL &&
+            stats.plus < GEAR_MAX_PLUS &&
             (inv.amethystSmall || 0) * 10 + (inv.amethystLarge || 0) * 100 >=
-              getGearEnhanceXpRequired(stats.level) - (item.enhanceXp || 0);
+              gearEnhanceXpRequired(stats.plus) - (item.enhanceXp || 0);
 
           const swapDrawerHtml = gearModalState.swapDrawerOpen
             ? `
@@ -13924,10 +13724,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                         ${swapCandidates
                           .map((cand) => {
                             syncGearItemComputedStats(cand);
-                            const candLv = getGearItemLevel(cand);
                             return `
                               <div class="gm-swap-row">
-                                <span class="gm-swap-name">${getGearItemDisplayName(cand, false)} <strong class="mono">Lv.${candLv}</strong></span>
+                                <span class="gm-swap-name">${getGearItemDisplayName(cand, false)} <strong class="mono">${gearStageText(cand)}</strong></span>
                                 <span class="gm-swap-stat mono">${cand.stat}</span>
                                 <button type="button" class="hd-mini-pill-btn is-gold" data-gm-swap-with="${targetHeroDef.id}|${cand.id}">${t('hd.equip')}</button>
                               </div>
@@ -13948,7 +13747,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               if (sEq) syncGearItemComputedStats(sEq);
               const isCurrentSlot = sKey === item.slot && (wearingHero ? wearingHero.id === targetHeroDef.id : true);
               const sRoleLabel = targetHeroDef.role;
-              const sEqLv = sEq ? getGearItemLevel(sEq) : 0;
               return `
                 <button
                   type="button"
@@ -13958,7 +13756,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 >
                   <span class="rk-tile-crest">${renderHeroClassCrestSVG(sRoleLabel, 16)}</span>
                   <div class="rk-tile-art">${renderRucksackGearArtSVG(sKey, sEq ? sEq.rarity : 'grey')}</div>
-                  <span class="rk-tile-lv mono">${sEq ? `Lv.${sEqLv}` : t('hd.empty')}</span>
+                  ${sEq ? gearStageBadgesHTML(gearStages(sEq)) : `<span class="rk-tile-lv mono">${t('hd.empty')}</span>`}
                 </button>
               `;
             })
@@ -14006,7 +13804,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
                   <div class="gm-dialog-body">
                     <div class="gm-top-summary">
-                      ${renderMiniTileHTML(stats.level, true)}
+                      ${renderMiniTileHTML(stats, true)}
                       <div class="gm-top-meta">
                         <div class="gm-item-title">${cleanName}</div>
                         <div class="gm-item-rarity is-${item.rarity}">${rLabel} · ${roleLabel}</div>
@@ -14037,7 +13835,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
                     <div class="gm-sec-title">${t('gm.sec.empowerment')}</div>
                     <div class="gm-emp-box">
-                      ${renderEmpowermentMilestonesHTML(stats.level)}
+                      ${renderEmpowermentMilestonesHTML(stats.plus)}
                     </div>
 
                     <div class="gm-bottom-cta-pair">
@@ -14090,7 +13888,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             SoundFX.play('tap');
             gearModalState.mode = modeBtn.dataset.gmMode;
             gearModalState.swapDrawerOpen = false;
-            gearModalState.goldPickerOpen = false;
             gearModalState.reforgeConfirmOpen = false;
             renderAll();
             return true;
@@ -14106,8 +13903,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               gearModalState.entryKey = entries[nextIdx].key;
               selectedRucksackKey = entries[nextIdx].key;
               gearModalState.swapDrawerOpen = false;
-              gearModalState.goldPickerOpen = false;
-              gearModalState.reforgeConfirmOpen = false;
+                gearModalState.reforgeConfirmOpen = false;
               gearModalState.queuedSmallAmethyst = 0;
               gearModalState.queuedLargeAmethyst = 0;
               gearModalState.queuedFodderIds = [];
@@ -14201,26 +13997,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (reforgeCancelBtn) {
             SoundFX.play('tap');
             gearModalState.reforgeConfirmOpen = false;
-            renderAll();
-            return true;
-          }
-          const toggleGoldPicker = e.target.closest('[data-gm-toggle-gold-picker]');
-          if (toggleGoldPicker) {
-            SoundFX.play('tap');
-            gearModalState.goldPickerOpen = !gearModalState.goldPickerOpen;
-            renderAll();
-            return true;
-          }
-          const selectGoldBtn = e.target.closest('[data-gm-select-gold]');
-          if (selectGoldBtn) {
-            SoundFX.play('tap');
-            const gid = String(selectGoldBtn.dataset.gmSelectGold);
-            const cur = gearModalState.selectedGoldIds || [];
-            if (cur.includes(gid)) {
-              gearModalState.selectedGoldIds = cur.filter((id) => id !== gid);
-            } else {
-              gearModalState.selectedGoldIds = [...cur, gid];
-            }
             renderAll();
             return true;
           }
@@ -14379,9 +14155,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 syncGearItemComputedStats(it);
                 const roleInfo = GEAR_ROLE_INFO[it.role] || GEAR_ROLE_INFO.melee;
                 const roleLabel = roleInfo.label;
-                const itemLv = getGearItemLevel(it);
-                const reqXp = getGearEnhanceXpRequired(itemLv) - Number(it.enhanceXp || 0);
-                const showUpArrow = itemLv < GEAR_MAX_LEVEL && totalAmethystXp >= reqXp;
+                const stages = gearStages(it);
+                const reqXp = gearEnhanceXpRequired(stages.plus) - Number(it.enhanceXp || 0);
+                const showUpArrow = stages.plus < GEAR_MAX_PLUS && totalAmethystXp >= reqXp;
                 // Nur tatsächlich auf einem Helden angelegte Ausrüstung zeigt das Helden-Porträt unten links
                 const wearingHero = entry.source === 'equipped' && entry.heroId ? HEROES_LIST.find((h) => h.id === entry.heroId) : null;
                 const isSelected = selectedRucksackKey === entry.key;
@@ -14391,7 +14167,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     type="button"
                     class="rk-gear-tile is-${it.rarity || 'gold'} ${isSelected ? 'is-selected' : ''}"
                     data-rk-select="${entry.key}"
-                    title="${getGearItemDisplayName(it, true)} (Lv.${itemLv} · ${it.stat})"
+                    title="${getGearItemDisplayName(it, true)} (${gearStageText(it)} · ${it.stat})"
                   >
                     <span class="rk-tile-crest">${renderHeroClassCrestSVG(roleLabel, 18)}</span>
                     ${
@@ -14413,7 +14189,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                           </span>`
                         : ''
                     }
-                    <span class="rk-tile-lv mono">Lv.${itemLv}</span>
+                    ${gearStageBadgesHTML(stages)}
                   </button>
                 `;
               })
@@ -14427,7 +14203,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (activeEntry) {
               const it = activeEntry.item;
               syncGearItemComputedStats(it);
-              const itemLv = getGearItemLevel(it);
               const roleDisplay = getRoleDisplayLabel(it.role);
               const slotDisplay = getGearSlotDisplayTitle(it.slot);
               const wearingHero = activeEntry.source === 'equipped' && activeEntry.heroId ? HEROES_LIST.find((h) => h.id === activeEntry.heroId) : null;
@@ -14436,7 +14211,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <div class="rk-dock-info">
                     <div class="rk-dock-title">
                       <span>${getGearItemDisplayName(it, false)}</span>
-                      <span class="rk-dock-badge mono">Lv.${itemLv}</span>
+                      <span class="rk-dock-badge mono">${gearStageText(it)}</span>
                     </div>
                     <div class="rk-dock-sub">
                       ${roleDisplay} · ${slotDisplay} · <span class="mono">✊ ${fmtNum(it.bonus)}</span>
@@ -27719,8 +27494,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     stamina: Number.isFinite(Number(state.stamina)) ? Number(state.stamina) : undefined,
                     staminaRegenAt: Math.max(0, Math.floor(Number(state.staminaRegenAt) || 0)),
                     marketClaimAt: Math.max(0, Math.floor(Number(state.marketClaimAt) || 0)),
-                    heroes: Object.fromEntries(Object.entries(state.heroes || {}).map(([id, h]) => [id, { unlocked: !!h.unlocked, level: h.level, stars: h.stars, starTier: h.starTier, shards: h.shards, skills: h.skills, equipped: Object.fromEntries(Object.entries(h.equipped || {}).map(([sk, it]) => [sk, it ? { id: it.id, slot: it.slot, role: it.role, rarity: it.rarity, level: it.level, enhanceXp: it.enhanceXp, investedEnhanceXp: it.investedEnhanceXp, investedDodoEssence: it.investedDodoEssence } : null])) }])),
-                    equipmentBag: (state.equipmentBag || []).filter(Boolean).map((it) => ({ id: it.id, slot: it.slot, role: it.role, rarity: it.rarity, level: it.level, enhanceXp: it.enhanceXp, investedEnhanceXp: it.investedEnhanceXp, investedDodoEssence: it.investedDodoEssence })),
+                    heroes: Object.fromEntries(Object.entries(state.heroes || {}).map(([id, h]) => [id, { unlocked: !!h.unlocked, level: h.level, stars: h.stars, starTier: h.starTier, shards: h.shards, skills: h.skills, equipped: Object.fromEntries(Object.entries(h.equipped || {}).map(([sk, it]) => [sk, it ? { id: it.id, slot: it.slot, role: it.role, rarity: it.rarity, plus: it.plus, mastery: it.mastery, enhanceXp: it.enhanceXp, investedEnhanceXp: it.investedEnhanceXp, investedDodoEssence: it.investedDodoEssence } : null])) }])),
+                    equipmentBag: (state.equipmentBag || []).filter(Boolean).map((it) => ({ id: it.id, slot: it.slot, role: it.role, rarity: it.rarity, plus: it.plus, mastery: it.mastery, enhanceXp: it.enhanceXp, investedEnhanceXp: it.investedEnhanceXp, investedDodoEssence: it.investedDodoEssence })),
                     troopTiers: (() => {
                       ensureTroopTiers();
                       const out = {};

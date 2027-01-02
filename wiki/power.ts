@@ -1,5 +1,5 @@
 /** Wiki: VIP und Kampfkraft. Alle Zahlen kommen aus vipRules.ts und powerRules.ts. */
-import { gearPower, GEAR_MAX_LEVEL, GEAR_SLOT_KEYS } from '../src/shared/gearRules.ts';
+import { gearPower, GEAR_MAX_MASTERY, GEAR_MAX_PLUS, GEAR_SLOT_KEYS } from '../src/shared/gearRules.ts';
 import { COMPANION_IDS, COMPANION_MAX_LEVEL, COMPANION_MAX_STARS, COMPANION_SLOTS, companionPower, companionsPower, GEAR_LEVEL_CAP, type CompanionsDTO, type CompanionStateDTO } from '../src/shared/companionRules.ts';
 import { heroPower } from '../src/shared/combatPower.ts';
 import { COMPANION_NAMES } from '../src/game/companionStore.ts';
@@ -46,7 +46,7 @@ export function addPower(kit: Kit): void {
   const hero = (level: number, stars: number, skill = 1): HeroStateDTO => ({ ...createInitialHeroState(), unlocked: true, level, stars, skills: { pvp: [skill, skill, skill], pve: [skill, skill, skill] } });
   const heroIds = Object.keys(HERO_ROSTER);
   const own = (id: string, h: HeroStateDTO): number => heroPower(id, h, undefined);
-  const fullGear = gearShare(GEAR_SLOT_KEYS.length * gearPower('gold', GEAR_MAX_LEVEL).power);
+  const fullGear = gearShare(GEAR_SLOT_KEYS.length * gearPower('gold', GEAR_MAX_PLUS, GEAR_MAX_MASTERY).power);
   const pet = (level: number, stars: number, geared = false): Pick<CompanionStateDTO, 'unlocked' | 'level' | 'stars' | 'gear'> => ({
     unlocked: true, level, stars, gear: geared ? Object.fromEntries(COMPANION_SLOTS.map((s) => [s, { tier: 5, level: GEAR_LEVEL_CAP[5] }])) : {},
   });
@@ -82,7 +82,7 @@ ${kit.table(T`Kampfkraft der Helden in der KK`, [T`Held`, T`Neu`, T`Stufe ${MAX_
       const id = rarityHero(r);
       return [getRarityDisplayLabel(r), ...[hero(1, 1), hero(MAX_HERO_LEVEL, 1), hero(MAX_HERO_LEVEL, MAX_HERO_STARS), hero(MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL)].map((h) => num(heroShare(own(id, h))))];
     }))}
-<p>${T`Vier mythische Teile auf Stufe ${GEAR_MAX_LEVEL} bringen je Held noch einmal ${num(fullGear)}.`}</p>
+<p>${T`Vier mythische Teile auf +${GEAR_MAX_PLUS} und Level ${GEAR_MAX_MASTERY} bringen je Held noch einmal ${num(fullGear)}.`}</p>
 <h2>${T`Forschung`}</h2>
 ${kit.table(T`Kampfkraft der Forschung`, [T`Stufe`, T`Kampfkraft`], [...range(5).map((n) => [String(n), num(techPower(`${line}_${n}`))]), [T`Große Forschung`, num(techPower(RESEARCH_GREAT[0].key))]])}
 <p>${T`Die ${BASE_RESEARCH_IDS.length} Grundforschungen vom Anfang zählen weniger: ${num(techPower(BASE_RESEARCH_IDS[0]))} bis ${num(Math.max(...BASE_RESEARCH_IDS.map(techPower)))}.`}</p>

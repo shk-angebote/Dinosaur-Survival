@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as rules from '../src/shared/powerRules.ts';
 import { companionsPower, sanitizeCompanions } from '../src/shared/companionRules.ts';
 import { heroPower } from '../src/shared/combatPower.ts';
-import { GEAR_MAX_LEVEL, GEAR_SLOT_KEYS, gearPower } from '../src/shared/gearRules.ts';
+import { GEAR_MAX_MASTERY, GEAR_MAX_PLUS, GEAR_SLOT_KEYS, gearPower } from '../src/shared/gearRules.ts';
 import { HERO_ROSTER, MAX_HERO_LEVEL } from '../src/shared/heroRules.ts';
 import { RESEARCH_RULES } from '../src/shared/researchRules.ts';
 import { RESEARCH_GREAT, RESEARCH_LINES } from '../src/shared/researchTree.ts';
@@ -14,12 +14,13 @@ const { heroShare, gearShare, techPower, researchPower, playerPower } = rules;
 const maxHero = (extra = {}) => ({ unlocked: true, level: MAX_HERO_LEVEL, stars: 5, starTier: 0, shards: 0, skills: { pvp: [6, 6, 6], pve: [6, 6, 6] }, ...extra });
 const near = (value: number, target: number) => assert.ok(Math.abs(value - target) < target * 0.03, `${value} statt rund ${target}`);
 
-test('Voll ausgebaut: Helden rund 5 Mio., Ausrüstung rund 3 Mio., Forschung rund 3,2 Mio.', () => {
+test('Voll ausgebaut: Helden rund 5 Mio., Ausrüstung rund 9 Mio., Forschung rund 3,2 Mio.', () => {
   const equipped = Object.fromEntries(GEAR_SLOT_KEYS.map((s) => [s, 'g']));
   const heroes = Object.fromEntries(Object.keys(HERO_ROSTER).map((id) => [id, maxHero({ equipped })]));
-  const p = playerPower({ buildings: {}, heroes, gear: { g: { rarity: 'gold', level: GEAR_MAX_LEVEL } }, research: { completed: Object.keys(RESEARCH_RULES) } } as never);
+  const p = playerPower({ buildings: {}, heroes, gear: { g: { rarity: 'gold', plus: GEAR_MAX_PLUS, mastery: GEAR_MAX_MASTERY } }, research: { completed: Object.keys(RESEARCH_RULES) } } as never);
   near(p.heroes, 5_000_000);
-  near(p.heroGear, 3_000_000);
+  // +100 bringt rund 3 Mio., Level 20 (Dodo-Runen, seit 0.40.0) verdreifacht das
+  near(p.heroGear, 9_000_000);
   near(p.research, 3_200_000);
   assert.equal(p.total, p.heroes + p.heroGear + p.research);
 });
@@ -49,7 +50,7 @@ test('Unbekannte und doppelte Forschungen zählen nicht', () => {
 
 test('Kämpfe bleiben unverändert: Die Kraft eines Helden selbst ändert sich nicht', () => {
   assert.equal(heroPower('kaya', maxHero() as never, {}), 12277);
-  assert.equal(gearPower('gold', 1).power, 1300);
+  assert.equal(gearPower('gold').power, 1300);
 });
 
 test('Die Anzeige im Spiel rechnet wie der Server', () => {

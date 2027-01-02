@@ -4,7 +4,7 @@
  */
 import { combatFactors } from './researchTree.ts';
 import { HERO_ROLE, HERO_ROSTER, type HeroRarity, type HeroStateDTO } from './heroRules.ts';
-import { GEAR_SLOT_KEYS, gearPower, type GearItemDTO } from './gearRules.ts';
+import { GEAR_SLOT_KEYS, gearPower, gearStages, type GearItemDTO } from './gearRules.ts';
 import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES, type TroopType } from './troopRules.ts';
 import { auraPctOf } from './heroAura.ts';
 import { strikeFactor, troopSkillFactor } from './heroSkills.ts';
@@ -25,7 +25,11 @@ export const heroRoleLabel = (heroId: string): HeroRoleLabel | null => {
 };
 
 /** Beitrag eines Ausrüstungsteils zur Kampfkraft seines Helden. */
-export const gearItemPower = (item: GearItemDTO | undefined): number => (item ? gearPower(item.rarity, item.level).power : 0);
+export const gearItemPower = (item: GearItemDTO | undefined): number => {
+  if (!item) return 0;
+  const { plus, mastery } = gearStages(item);
+  return gearPower(item.rarity, plus, mastery).power;
+};
 
 export function heroEffectiveStars(h: Pick<HeroStateDTO, 'unlocked' | 'stars' | 'starTier'>): number {
   if (!h.unlocked) return 0;

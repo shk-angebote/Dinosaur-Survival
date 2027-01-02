@@ -51,8 +51,8 @@ export const buildingsPower = (buildings: Record<string, { level?: unknown } | n
   Object.entries(buildings ?? {}).reduce((sum, [id, b]) => sum + buildingPower(id, b?.level), 0);
 
 /**
- * Anteil von Helden, Ausrüstung und Forschung an der Gesamt-KK. Voll ausgebaut: Helden rund 5 Mio., Ausrüstung und
- * Forschung je rund 3 Mio. Nur für die Gesamt-KK: Im Kampf zählen heroPower (combatPower.ts) und die Boni der Forschung.
+ * Anteil von Helden, Ausrüstung und Forschung an der Gesamt-KK. Voll ausgebaut: Helden rund 5 Mio., Ausrüstung rund 9 Mio. (+100 und Level 20),
+ * Forschung rund 3 Mio. Nur für die Gesamt-KK: Im Kampf zählen heroPower (combatPower.ts) und die Boni der Forschung.
  */
 export const HERO_SHARE = { square: 0.006, gear: 2.6 } as const;
 /** Grundforschungen und Stufenforschungen: Wert × Stufe². */

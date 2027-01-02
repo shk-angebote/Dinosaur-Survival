@@ -7,7 +7,7 @@ import { buildExplorationSquad } from '../src/server/economyCombat.ts';
 import { EXPLORATION_RESTART_CODE, sanitizeExplorationState } from '../src/server/economyExploration.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import { calcExplorationIdle, EXPLORATION_MAX_STAGE, EXPLORATION_SEASON, explorationWinChance, getExplorationEnemyPower, getExplorationStage } from '../src/shared/explorationConfig.ts';
-import { GEAR_MAX_LEVEL, GEAR_SLOT_KEYS } from '../src/shared/gearRules.ts';
+import { GEAR_MAX_MASTERY, GEAR_MAX_PLUS, GEAR_SLOT_KEYS } from '../src/shared/gearRules.ts';
 import { heroPower, heroRoleLabel, huntSquadPower } from '../src/shared/combatPower.ts';
 import { HERO_ROSTER, MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL } from '../src/shared/heroRules.ts';
 import { RESEARCH_GREAT, RESEARCH_LEVELS, RESEARCH_LINES } from '../src/shared/researchTree.ts';
@@ -78,13 +78,13 @@ test('Ein neuer Held schafft die ersten Stufen, voll ausgebaute Helden von heute
   assert.ok(fresh >= 3 && fresh <= 12, `neuer Held: Stufe ${fresh}`);
   const gear: any = {};
   const heroes = Object.fromEntries(Object.keys(HERO_ROSTER).map((id) => {
-    const equipped = Object.fromEntries(GEAR_SLOT_KEYS.map((slot) => { gear[id + slot] = { id: id + slot, slot, rarity: 'gold', level: GEAR_MAX_LEVEL }; return [slot, id + slot]; }));
+    const equipped = Object.fromEntries(GEAR_SLOT_KEYS.map((slot) => { gear[id + slot] = { id: id + slot, slot, rarity: 'gold', plus: GEAR_MAX_PLUS, mastery: GEAR_MAX_MASTERY }; return [slot, id + slot]; }));
     return [id, { unlocked: true, level: MAX_HERO_LEVEL, stars: MAX_HERO_STARS, starTier: 0, shards: 0, skills: skills(MAX_SKILL_LEVEL), equipped }];
   }));
   const completedTechs = [...RESEARCH_LINES.flatMap((l) => Array.from({ length: RESEARCH_LEVELS }, (_, i) => `${l.key}_${i + 1}`)), ...RESEARCH_GREAT.map((g) => g.key)];
   const best = 30; // mehr bringt kein Begleiter gegen Dinos (companionRules.test.ts)
   const top = reach({ heroes, gear, inputs: { completedTechs }, vip: { points: 1e9 } }, best);
-  assert.ok(top >= 150 && top <= 180, `alles auf Maximum, Begleiter +${best} %: Stufe ${top}`);
+  assert.ok(top >= 150 && top < EXPLORATION_MAX_STAGE, `alles auf Maximum, Begleiter +${best} %: Stufe ${top}`);
 });
 
 test('Zu schwache Trupps gewinnen nie, auch nicht durch Wiederholen', () => {

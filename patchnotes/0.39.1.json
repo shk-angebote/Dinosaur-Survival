@@ -1,9 +1,0 @@
-{
-  "version": "0.39.1",
-  "kind": "hotfix",
-  "date": "2027-01-02",
-  "title": "Ausrüstung auf Level 100",
-  "points": [
-    "Hat ein Ausrüstungsteil Level 100 erreicht, zeigen Meister-Schmieden und Aufwerten das jetzt klar an. Ihr könnt dann keine Ausrüstung und keine Amethysten mehr dafür auswählen."
-  ]
-}

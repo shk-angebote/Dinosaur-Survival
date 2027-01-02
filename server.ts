@@ -159,6 +159,7 @@ import { bossMarchMs } from './src/shared/bossRules.ts';
 import { hqMinMembers } from './src/server/allianceTest.ts';
 import { CONSTRUCTION_WORK, advanceConstruction, builderReservation, cancelConstruction, createConstruction, finishToGarrison, pruneReturns, recallBuilder, recallFromGarrison, remainingMs, sendBuilders, sendToGarrison, soldierCount, type BuilderReturn, type BuilderTroops, type ConstructionBuilder, type ConstructionDTO, type GarrisonOwner } from './src/shared/allianceConstruction.ts';
 import { awayHeroes, awayTroops, marchCount } from './src/server/economyGather.ts';
+import { MAX_FODDER_PER_ACTION } from './src/shared/gearRules.ts';
 import { MAX_HUNT_MARCHES } from './src/shared/huntRules.ts';
 import { homeTroops } from './src/server/economyCombat.ts';
 import { checkAllianceField, isPointOpen, testPhaseFrom, zoneStatus } from './src/shared/worldZones.ts';
@@ -1345,7 +1346,7 @@ async function startServer() {
         res.status(422).json({ ok: false, code: 'locked', error: FOG_ERROR, serverTimeMs: Date.now() });
         return;
       }
-      const itemIds = Array.isArray(body.itemIds) ? body.itemIds.slice(0, 60).filter((x: unknown): x is string => typeof x === 'string').map((x: string) => x.slice(0, 64)) : undefined;
+      const itemIds = Array.isArray(body.itemIds) ? body.itemIds.slice(0, type === 'gear_enhance' ? MAX_FODDER_PER_ACTION : 60).filter((x: unknown): x is string => typeof x === 'string').map((x: string) => x.slice(0, 64)) : undefined;
       const skillCut = skillMarchCut(itemIds ?? [], ledger.heroes, type === 'hunt_start' ? 'hunt' : 'gather');
       const travelSec = marchTarget ? serverMarchSec(ledger, villageTile(identity.uid), marchTarget, volcanoMarchPct, skillCut) : undefined;
       const result = executeEconomyCommand(

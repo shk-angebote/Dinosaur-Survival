@@ -2,8 +2,8 @@
 import { heroPower, huntSquadPower, SKILL_POWER_PER_EXTRA_LEVEL, volcanoSquadParts } from '../src/shared/combatPower.ts';
 import { EXPLORATION_IDLE_CAP_HOURS, EXPLORATION_MAX_STAGE, getExplorationEnemyPower } from '../src/shared/explorationConfig.ts';
 import {
-  AMETHYST_LARGE_XP, AMETHYST_SMALL_XP, GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, GEAR_MAX_LEVEL, GEAR_MILESTONES, GEAR_RARITY_TABLE, GEAR_ROLES, GEAR_SLOT_KEYS,
-  gearEnhanceXpRequired, gearMasteryDodoRequired, gearMasteryGoldRequired, gearPower,
+  AMETHYST_LARGE_XP, AMETHYST_SMALL_XP, GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, GEAR_MASTERY_PCT, GEAR_MAX_MASTERY, GEAR_MAX_PLUS, GEAR_MILESTONES, GEAR_RARITY_TABLE, GEAR_ROLES, GEAR_SLOT_KEYS,
+  gearEnhanceXpRequired, gearMasteryDodoRequired, gearPower,
 } from '../src/shared/gearRules.ts';
 import { rollSummon, type BannerType } from '../src/shared/heroCaveRules.ts';
 import {
@@ -139,25 +139,21 @@ ${kit.table(T`Gegner der Erkundung`, [T`Stufe`, T`Kampfkraft`], [1, 10, 25, 50, 
 
 export function addGear(kit: Kit): { url: string; title: string }[] {
   const url = `${kit.root}/ausruestung`;
-  const levels = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
-  const xpTo = (level: number): number => sum(range(level - 1).map(gearEnhanceXpRequired));
+  const levels = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+  const xpTo = (plus: number): number => sum(range(plus).map((p) => gearEnhanceXpRequired(p - 1)));
+  const runesTo = (level: number): number => sum(range(level).map((l) => gearMasteryDodoRequired(l - 1)));
   const rarities = GEAR_RARITY_TABLE.map((r) => getRarityDisplayLabel(r.key));
-  // Meisterschaft: Bereiche, in denen gleich viele Teile nötig sind
-  const steps = range(GEAR_MAX_LEVEL - 1).filter((l) => l === 1 || gearMasteryGoldRequired(l) !== gearMasteryGoldRequired(l - 1));
   const sections: [string, string, string][] = [
     ['seltenheit', T`Seltenheiten`, `<p>${T`Jede ${kit.itemLink('gearChest')} enthält ein zufälliges Teil. Öffnen kannst du Kisten ab Signalfeuer ${GEAR_CHEST_UNLOCK_BONFIRE_LEVEL}.`}</p>
-${kit.table(T`Seltenheiten`, [T`Seltenheit`, T`Chance je Kiste`, T`Kampfkraft neu`, T`Kampfkraft auf Stufe ${GEAR_MAX_LEVEL}`, T`Helden-XP beim Zerlegen`], GEAR_RARITY_TABLE.map((r, i) => [rarities[i], `${r.weight} %`, num(r.bonus), num(gearPower(r.key, GEAR_MAX_LEVEL).power), num(r.xpValue)]))}`],
+${kit.table(T`Seltenheiten`, [T`Seltenheit`, T`Chance je Kiste`, T`Kampfkraft neu`, T`Kampfkraft bei +${GEAR_MAX_PLUS}`, T`Helden-XP beim Zerlegen`], GEAR_RARITY_TABLE.map((r, i) => [rarities[i], `${r.weight} %`, num(r.bonus), num(gearPower(r.key, GEAR_MAX_PLUS).power), num(r.xpValue)]))}`],
     ['teile', T`Alle Teile`, `<p>${T`Ein Teil passt nur zu Helden mit derselben Kampfart. Jeder Held trägt eine Waffe, eine Rüstung, einen Helm und ein Amulett.`}</p>
 ${kit.table(T`Teile je Kampfart`, [T`Kampfart`, ...GEAR_SLOT_KEYS.map(getGearSlotDisplayTitle)], GEAR_ROLES.map((role) => [getRoleDisplayLabel(role), ...GEAR_SLOT_KEYS.map((slot) => esc(getGearItemDisplayName({ role, slot })))]))}`],
-    ['verstaerken', T`Verstärken`, `<p>${T`Teile steigen bis Stufe ${GEAR_MAX_LEVEL}. Dafür verbrauchst du ${kit.itemLink('amethystSmall')} (${AMETHYST_SMALL_XP} Punkte), ${kit.itemLink('amethystLarge')} (${AMETHYST_LARGE_XP} Punkte) oder andere Teile. Ein geopfertes Teil zählt so viel wie seine Helden-XP beim Zerlegen, dazu alles, was du schon hineingesteckt hast.`}</p>
-<p>${T`Ab bestimmten Stufen gibt es einen Sprung: ${GEAR_MILESTONES.map((m) => T`Stufe ${m.level} bringt ${num(m.pct)} %`).join(', ')}. Die Werte zählen zusammen.`}</p>
-${kit.table(T`Kampfkraft und Punkte je Stufe`, [T`Stufe`, ...rarities, T`Punkte ab Stufe 1`], levels.map((l) => [String(l), ...GEAR_RARITY_TABLE.map((r) => num(gearPower(r.key, l).power)), num(xpTo(l))]))}`],
-    ['meisterschaft', T`Meisterschaft`, `<p>${T`Der zweite Weg nach oben: Für genau eine Stufe opferst du mythische Teile und zahlst mit ${kit.itemLink('dodoEssence')}. Das lohnt sich vor allem auf hohen Stufen, wo eine Stufe viele Amethyste kostet.`}</p>
-${kit.table(T`Kosten der Meisterschaft`, [T`Stufe des Teils`, T`Mythische Teile`, T`Runensteine`], steps.map((from, i) => {
-      const to = (steps[i + 1] ?? GEAR_MAX_LEVEL) - 1;
-      return [span(from, to), String(gearMasteryGoldRequired(from)), span(num(gearMasteryDodoRequired(from)), num(gearMasteryDodoRequired(to)))];
-    }))}`],
-    ['neu-schmieden', T`Neu schmieden`, `<p>${T`Damit setzt du ein Teil auf Stufe 1 zurück und bekommst die Hälfte der Amethyste und Runensteine wieder. Geopferte mythische Teile kommen nicht zurück.`}</p>`],
+    ['verstaerken', T`Verstärken`, `<p>${T`Teile steigen bis +${GEAR_MAX_PLUS}. Dafür verbrauchst du ${kit.itemLink('amethystSmall')} (${AMETHYST_SMALL_XP} Punkte), ${kit.itemLink('amethystLarge')} (${AMETHYST_LARGE_XP} Punkte) oder andere Teile. Ein geopfertes Teil zählt so viel wie seine Helden-XP beim Zerlegen, dazu alles, was du schon hineingesteckt hast.`}</p>
+<p>${T`Ab bestimmten Stufen gibt es einen Sprung: ${GEAR_MILESTONES.map((m) => `+${m.level}: ${num(m.pct)} %`).join(', ')}. Die Werte zählen zusammen.`}</p>
+${kit.table(T`Kampfkraft und Punkte je Stufe`, [T`Stufe`, ...rarities, T`Punkte ab +0`], levels.map((l) => [`+${l}`, ...GEAR_RARITY_TABLE.map((r) => num(gearPower(r.key, l).power)), num(xpTo(l))]))}`],
+    ['meisterschaft', T`Meisterschaft`, `<p>${T`Mit ${kit.itemLink('dodoEssence')} hebst du das Level eines Teils, höchstens bis ${GEAR_MAX_MASTERY}. Jedes Level macht das ganze Teil um ${GEAR_MASTERY_PCT} % stärker. Andere Teile brauchst du dafür nicht.`}</p>
+${kit.table(T`Kosten der Meisterschaft`, [T`Level`, T`Kampfkraft`, T`Runensteine`, T`Runensteine zusammen`], range(GEAR_MAX_MASTERY).map((l) => [String(l), `+${l * GEAR_MASTERY_PCT} %`, num(gearMasteryDodoRequired(l - 1)), num(runesTo(l))]))}`],
+    ['neu-schmieden', T`Neu schmieden`, `<p>${T`Damit setzt du ein Teil auf +0 und Level 0 zurück und bekommst die Hälfte der Amethyste und Runensteine wieder. Geopferte Teile kommen nicht zurück.`}</p>`],
   ];
   kit.entry(T`Ausrüstung`, T`Erklärung`, url, T`Teile, Verstärken, Meisterschaft`, T`${GEAR_ROLES.flatMap((role) => GEAR_SLOT_KEYS.map((slot) => getGearItemDisplayName({ role, slot }))).join(' ')} waffe ruestung helm amulett neu schmieden`);
   kit.add(url, {

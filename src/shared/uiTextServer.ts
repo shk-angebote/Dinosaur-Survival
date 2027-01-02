@@ -117,8 +117,8 @@ Gegenstand ist schon angelegt.|Item is already equipped.|Eşya zaten takılı.|O
 Ungültige Auswahl.|Invalid choice.|Geçersiz seçim.|Choix invalide.|Nieprawidłowy wybór.|Ongeldige keuze.|잘못된 선택입니다.|选择无效。
 Angelegte Teile können nicht geopfert werden.|Equipped pieces cannot be sacrificed.|Takılı parçalar feda edilemez.|Les pièces équipées ne peuvent pas être sacrifiées.|Założonych części nie można poświęcić.|Gedragen onderdelen kunnen niet worden geofferd.|장착한 장비는 제물로 쓸 수 없습니다.|已装备的部件不能献祭。
 Maximale Stufe erreicht.|Maximum level reached.|En yüksek seviyeye ulaşıldı.|Niveau maximal atteint.|Osiągnięto maksymalny poziom.|Maximaal niveau bereikt.|최대 레벨에 도달했습니다.|已达最高等级。
+Dieses Teil ist noch nicht verbessert.|This piece has not been improved yet.|Bu parça henüz geliştirilmedi.|Cette pièce n’est pas encore améliorée.|Ta część nie jest jeszcze ulepszona.|Dit stuk is nog niet verbeterd.|이 장비는 아직 강화되지 않았습니다.|这件装备尚未强化。
 Benötigt {num} Dodo-Runen.|Needs {num} dodo runes.|{num} dodo rünü gerekli.|Nécessite {num} runes dodo.|Potrzeba {num} run dodo.|Vereist {num} dodo-runen.|도도 룬석 {num}개가 필요합니다.|需要{num}个渡渡符石。
-Benötigt genau {num} Mythische Teile zum Opfern.|Needs exactly {num} mythic pieces to sacrifice.|Feda için tam {num} efsanevi parça gerekli.|Il faut exactement {num} pièces mythiques à sacrifier.|Wymaga dokładnie {num} mitycznych części.|Vereist precies {num} mythische onderdelen om te offeren.|제물로 신화 장비가 정확히 {num}개 필요합니다.|需要正好{num}件神话部件献祭。
 Nicht genug Amethysten.|Not enough amethysts.|Yeterli ametist yok.|Pas assez d’améthystes.|Za mało ametystów.|Niet genoeg amethisten.|자수정이 부족합니다.|紫水晶不足。
 Nichts ausgewählt.|Nothing selected.|Hiçbir şey seçilmedi.|Rien de sélectionné.|Nic nie wybrano.|Niets gekozen.|선택한 것이 없습니다.|未选择任何内容。
 Gegenstand ist angelegt.|Item is equipped.|Eşya takılı.|L’objet est équipé.|Przedmiot jest założony.|Voorwerp is uitgerust.|장착 중인 아이템입니다.|物品正在装备中。

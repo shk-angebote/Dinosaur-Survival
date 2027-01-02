@@ -3,7 +3,7 @@
  * Der Server kennt jeden Gegenstand (Tasche und angelegt) mit seinen festen Eigenschaften.
  * Verstärkung und Anlegen bleiben bis 3c-2/3c-3 im Browser.
  */
-import { GEAR_MAX_LEVEL, GEAR_RARITY_TABLE, MAX_GEAR_ITEMS, gearName, isGearRarity, isGearRole, isGearSlot, type GearItemDTO } from '../shared/gearRules.ts';
+import { GEAR_RARITY_TABLE, MAX_GEAR_ITEMS, gearName, gearStages, isGearRarity, isGearRole, isGearSlot, type GearItemDTO } from '../shared/gearRules.ts';
 
 export type GearRegistry = Record<string, GearItemDTO>;
 
@@ -14,8 +14,9 @@ export function sanitizeGearItem(raw: unknown): GearItemDTO | null {
   if (!id || !isGearSlot(r.slot) || !isGearRole(r.role) || !isGearRarity(r.rarity)) return null;
   const out: GearItemDTO = { id, slot: r.slot, role: r.role, rarity: r.rarity, name: gearName(r.role, r.slot, r.rarity) };
   const num = (v: unknown, max: number) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : 0; };
-  if (r.level !== undefined) {
-    out.level = Math.max(1, Math.min(GEAR_MAX_LEVEL, num(r.level, GEAR_MAX_LEVEL)));
+  // Alte Bücher kennen nur `level` (1–100): gearStages macht daraus einmalig die + Stufe.
+  if (r.plus !== undefined || r.level !== undefined) {
+    Object.assign(out, gearStages(r));
     out.enhanceXp = num(r.enhanceXp, 1_000_000);
     out.investedXp = num(r.investedXp ?? r.investedEnhanceXp, 100_000_000);
     out.investedDodo = num(r.investedDodo ?? r.investedDodoEssence, 1_000_000);
@@ -51,9 +52,10 @@ export function extractGearReport(blob: unknown): GearRegistry | undefined {
 /** Ergänzt fehlende Stufen: aus dem Bericht (einmalig) oder mit Startwerten. */
 export function adoptGearStats(reg: GearRegistry, report: GearRegistry | undefined): void {
   for (const it of Object.values(reg)) {
-    if (it.level !== undefined) continue;
+    if (it.plus !== undefined) continue;
     const rep = report?.[it.id];
-    it.level = rep?.level ?? 1;
+    it.plus = rep?.plus ?? 0;
+    it.mastery = rep?.mastery ?? 0;
     it.enhanceXp = rep?.enhanceXp ?? 0;
     it.investedXp = rep?.investedXp ?? 0;
     it.investedDodo = rep?.investedDodo ?? 0;

@@ -219,7 +219,7 @@ Ungültige Auswahl.
 Angelegte Teile können nicht geopfert werden.
 Maximale Stufe erreicht.
 Benötigt 5 Dodo-Runen.
-Benötigt genau 5 Mythische Teile zum Opfern.
+Dieses Teil ist noch nicht verbessert.
 Nicht genug Amethysten.
 Nichts ausgewählt.
 Gegenstand ist angelegt.
