@@ -43,6 +43,7 @@ import {
   type WorldChatMessageDTO,
   type WorldDynamicSpawnDTO,
   BossDTO,
+  type MarchEmoteDTO,
   type WorldMarchDTO,
   type WorldNodeContestResultDTO,
   type WorldNodeOccupantDTO,
@@ -127,6 +128,7 @@ import {
   postJoinRequest,
   postLeaveAlliance,
   postMarch,
+  postMarchEmote,
   postMigrateGuest,
   postNodeOccupy,
   postNodeRelease,
@@ -268,6 +270,7 @@ export interface BridgeCallbacks {
   onAccountChanged?: () => void;
   /** Ankündigung der Spielleitung, während gespielt wird. */
   onAnnouncement?: (id: string, text: string) => void;
+  onMarchEmote?: (emote: MarchEmoteDTO) => void;
   /** Profilbild des Kontos vom Server. */
   onAvatarLoaded?: (avatar: AvatarDTO | null) => void;
   /** Der Server bestimmt, wo das eigene Dorf steht. */
@@ -1264,6 +1267,8 @@ class DinoMultiplayerBridge {
         this.marchesMap.set(ev.payload.marchId, ev.payload);
       }
       this.emitWorld();
+    } else if (ev.type === 'world:march_emote') {
+      this.callbacks.onMarchEmote?.(ev.payload);
     } else if (ev.type === 'world:node_occupant') {
       if (ev.payload.occupant) {
         this.nodeOccupantsMap.set(ev.payload.nodeId, ev.payload.occupant);
@@ -1931,6 +1936,16 @@ class DinoMultiplayerBridge {
           // ignore offline broadcast errors
         }
       }
+    }
+  }
+
+  async sendMarchEmote(marchId: string, emote: string): Promise<{ ok: boolean; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Nicht angemeldet.' };
+    try {
+      return await postMarchEmote({ marchId, emote }, token);
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
     }
   }
 

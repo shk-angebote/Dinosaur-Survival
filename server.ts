@@ -211,6 +211,7 @@ import { WORLD_BOSS } from './src/shared/worldBossRules.ts';
 import { recordPvpBattle, scoresOfSeason } from './src/shared/pvpRanking.ts';
 import { startWorldBossAttack, tickWorldBoss, worldBossReservation, worldBossSwitch, worldBossView, type WorldBossAttack, type WorldBossContext } from './src/server/worldBoss.ts';
 import { pvpOverview, pvpReservation, recallAttack, startPvpAttack, startPvpScout, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
+import { sendMarchEmote } from './src/server/marchEmotes';
 import { removeDestroyedStructure } from './src/shared/structureSiege.ts';
 import { startStructureAttack, structureArrives, type StructureContext } from './src/server/structureAttacks.ts';
 import { villagePoint } from './src/shared/marchRules.ts';
@@ -392,6 +393,7 @@ async function startServer() {
   );
   app.use('/api/v1/chat', chatLimiter);
   app.use('/api/v1/world/pvp', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
+  app.use('/api/v1/world/march/emote', createRateLimiter({ windowMs: 60_000, max: 20, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/world/caves', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/mailbox', createRateLimiter({ windowMs: 60_000, max: 60, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/world/boss', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
@@ -1794,6 +1796,29 @@ async function startServer() {
     worldStore.upsertMarch(dto);
     broadcast({ type: 'world:march', payload: dto });
     res.json({ ok: true, march: dto, serverTimeMs: nowMs });
+  });
+
+  // Emote über dem eigenen Trupp, für alle auf der Karte sichtbar
+  const lastEmoteAt = new Map<string, number>();
+  app.post('/api/v1/world/march/emote', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const result = sendMarchEmote(
+      lastEmoteAt,
+      { uid: identity.uid, marchId: req.body?.marchId, emote: req.body?.emote },
+      worldStore.activeMarches,
+      worldStore.alliances.values(),
+      Date.now()
+    );
+    if (!result.ok) {
+      res.status(result.code === 'wait' ? 429 : 400).json(result);
+      return;
+    }
+    broadcast({ type: 'world:march_emote', payload: result.event });
+    res.json({ ok: true });
   });
 
   // 11. Globaler Welt-Chat & Server-Ereignisse (Lesen & authentifiziertes Senden)

@@ -7,6 +7,16 @@ Verbraucht ein Rückruf-Horn.|Uses one recall horn.|Bir geri çağırma borusu h
 Du hast kein Rückruf-Horn, deshalb kostet es Saphire.|You have no recall horn, so this costs sapphires.|Geri çağırma borun yok, bu yüzden safir harcanır.|Tu n’as pas de cor de rappel, cela coûte donc des saphirs.|Nie masz rogu odwrotu, więc kosztuje to szafiry.|Je hebt geen terugroephoorn, dus dit kost saffieren.|귀환 뿔피리가 없어 사파이어가 듭니다.|你没有召回号角，因此需要消耗蓝宝石。
 Angriff für {num} Saphire zurückrufen?|Recall the attack for {num} sapphires?|Saldırı {num} safire geri çağrılsın mı?|Rappeler l’attaque pour {num} saphirs ?|Odwołać atak za {num} szafirów?|Aanval terugroepen voor {num} saffieren?|사파이어 {num}개로 공격을 불러들일까요?|花费{num}蓝宝石召回进攻？
 Tippe auf der Weltkarte auf deinen Angriffstrupp und dann auf „Zurückrufen“.|Tap your attacking squad on the world map, then tap “Recall”.|Dünya haritasında saldıran birliğine, sonra “Geri çağır”a dokun.|Touche ton escouade d’attaque sur la carte du monde, puis « Rappeler ».|Dotknij swojego atakującego oddziału na mapie świata, a potem „Zawróć”.|Tik op de wereldkaart op je aanvalseskader en dan op “Terugroepen”.|월드맵에서 공격 부대를 누른 뒤 “불러들이기”를 누르세요.|在世界地图上点击你的进攻部队，然后点击“召回”。
+Emote für alle zeigen|Show everyone an emote|Herkese bir ifade göster|Montrer une émote à tous|Pokaż wszystkim emotkę|Toon iedereen een emote|모두에게 감정 표현 보이기|向所有人展示表情
+Unbekanntes Emote.|Unknown emote.|Bilinmeyen ifade.|Émote inconnue.|Nieznana emotka.|Onbekende emote.|알 수 없는 감정 표현입니다.|未知表情。
+Bitte warte kurz bis zum nächsten Emote.|Please wait a moment before the next emote.|Bir sonraki ifade için biraz bekle.|Patiente un instant avant la prochaine émote.|Poczekaj chwilę przed następną emotką.|Wacht even tot de volgende emote.|다음 감정 표현까지 잠시 기다려 주세요.|请稍等片刻再发送下一个表情。
+Winken|Wave|El salla|Saluer|Machanie|Zwaaien|손 흔들기|挥手
+Lachen|Laugh|Gülme|Rire|Śmiech|Lachen|웃음|大笑
+Wütend|Angry|Kızgın|En colère|Złość|Boos|화남|生气
+Weinen|Cry|Ağlama|Pleurer|Płacz|Huilen|울음|哭泣
+Herz|Heart|Kalp|Cœur|Serce|Hart|하트|爱心
+Daumen hoch|Thumbs up|Beğeni|Pouce levé|Kciuk w górę|Duim omhoog|최고|点赞
+Totenkopf|Skull|Kurukafa|Crâne|Czaszka|Doodshoofd|해골|骷髅
 Zurückrufen|Recall|Geri çağır|Rappeler|Zawróć|Terugroepen|불러들이기|召回
 Im Rucksack:|In backpack:|Çantada:|Dans le sac :|W plecaku:|In rugzak:|가방:|背包中：
 Trupp verfolgen|Follow squad|Birliği takip et|Suivre l’escouade|Śledź oddział|Eskader volgen|부대 따라가기|跟随部队

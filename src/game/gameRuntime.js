@@ -178,7 +178,8 @@ import {
   normalizeMarchSkinId,
   normalizeSettlementSkinId,
 } from '../shared/settlementSkins';
-import { arrowLineSvg, pickSquad, squadBadge, squadClockHtml, squadPos, squadSheetHtml } from './squads';
+import { arrowLineSvg, emoteBubble, pickSquad, squadBadge, squadClockHtml, squadPos, squadSheetHtml } from './squads';
+import { EMOTE_SHOW_MS } from '../shared/marchEmotes';
 import { RECALL_HORN, RECALL_SAPPHIRES } from '../shared/marchRecall';
 import { MARCH_LINE_COLORS, marchLineSide } from '../shared/marchLineColors';
 import { BUILD_PHASE_LABELS, buildMarches, buildRoutes } from './buildMarches';
@@ -11211,7 +11212,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22V3M5 4h13l-3 4 3 4H5"/><path d="m14 14-3 4h5l-3 4"/></svg>`;
           }
           if (itemId === RECALL_HORN) {
-            return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9c0 7 5 11 11 11 3 0 5-1.5 5-4 0-2-1.5-3-3.5-3C10 13 8 10 7 7Z"/><path d="m3 9 4-2"/><path d="M14 3h4a3 3 0 0 1 0 6h-5"/><path d="m15 3.5-3 2.5 3 2.5"/></svg>`;
+            return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12c7 0 12-2 17-7v14c-5-5-10-7-17-7Z"/><path d="M7 12.5v2.5a3 3 0 0 0 6 0"/><path d="M20 5v14"/></svg>`;
           }
           if (itemId === 'march_boost_25' || itemId === 'march_boost_50') {
             return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>`;
@@ -16662,6 +16663,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const ownUid = mpWorld.session ? mpWorld.session.uid : null;
           const myAlliance = getMyAllianceLive();
           const home = getHomePos();
+          // Nur was der Server allen meldet, kann ein Emote tragen
+          const publicIds = new Set((mpWorld.marches || []).filter((m) => m.uid === ownUid && m.status === 'active' && now < (m.endsAt || 0)).map((m) => m.marchId));
           const ownName = (mpWorld.session && mpWorld.session.tribeName) || state.tribeName || '';
           const out = [];
           for (const march of state.worldMarches || []) {
@@ -16671,6 +16674,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const back = march.phase === 'marching_back';
             const { title, target } = ownSquadInfo(march);
             const here = { wx: home.wx, wy: home.wy };
+            const publicId = march.kind === 'pvp' && back ? `${march.id}_back` : String(march.id);
             const boostable = march.kind === 'delve' || march.serverHunt || march.serverGather;
             out.push({
               id: String(march.id),
@@ -16689,6 +16693,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               troops: march.troops || (march.job && march.job.troops),
               heroes: squadHeroes(march.heroes || (march.job && march.job.heroIds)),
               recall: ownSquadRecall(march),
+              publicId: publicIds.has(publicId) ? publicId : undefined,
               boostId: boostable ? march.id : undefined
             });
           }
@@ -16712,7 +16717,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               endsAt: Number(om.endsAt),
               back,
               color: MARCH_LINE_COLORS[marchLineSide(om, ownUid, myAlliance)],
-              boostId: mine ? om.marchId : undefined
+              boostId: mine ? om.marchId : undefined,
+              publicId: om.marchId
             });
           }
           for (const { march, from, to } of getBuildRoutes(now)) {
@@ -16738,7 +16744,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               troops: mine ? march.squad.troops : undefined,
               heroes: mine ? squadHeroes(march.squad.heroIds) : undefined,
               recall: mine && !back && march.target ? 'build' : undefined,
-              buildTarget: march.target || undefined
+              buildTarget: march.target || undefined,
+              publicId: march.id
             });
           }
           return out;
@@ -16749,6 +16756,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         /** Trupps auf dem Bildschirm beim letzten Zeichnen, für das Antippen. */
         let squadPoints = [];
         let followSquadId = null;
+        /** Laufende Emotes je Trupp: Zeichen und wann es verschwindet. */
+        const squadEmotes = new Map();
 
         function renderWorldMarchSvg(vw, vh) {
           const svgEl = document.getElementById('worldMarchSvg');
@@ -16780,6 +16789,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               svgHtml += renderMarch2DFallbackMarkerSVG(pt.sx, pt.sy, angleDeg, squad.color, squad.own && icy);
             }
             svgHtml += squadBadge(squad, pt.sx, pt.sy, (squad.endsAt - now) / 1000, showNames);
+            const emote = squad.publicId && squadEmotes.get(squad.publicId);
+            if (emote && now < emote.until) svgHtml += emoteBubble(emote.emote, pt.sx, pt.sy);
           }
           patchSvg(svgEl, svgHtml);
           if (openSheet && openSheet.type === 'squad') renderSquadSheet(openSheet.id, squads);
@@ -16857,6 +16868,17 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             followSquadId = squadId;
             followSquadStep(gameNow());
             ensureWorldMarchAnimLoop();
+            return true;
+          }
+          const emoteBtn = target.closest('[data-squad-emote]');
+          if (emoteBtn) {
+            const squad = getMovingSquads(gameNow()).find((q) => q.id === squadId);
+            closeSheet();
+            if (!squad || !squad.publicId) return true;
+            SoundFX.play('tap');
+            void window.DinoMultiplayer?.sendMarchEmote(squad.publicId, emoteBtn.dataset.squadEmote).then((resp) => {
+              if (!resp.ok) showFogNotice(describeCommandError(resp));
+            });
             return true;
           }
           const boost = target.closest('[data-wm-boost]');
@@ -27313,6 +27335,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 renderAllianceStructureSheet(openSheet.subTab || 'hq', openSheet.id);
               }
               renderWorldChatUI();
+            },
+            onMarchEmote: ({ marchId, emote }) => {
+              const now = gameNow();
+              for (const [id, e] of squadEmotes) if (now >= e.until) squadEmotes.delete(id);
+              squadEmotes.set(marchId, { emote, until: now + EMOTE_SHOW_MS });
             },
             onAnnouncement: (id, text) => {
               pendingNotices.push({ key: id, kind: 'fire', title: 'Nachricht der Spielleitung', detail: text, ms: 15000 });

@@ -17,6 +17,12 @@
   .wm-march-arrows { animation: none; }
 }
 
+.wm-march-emote circle, .wm-march-emote path { fill: #fff8eb; stroke: #1b130e; stroke-width: 1.5; }
+.wm-march-emote circle { stroke-width: 1.5; }
+.squad-emotes { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.squad-emotes button { min-width: 0; min-height: 44px; padding: 0; font-size: 21px; border-radius: 10px; background: var(--bg-earth); border: 1px solid var(--border-strong); }
+.squad-emotes button:active { transform: scale(0.94); }
+
 .squad-sheet, .squad-body { display: flex; flex-direction: column; gap: 12px; }
 .squad-clock { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; color: var(--text-primary); }
 .squad-bar { margin-top: 6px; height: 8px; border-radius: 4px; background: var(--bg-earth); overflow: hidden; }

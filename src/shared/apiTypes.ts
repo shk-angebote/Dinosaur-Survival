@@ -890,6 +890,12 @@ export interface WorldMarchDTO {
   status: 'active' | 'completed';
 }
 
+/** Emote über einem Trupp, an alle verschickt und nicht gespeichert. */
+export interface MarchEmoteDTO {
+  marchId: string;
+  emote: string;
+}
+
 import type { SharedReportPayload } from './mailboxStore';
 
 export type WorldChatChannel = 'world' | 'server_events';
@@ -1546,6 +1552,7 @@ export type RealtimeEvent =
   | { type: 'world:settlement'; payload: WorldSettlementDTO }
   | { type: 'world:settlement_removed'; payload: { uid: string } }
   | { type: 'world:march'; payload: WorldMarchDTO }
+  | { type: 'world:march_emote'; payload: MarchEmoteDTO }
   | { type: 'world:trade'; payload: WorldTradeDTO }
   | { type: 'world:node_occupant'; payload: { nodeId: string; occupant: WorldNodeOccupantDTO | null } }
   | { type: 'world:node_contest'; payload: WorldNodeContestResultDTO }

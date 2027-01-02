@@ -3,6 +3,7 @@
  * gameRuntime.js sammelt eigene, fremde und Bautrupps in einer Liste; hier wird nur gerechnet und gezeichnet.
  */
 import { RECALL_SAPPHIRES } from '../shared/marchRecall.ts';
+import { MARCH_EMOTES, marchEmote } from '../shared/marchEmotes.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 
 export interface WorldPoint { wx: number; wy: number }
@@ -27,6 +28,8 @@ export interface Squad {
   /** Umdrehen: umsonst, mit Horn oder Saphiren, oder als Bautrupp. Fehlt, wenn es nicht geht. */
   recall?: 'free' | 'paid' | 'build';
   buildTarget?: string;
+  /** Kennung, unter der ihn alle sehen. Fehlt, wenn nur der Besitzer ihn sieht (Spähtrupp, Heimweg der Jagd). */
+  publicId?: string;
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`).replace(/&#60;/g, '&lt;').replace(/&#62;/g, '&gt;');
@@ -106,6 +109,12 @@ export function squadBadge(s: Squad, sx: number, sy: number, remSec: number, sho
   return `<g class="wm-march-timer" transform="translate(${sx.toFixed(1)}, ${(sy + 26).toFixed(1)})"><rect x="-22" y="-7" width="44" height="14" rx="7" fill="rgba(12, 10, 9, 0.86)" stroke="${s.color}" stroke-width="1.15"/><text x="0" y="3" text-anchor="middle" fill="#fef3c7" font-size="8.5" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${clock(remSec)}</text>${name}</g>`;
 }
 
+/** Sprechblase mit einem Emote über dem Trupp. */
+export function emoteBubble(emote: string, sx: number, sy: number): string {
+  const e = marchEmote(emote);
+  return e ? `<g class="wm-march-emote" transform="translate(${sx.toFixed(1)}, ${(sy - 34).toFixed(1)})"><path d="M-5 13 0 21 5 13Z"/><circle r="16"/><text y="7" text-anchor="middle" font-size="19">${e.icon}</text></g>` : '';
+}
+
 const TROOP_NAMES = { slinger: 'Steinschleuderer', clubman: 'Keulenschwinger', dinorider: 'Dinoreiter' } as const;
 
 /** Uhr und Balken, ändern sich laufend und stehen deshalb getrennt von den Knöpfen. */
@@ -139,6 +148,7 @@ export function squadSheetHtml(s: Squad, purse: { horns: number; sapphires: numb
     ${heroes.length ? `<div class="squad-heroes">${heroes.map((h) => `<span class="squad-hero">${h.img ? `<img src="${esc(h.img)}" alt="" />` : ''}<span>${esc(h.name)}</span></span>`).join('')}</div>` : ''}
     ${troops.length ? `<div class="squad-troops">${troops.map((t) => `<span><span>${TROOP_NAMES[t]}</span> <b class="mono">${s.troops![t].toLocaleString('de-DE')}</b></span>`).join('')}</div>` : ''}
     ${s.own && purse.boosts ? `<div><p class="sheet-section-title">Beschleunigen</p>${purse.boosts}</div>` : ''}
+    ${s.own && s.publicId ? `<div><p class="sheet-section-title">Emote für alle zeigen</p><div class="squad-emotes">${MARCH_EMOTES.map((e) => `<button type="button" data-squad-emote="${e.id}" aria-label="${e.label}" title="${e.label}">${e.icon}</button>`).join('')}</div></div>` : ''}
     <button type="button" class="btn-secondary" data-squad-follow="1">Trupp verfolgen</button>
     ${recallButton(s, purse.horns, purse.sapphires)}`;
 }

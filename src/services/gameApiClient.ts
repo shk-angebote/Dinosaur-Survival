@@ -897,6 +897,10 @@ export async function postConstructionSend(
   return fetchStructuredJson('/api/v1/alliances/construction/send', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
 }
 
+export async function postMarchEmote(payload: { marchId: string; emote: string }, bearerToken: string): Promise<ApiStructuredResult> {
+  return fetchStructuredJson('/api/v1/world/march/emote', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
+}
+
 export async function postConstructionRecall(
   payload: { target: string },
   bearerToken: string

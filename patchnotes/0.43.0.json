@@ -1,0 +1,10 @@
+{
+  "version": "0.43.0",
+  "kind": "patch",
+  "date": "2027-01-02",
+  "title": "Emotes über deinen Trupps",
+  "points": [
+    "Tippe auf der Weltkarte einen eigenen Trupp an und wähle eins von acht Emotes. Es erscheint 6 Sekunden lang über dem Trupp, und jeder, der ihn gerade auf der Karte sieht, sieht es auch.",
+    "Zwischen zwei Emotes liegen 5 Sekunden Pause. Spähtrupps können keine Emotes zeigen, weil andere Spieler sie nicht sehen."
+  ]
+}
