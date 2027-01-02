@@ -1,0 +1,13 @@
+{
+  "version": "0.45.0",
+  "kind": "patch",
+  "date": "2027-01-02",
+  "title": "Dodo-Jagd planen",
+  "points": [
+    "Das Dodonest hat ein neues Fenster. Tippt es auf der Weltkarte an: Dort seht ihr Haltbarkeit, Stufe und Restzeit und könnt die Jagd starten, Belohnungen ansehen, ausbauen und Truppen entsenden.",
+    "Anführer und Vize-Anführer können die Startzeit der Dodo-Jagd vorher festlegen, auch schon während der Wartezeit. Die Jagd beginnt dann von selbst, auch wenn niemand online ist.",
+    "Auf Wunsch wiederholt sich die Jagd automatisch alle 48 Stunden zur gleichen Uhrzeit.",
+    "Am eigenen Dodonest steht jetzt auf der Karte, wann die nächste Jagd startet oder wie lange sie noch läuft. Der geplante Start steht auch im Kalender.",
+    "Anführer können das Dodonest wieder abbauen und bekommen die halben Baukosten ins Allianz-Lager zurück."
+  ]
+}

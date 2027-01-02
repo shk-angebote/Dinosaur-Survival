@@ -152,6 +152,7 @@ ${kit.notes([
     ])}
 <h2 id="dodonest">${T`Dodonest`}</h2>
 <p>${T`Das Dodonest steht in eurem eigenen Gebiet und macht die ${link('events/dodo-jagd', T`Dodo-Jagd`)} möglich. Es hat ${DODO_NEST_MAX_LEVEL} Stufen. Mit jeder kann der Dodo zwei Stufen höher steigen, und ein höherer Dodo bringt mehr Beute.`}</p>
+<p>${T`Der Anführer kann das Dodonest wieder abbauen, nur nicht während einer Dodo-Jagd. Ihr bekommt die halben Baukosten zurück. Die Stufe des Nests geht verloren, Pause und Dodo-Stufe bleiben.`}</p>
 ${kit.table(T`Ausbau des Dodonests`, [T`Auf Stufe`, ...RES().map(([, l]) => l)], range(DODO_NEST_MAX_LEVEL - 1).map((l) => { const c = dodoNestUpgradeCost(l)!; return [String(l + 1), ...RES().map(([r]) => num(c[r as 'meat']))]; }))}
 <p>${T`Wie andere Allianzen eure Bauwerke angreifen können, steht unter ${link('angriffe#bauwerke', T`Angriffe auf Bauwerke`)}.`}</p>`,
   });

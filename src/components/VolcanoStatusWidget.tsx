@@ -415,7 +415,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
         fireRain,
         caves,
         planned: plannedEvents,
-        dodo: myAlliance ? dodoPhase(myAlliance, nowMs) : null,
+        dodo: myAlliance ? { ...dodoPhase(myAlliance, nowMs), plannedAt: myAlliance.dodoPlan?.startAt ?? null } : null,
         // Zeiten vom Server, solange noch keine da sind die eigene Rechnung
         worldBoss: window.AshvaleWorldBoss ? (window.AshvaleWorldBoss.enabled ? window.AshvaleWorldBoss : null) : worldBossWindow(nowMs),
       }),

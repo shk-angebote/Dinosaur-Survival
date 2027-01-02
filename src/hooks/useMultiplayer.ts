@@ -245,6 +245,8 @@ export function useMultiplayer() {
 
   const upgradeAllianceNest = useCallback(async () => bridge.upgradeAllianceNest(), []);
   const startAllianceDodo = useCallback(async () => bridge.startAllianceDodo(), []);
+  const planAllianceDodo = useCallback(async (startAt: number | null, repeat = false) => bridge.planAllianceDodo(startAt, repeat), []);
+  const dismantleAllianceNest = useCallback(async () => bridge.dismantleAllianceNest(), []);
 
   const dismantleAllianceTotem = useCallback(async (totemId: string) => {
     return bridge.dismantleAllianceTotem(totemId);
@@ -306,6 +308,8 @@ export function useMultiplayer() {
     dismantleAllianceTotem,
     upgradeAllianceNest,
     startAllianceDodo,
+    planAllianceDodo,
+    dismantleAllianceNest,
     createAllianceTradePost,
     acceptAllianceTradePost,
     cancelAllianceTradePost,

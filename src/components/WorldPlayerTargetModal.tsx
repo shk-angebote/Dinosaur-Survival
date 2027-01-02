@@ -61,7 +61,7 @@ interface StoredBookmark {
   savedAt: number;
 }
 
-function readBookmarks(): Record<string, StoredBookmark> {
+export function readBookmarks(): Record<string, StoredBookmark> {
   try {
     const raw = window.localStorage.getItem(BOOKMARKS_STORAGE_KEY);
     if (!raw) return {};
@@ -72,7 +72,7 @@ function readBookmarks(): Record<string, StoredBookmark> {
   }
 }
 
-function writeBookmarks(map: Record<string, StoredBookmark>): void {
+export function writeBookmarks(map: Record<string, StoredBookmark>): void {
   try {
     window.localStorage.setItem(BOOKMARKS_STORAGE_KEY, JSON.stringify(map));
   } catch {

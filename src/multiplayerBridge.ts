@@ -109,7 +109,9 @@ import {
   postAllianceTotemBuild,
   postAllianceNestBuild,
   postAllianceNestUpgrade,
+  postAllianceDodoPlan,
   postAllianceDodoStart,
+  postAllianceNestDismantle,
   postAllianceTotemDismantle,
   postAllianceTradeForumAccept,
   postAllianceTradeForumCancel,
@@ -3633,6 +3635,34 @@ class DinoMultiplayerBridge {
         return { ok: true, alliance: resp.alliance };
       }
       return { ok: false, error: resp.error || 'Die Dodo-Jagd konnte nicht gestartet werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async planAllianceDodo(startAt: number | null, repeat = false): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Die Dodo-Jagd braucht die Verbindung zum Spielserver.' };
+    try {
+      const resp = await postAllianceDodoPlan({ startAt, repeat }, token);
+      if (!resp.ok || !resp.alliance) return { ok: false, error: resp.error || 'Die Startzeit konnte nicht gespeichert werden.' };
+      this.applyMyAllianceResponse(resp.alliance);
+      return { ok: true, alliance: resp.alliance };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async dismantleAllianceNest(): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Das Dodonest braucht die Verbindung zum Spielserver.' };
+    try {
+      const resp = await postAllianceNestDismantle(token);
+      if (!resp.ok || !resp.alliance) return { ok: false, error: resp.error || 'Das Dodonest konnte nicht abgebaut werden.' };
+      this.applyMyAllianceResponse(resp.alliance);
+      return { ok: true, alliance: resp.alliance };
     } catch (err) {
       return { ok: false, error: this.formatErrorDetail(err) };
     }

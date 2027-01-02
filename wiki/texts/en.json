@@ -822,5 +822,7 @@
  "Runensteine zusammen": "Runestones in total",
  "Mit {0} hebst du das Level eines Teils, höchstens bis {1}. Jedes Level macht das ganze Teil um {2} % stärker. Andere Teile brauchst du dafür nicht.": "With {0} you raise the level of a piece, up to {1} at most. Each level makes the whole piece {2}% stronger. You do not need other pieces for this.",
  "Damit setzt du ein Teil auf +0 und Level 0 zurück und bekommst die Hälfte der Amethyste und Runensteine wieder. Geopferte Teile kommen nicht zurück.": "This resets a piece to +0 and level 0 and gives you back half of the amethysts and runestones. Sacrificed pieces are not returned.",
- "Vier mythische Teile auf +{0} und Level {1} bringen je Held noch einmal {2}.": "Four mythic pieces at +{0} and level {1} add another {2} per hero."
+ "Vier mythische Teile auf +{0} und Level {1} bringen je Held noch einmal {2}.": "Four mythic pieces at +{0} and level {1} add another {2} per hero.",
+ "Die Führung kann den Start auch vorher festlegen, schon während der Pause und höchstens {0} Tage im Voraus. Die Jagd beginnt dann von selbst, auch wenn niemand online ist. Auf Wunsch wiederholt sie sich alle {1} Stunden zur gleichen Uhrzeit.": "Your leadership can also set the start in advance, even during the break and up to {0} days ahead. The hunt then begins on its own, even if nobody is online. If you like, it repeats every {1} hours at the same time.",
+ "Der Anführer kann das Dodonest wieder abbauen, nur nicht während einer Dodo-Jagd. Ihr bekommt die halben Baukosten zurück. Die Stufe des Nests geht verloren, Pause und Dodo-Stufe bleiben.": "The leader can dismantle the dodo nest again, just not during a dodo hunt. You get half the building cost back. The nest level is lost, the break and the dodo level remain."
 }

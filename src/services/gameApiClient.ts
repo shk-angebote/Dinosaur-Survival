@@ -967,6 +967,20 @@ export async function postAllianceDodoStart(
   return fetchStructuredJson('/api/v1/alliances/dodo/start', { method: 'POST', body: JSON.stringify({}) }, bearerToken);
 }
 
+/** Startzeit der Dodo-Jagd vormerken; `startAt: null` löscht den Termin. */
+export async function postAllianceDodoPlan(
+  payload: { startAt: number | null; repeat?: boolean },
+  bearerToken: string
+): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
+  return fetchStructuredJson('/api/v1/alliances/dodo/plan', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
+}
+
+export async function postAllianceNestDismantle(
+  bearerToken: string
+): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
+  return fetchStructuredJson('/api/v1/alliances/nest/dismantle', { method: 'POST', body: JSON.stringify({}) }, bearerToken);
+}
+
 export async function postAllianceTotemDismantle(
   payload: { totemId: string },
   bearerToken: string

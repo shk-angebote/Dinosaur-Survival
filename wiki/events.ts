@@ -5,6 +5,7 @@ import { CAVE_SPOTS } from '../src/shared/caveSpots.ts';
 import { RALLY_SUPPLY_DAILY, RALLY_SUPPLY_MIN_TROOPS } from '../src/shared/companionRules.ts';
 import { CHAMBER_COUNT, chamberAt, chamberLoot, chamberPower, DELVE } from '../src/shared/dinoCaves.ts';
 import { DODO_CONFIG, DODO_REWARD, dodoMaxLevel, dodoPersonalReward } from '../src/shared/dodoEvent.ts';
+import { DODO_PLAN } from '../src/shared/dodoPlan.ts';
 import { DODO_NEST_MAX_LEVEL } from '../src/shared/dodoNest.ts';
 import { ALLIANCE_EP_SOURCES } from '../src/shared/allianceLevel.ts';
 import { FIRE_RAIN } from '../src/shared/fireRain.ts';
@@ -234,6 +235,7 @@ ${kit.notes([
     ])}
 <h2>${T`So geht es`}</h2>
 ${kit.notes([
+      T`Die Führung kann den Start auch vorher festlegen, schon während der Pause und höchstens ${DODO_PLAN.maxAheadMs / (24 * HOUR)} Tage im Voraus. Die Jagd beginnt dann von selbst, auch wenn niemand online ist. Auf Wunsch wiederholt sie sich alle ${DODO_PLAN.repeatMs / HOUR} Stunden zur gleichen Uhrzeit.`,
       T`Jedes Mitglied darf je Event eine eigene ${link('events/boss-dinos#rallye', T`Rallye`)} starten und beliebig vielen anderen beitreten, solange es Trupps frei hat.`,
       T`Jeder Trupp macht so viel Schaden, wie er Kampfkraft hat. Der Dodo lässt sich nicht endgültig besiegen, es zählt nur der Schaden.`,
       T`Deine Soldaten können verwundet werden, sterben aber nicht.`,

@@ -40,7 +40,7 @@ import { rallyReturnMail } from '../shared/rallyReport.ts';
 import { staleRallies } from './rallyView.ts';
 import { averageUnitPower } from '../shared/rallyPower';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
-import { dodoNestActionHtml } from './dodoNestView.ts';
+import { OPEN_DODO_NEST_EVENT, dodoNestActionHtml, nestClock, nestCountdown } from './dodoNestView.ts';
 import { DODO_NEST_MAX_LEVEL, checkDodoNestPlacement } from '../shared/dodoNest.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
 import { CONSTRUCTION_WORK, advanceConstruction, buildersInside, builderReservation, constructionHp, garrisonInside, placementKind, progressPct, remainingMs, soldierCount } from '../shared/allianceConstruction';
@@ -18569,6 +18569,30 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 </button>
               `;
             }
+            if (ali.nest) {
+              // Die Uhr sehen nur eigene Mitglieder, der Termin ist für andere Allianzen geheim
+              const count = isOwnAli ? nestCountdown(myAliLive, gameNow()) : null;
+              markersHtml += `
+                <button
+                  class="wm-node is-ali-totem is-dodo-nest ${isOwnAli ? 'is-own' : ''}"
+                  data-wm-ali-nest="nest:${escapeHtmlMp(ali.allianceId)}"
+                  data-wx="${(Number(ali.nest.tileX) + 0.5).toFixed(2)}"
+                  data-wy="${(Number(ali.nest.tileY) + 0.5).toFixed(2)}"
+                  data-y-off="11"
+                  style="--ali-accent:${col};"
+                  aria-label="Dodonest"
+                >
+                  <div class="wm-caption">
+                    ${count ? `<span class="wm-nest-clock"><span>${count.label}</span> <span class="mono">${nestClock(count.ms)}</span></span>` : ''}
+                    <div class="wm-cap-row">
+                      <span class="wm-cap-lvl">${ali.nest.level || 1}</span>
+                      <span class="wm-cap-name"><span data-no-i18n>[${safeTag}]</span> <span>Dodonest</span></span>
+                    </div>
+                    ${garrisonMetaHtml(ali.nest)}
+                  </div>
+                </button>
+              `;
+            }
             for (let ti = 0; ti < (ali.totems || []).length; ti++) {
               const t = ali.totems[ti];
               markersHtml += `
@@ -19243,6 +19267,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           openSheet = { type: 'allianceStructure', id: String(refId), subTab: kind };
           document.getElementById('detailBackdrop')?.classList.add('open');
           renderSheet();
+        }
+
+        /** Dodonest angetippt: Das eigene öffnet sein Fenster (DodoNestModal.tsx), ein fremdes das normale Bauwerk-Fenster. */
+        function openDodoNest(refId) {
+          if (getMyAllianceLive()?.allianceId === String(refId).replace(/^nest:/, '')) window.dispatchEvent(new CustomEvent(OPEN_DODO_NEST_EVENT));
+          else openAllianceStructureSheet('nest', refId);
         }
 
         /* --- Trupps an Allianz-Bauwerken: Entwurf, Liste, Zurückrufen --- */
@@ -25329,7 +25359,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   openAllianceStructureSheet('hq', pick.id);
                 } else if (pick.kind === 'alliance_nest') {
                   clearWorldNodePreview();
-                  openAllianceStructureSheet('nest', pick.id);
+                  openDodoNest(pick.id);
                 } else if (pick.kind === 'alliance_totem') {
                   clearWorldNodePreview();
                   openAllianceStructureSheet('totem', pick.id);
@@ -25381,6 +25411,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (aliHqBtn) {
               SoundFX.play('tap');
               openAllianceStructureSheet('hq', aliHqBtn.dataset.wmAliHq);
+              return;
+            }
+            const aliNestBtn = e.target.closest('[data-wm-ali-nest]');
+            if (aliNestBtn) {
+              SoundFX.play('tap');
+              openDodoNest(aliNestBtn.dataset.wmAliNest);
               return;
             }
             const aliTotemBtn = e.target.closest('[data-wm-ali-totem]');
@@ -28232,6 +28268,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
   };
 
   runtimeHandle = {
+    openNestGarrison() {
+      const ali = getMyAllianceLive();
+      if (ali?.nest) openAllianceStructureSheet('nest', `nest:${ali.allianceId}`);
+    },
     jumpToWorldTile(tileX, tileY) {
       try {
         const clampedX = Math.max(0, Math.min(WORLD_GRID_COLS - 1, Math.round(Number(tileX) || 0)));

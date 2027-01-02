@@ -823,5 +823,7 @@
  "Runensteine zusammen": "룬석 합계",
  "Mit {0} hebst du das Level eines Teils, höchstens bis {1}. Jedes Level macht das ganze Teil um {2} % stärker. Andere Teile brauchst du dafür nicht.": "{0}(으)로 장비의 레벨을 최대 {1}까지 올립니다. 레벨마다 장비 전체가 {2} % 강해집니다. 다른 장비는 필요하지 않습니다.",
  "Damit setzt du ein Teil auf +0 und Level 0 zurück und bekommst die Hälfte der Amethyste und Runensteine wieder. Geopferte Teile kommen nicht zurück.": "장비를 +0, 0레벨로 되돌리고 자수정과 룬석의 절반을 돌려받습니다. 바친 장비는 돌아오지 않습니다.",
- "Vier mythische Teile auf +{0} und Level {1} bringen je Held noch einmal {2}.": "+{0}, {1}레벨 신화 장비 네 개는 영웅당 {2}을(를) 더합니다."
+ "Vier mythische Teile auf +{0} und Level {1} bringen je Held noch einmal {2}.": "+{0}, {1}레벨 신화 장비 네 개는 영웅당 {2}을(를) 더합니다.",
+ "Die Führung kann den Start auch vorher festlegen, schon während der Pause und höchstens {0} Tage im Voraus. Die Jagd beginnt dann von selbst, auch wenn niemand online ist. Auf Wunsch wiederholt sie sich alle {1} Stunden zur gleichen Uhrzeit.": "지도부는 대기 시간 중에도 최대 {0}일 전에 시작 시각을 미리 정할 수 있습니다. 접속한 사람이 없어도 사냥이 저절로 시작됩니다. 원하면 {1}시간마다 같은 시각에 반복됩니다.",
+ "Der Anführer kann das Dodonest wieder abbauen, nur nicht während einer Dodo-Jagd. Ihr bekommt die halben Baukosten zurück. Die Stufe des Nests geht verloren, Pause und Dodo-Stufe bleiben.": "리더는 도도 사냥 중이 아닐 때 도도 둥지를 다시 철거할 수 있습니다. 건설 비용의 절반을 돌려받습니다. 둥지 단계는 사라지고 대기 시간과 도도 단계는 유지됩니다."
 }

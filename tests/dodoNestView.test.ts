@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dodoNestActionHtml } from '../src/game/dodoNestView.ts';
-import { DODO_CONFIG } from '../src/shared/dodoEvent.ts';
+import { dodoNestActionHtml, nestClock, nestCountdown } from '../src/game/dodoNestView.ts';
+import { DODO_CONFIG, startDodo } from '../src/shared/dodoEvent.ts';
 
 const T0 = 1_800_000_000_000;
 const clock = (ms: number) => `${Math.ceil(ms / 1000)}s`;
@@ -27,4 +27,19 @@ test('Laufende Jagd und Wartezeit zeigen die Restzeit statt des Knopfs', () => {
 
 test('Nach der Wartezeit ist der Knopf wieder da', () => {
   assert.match(dodoNestActionHtml({ nest, dodo: hunt }, 5, hunt.endsAt + DODO_CONFIG.cooldownMs, clock), /data-dodo-start="1"/);
+});
+
+test('Uhr am Nest: Jagd vor Termin vor Wartezeit, sonst nichts', () => {
+  const T = 1_800_000_000_000;
+  const nest = { level: 1 };
+  const dodo = startDodo({ nest }, T);
+  const dodoPlan = { startAt: dodo.endsAt + 50 * 3_600_000, repeat: false };
+  assert.equal(nestCountdown({ nest }, T), null);
+  assert.equal(nestCountdown({ nest: null, dodoPlan }, T), null);
+  assert.equal(nestCountdown({ nest, dodo, dodoPlan }, T)?.label, 'Läuft noch');
+  assert.deepEqual(nestCountdown({ nest, dodo, dodoPlan }, dodo.endsAt), { label: 'Startet in', ms: 50 * 3_600_000 });
+  assert.equal(nestCountdown({ nest, dodo }, dodo.endsAt)?.label, 'Wartezeit noch');
+  assert.equal(nestClock(116_800_000), '1d 08:26:40');
+  assert.equal(nestClock(86_400_000), '1d 00:00:00');
+  assert.equal(nestClock(65_000), '01:05');
 });

@@ -3,7 +3,8 @@ import type { RallyTroopSnapshot } from '../../game/gameRuntime';
 import type { AllianceDTO, AllianceRank } from '../../shared/apiTypes';
 import { ALLIANCE_RESOURCE_LABELS, canBuildAllianceStructure } from '../../shared/allianceConfig';
 import { dodoNextTier, dodoPersonalReward, dodoPhase, dodoRanking, dodoTarget } from '../../shared/dodoEvent';
-import { formatRallyCountdown, type RallyDTO, type RallyTroopsDTO } from '../../shared/rallyEngine';
+import { type RallyDTO, type RallyTroopsDTO } from '../../shared/rallyEngine';
+import { OPEN_DODO_NEST_EVENT, nestClock, nestCountdown } from '../../game/dodoNestView';
 import { gameNow } from '../../game/gameClock';
 import { tm } from '../../shared/mailI18n';
 import { dodoSupply } from '../../shared/companionRules';
@@ -54,7 +55,8 @@ export const DodoEventCard: React.FC<DodoEventCardProps> = ({
   if (!nest) return null; // ohne Nest gibt es kein Event, die Nest-Karte erklärt den Bau
 
   const state = alliance.dodo ?? null;
-  const { phase, remainingMs } = dodoPhase(alliance, nowMs);
+  const { phase } = dodoPhase(alliance, nowMs);
+  const count = nestCountdown(alliance, nowMs);
   const names = new Map(alliance.members.map((m) => [m.uid, m.tribeName] as const));
   const ranking = dodoRanking(state);
   const myDamage = state?.damage[myUid] ?? 0;
@@ -64,12 +66,7 @@ export const DodoEventCard: React.FC<DodoEventCardProps> = ({
   const dodoRallies = rallies.filter((r) => r.target.type === 'dodo' && r.allianceId === alliance.allianceId && r.status !== 'resolved').length;
   const level = state?.level ?? 1;
   const canStart = canBuildAllianceStructure(myRank);
-  const phaseText =
-    phase === 'active'
-      ? `${tm('Läuft noch')} ${formatRallyCountdown(remainingMs)}`
-      : phase === 'cooldown'
-      ? `${tm('Wartezeit noch')} ${formatRallyCountdown(remainingMs)}`
-      : tm('Bereit');
+  const phaseText = count ? `${tm(count.label)} ${nestClock(count.ms)}` : tm('Bereit');
 
   return (
     <div className="ali-section alidash-struct-card" style={{ marginBottom: 12 }}>
@@ -86,6 +83,12 @@ export const DodoEventCard: React.FC<DodoEventCardProps> = ({
         {phase === 'ready' && (
           <button type="button" className="ali-btn-primary" disabled={!canStart || busy} onClick={() => void onStart()}>
             {canStart ? tm('Dodo-Jagd starten') : tm('Nur Anführer (R5) und Vize-Anführer (R4)')}
+          </button>
+        )}
+
+        {phase !== 'active' && canStart && (
+          <button type="button" className="ali-btn-subtle" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_DODO_NEST_EVENT, { detail: 'plan' }))}>
+            {tm('Startzeit planen')}
           </button>
         )}
 

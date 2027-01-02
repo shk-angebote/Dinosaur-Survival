@@ -21,6 +21,7 @@ import { VolcanoStatusWidget } from './components/VolcanoStatusWidget';
 import { RankingWidget } from './components/RankingWidget';
 import { StableModal } from './components/StableModal';
 import { WorldBossModal } from './components/WorldBossModal';
+import { DodoNestModal } from './components/DodoNestModal';
 import { WorldChatDrawer } from './components/WorldChatDrawer';
 import {
   WorldPlayerTargetModal,
@@ -204,6 +205,10 @@ export default function App() {
 
   const handleJumpToTile = useCallback((tileX: number, tileY: number) => {
     runtimeRef.current?.jumpToWorldTile(tileX, tileY);
+  }, []);
+
+  const handleOpenNestGarrison = useCallback(() => {
+    runtimeRef.current?.openNestGarrison();
   }, []);
 
   const handleFocusVolcano = useCallback(() => {
@@ -598,6 +603,12 @@ export default function App() {
       />
       <WorldBossModal started={started} />
       <StableModal started={started} />
+      <DodoNestModal
+        started={started}
+        bonfireLevel={bonfireLevel}
+        onStartRally={handleRequestStartRallyFromMap}
+        onOpenGarrison={handleOpenNestGarrison}
+      />
       <RankingWidget
         visible={
           started &&

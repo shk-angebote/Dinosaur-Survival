@@ -822,5 +822,7 @@
  "Runensteine zusammen": "Toplam rün taşı",
  "Mit {0} hebst du das Level eines Teils, höchstens bis {1}. Jedes Level macht das ganze Teil um {2} % stärker. Andere Teile brauchst du dafür nicht.": "{0} ile bir parçanın seviyesini en fazla {1} seviyesine çıkarırsın. Her seviye tüm parçayı %{2} güçlendirir. Bunun için başka parça gerekmez.",
  "Damit setzt du ein Teil auf +0 und Level 0 zurück und bekommst die Hälfte der Amethyste und Runensteine wieder. Geopferte Teile kommen nicht zurück.": "Bununla bir parçayı +0 ve seviye 0’a döndürür, ametistlerin ve rün taşlarının yarısını geri alırsın. Feda edilen parçalar geri gelmez.",
- "Vier mythische Teile auf +{0} und Level {1} bringen je Held noch einmal {2}.": "+{0} ve seviye {1} dört mitik parça, kahraman başına {2} daha ekler."
+ "Vier mythische Teile auf +{0} und Level {1} bringen je Held noch einmal {2}.": "+{0} ve seviye {1} dört mitik parça, kahraman başına {2} daha ekler.",
+ "Die Führung kann den Start auch vorher festlegen, schon während der Pause und höchstens {0} Tage im Voraus. Die Jagd beginnt dann von selbst, auch wenn niemand online ist. Auf Wunsch wiederholt sie sich alle {1} Stunden zur gleichen Uhrzeit.": "Yönetim başlangıcı önceden de belirleyebilir, mola sırasında bile ve en fazla {0} gün öncesinden. Av, kimse çevrimiçi olmasa da kendiliğinden başlar. İstenirse her {1} saatte bir aynı saatte tekrarlanır.",
+ "Der Anführer kann das Dodonest wieder abbauen, nur nicht während einer Dodo-Jagd. Ihr bekommt die halben Baukosten zurück. Die Stufe des Nests geht verloren, Pause und Dodo-Stufe bleiben.": "Lider dodo yuvasını yeniden sökebilir, yalnızca dodo avı sırasında olmaz. İnşaat maliyetinin yarısını geri alırsınız. Yuvanın seviyesi kaybolur, mola ve dodo seviyesi kalır."
 }

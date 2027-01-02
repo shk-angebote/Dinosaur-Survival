@@ -1300,6 +1300,13 @@ export interface DodoStateDTO {
   settled?: boolean;
 }
 
+/** Vorgemerkte Startzeit der Dodo-Jagd. Siehe src/shared/dodoPlan.ts. */
+export interface DodoPlanDTO {
+  startAt: number;
+  /** Danach automatisch alle 48 Stunden wieder. */
+  repeat: boolean;
+}
+
 export interface AllianceTotemDTO {
   totemId: string;
   tileX: number;
@@ -1363,6 +1370,8 @@ export interface AllianceSummaryDTO {
   nest?: AllianceNestDTO | null;
   /** Dodo-Jagd (Event); fehlt, solange nie gestartet. */
   dodo?: DodoStateDTO | null;
+  /** Geplante Dodo-Jagd, nur für die eigene Allianz sichtbar. */
+  dodoPlan?: DodoPlanDTO | null;
   /** Laufende Baustelle (immer nur eine je Allianz). */
   construction?: ConstructionDTO | null;
   /** Soldaten, die nach einem Bau noch heimwandern (nur Server). */

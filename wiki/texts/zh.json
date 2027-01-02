@@ -822,5 +822,7 @@
  "Runensteine zusammen": "符石总计",
  "Mit {0} hebst du das Level eines Teils, höchstens bis {1}. Jedes Level macht das ganze Teil um {2} % stärker. Andere Teile brauchst du dafür nicht.": "使用{0}提升装备的等级，最高{1}级。每一级使整件装备增强{2} %。不需要其他装备。",
  "Damit setzt du ein Teil auf +0 und Level 0 zurück und bekommst die Hälfte der Amethyste und Runensteine wieder. Geopferte Teile kommen nicht zurück.": "将装备恢复到+0和0级，并返还一半的紫水晶和符石。献祭的装备不会返还。",
- "Vier mythische Teile auf +{0} und Level {1} bringen je Held noch einmal {2}.": "四件+{0}、{1}级的神话装备使每名英雄再增加{2}。"
+ "Vier mythische Teile auf +{0} und Level {1} bringen je Held noch einmal {2}.": "四件+{0}、{1}级的神话装备使每名英雄再增加{2}。",
+ "Die Führung kann den Start auch vorher festlegen, schon während der Pause und höchstens {0} Tage im Voraus. Die Jagd beginnt dann von selbst, auch wenn niemand online ist. Auf Wunsch wiederholt sie sich alle {1} Stunden zur gleichen Uhrzeit.": "联盟领导层也可以提前设定开始时间，冷却期间也行，最多提前{0}天。到时狩猎会自动开始，即使没有人在线。也可以设为每{1}小时在同一时间重复。",
+ "Der Anführer kann das Dodonest wieder abbauen, nur nicht während einer Dodo-Jagd. Ihr bekommt die halben Baukosten zurück. Die Stufe des Nests geht verloren, Pause und Dodo-Stufe bleiben.": "首领可以拆除渡渡鸟巢，但渡渡鸟狩猎期间不行。你们会拿回一半建造费用。巢穴等级会丢失，冷却时间和渡渡鸟等级保留。"
 }

@@ -356,6 +356,8 @@ export interface MailRewardGrantPayload {
 }
 
 export interface GameRuntimeHandle {
+  /** Besatzung des eigenen Dodonests: Trupps ansehen und entsenden. */
+  openNestGarrison: () => void;
   jumpToWorldTile: (tileX: number, tileY: number) => void;
   focusVolcano: () => void;
   openVolcano: () => void;

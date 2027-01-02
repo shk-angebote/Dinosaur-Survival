@@ -39,6 +39,9 @@ test('Dodo-Jagd: bereit, läuft, Wartezeit, kein Nest', () => {
   assert.equal(cd.status, 'upcoming');
   assert.equal(cd.at, NOW + 30 * H);
   assert.deepEqual(buildCalendar({ ...base(), dodo: { phase: 'no_nest', remainingMs: 0 } }), []);
+  const planned = buildCalendar({ ...base(), dodo: { phase: 'cooldown', remainingMs: 30 * H, plannedAt: NOW + 31 * H } })[0];
+  assert.equal(planned.at, NOW + 31 * H);
+  assert.equal(planned.title, 'Dodo-Jagd startet');
 });
 
 test('Reihenfolge: laufend, dann bereit, dann nach Zeit', () => {

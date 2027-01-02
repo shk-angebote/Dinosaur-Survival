@@ -176,6 +176,7 @@ import { obsidianAuraPct, wornSkins } from './src/shared/skinRules.ts';
 import { serverMarchSec, volcanoSpeedPct } from './src/server/marchTime.ts';
 import { rallyMarches } from './src/shared/rallyJoin.ts';
 import { INITIAL_SETTLEMENT_TILE_X, INITIAL_SETTLEMENT_TILE_Y } from './src/shared/apiTypes.ts';
+import { checkDodoPlan, checkNestDismantle, dodoPlanAction, nestDismantleRefund, planAfterStart } from './src/shared/dodoPlan.ts';
 import { canSettleDodo, settleDodo, canStartDodo, dodoActive, dodoJoinCheck, dodoTarget, injuriesOnly, recordDodoDamage, registerDodoRally, startDodo } from './src/shared/dodoEvent.ts';
 import { SPEEDUP_KINDS } from './src/shared/speedupPlan.ts';
 import { getMaxMarchQueuesForBonfire } from './src/shared/gameEngine.ts';
@@ -4613,6 +4614,42 @@ async function startServer() {
     res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
   });
 
+  /** Ereignis rund ums Dodonest speichern, in Chronik und Chat schreiben und an alle Mitglieder schicken. */
+  function noteDodo(alliance: AllianceDTO, actor: { uid: string; name: string }, title: string, detail: string, nowMs: number): AllianceDTO {
+    const saved = worldStore.upsertAlliance(alliance);
+    const updated =
+      worldStore.appendAllianceActivity(saved.allianceId, { category: 'territory', actorUid: actor.uid, actorName: actor.name, title, detail, createdAt: nowMs }) || saved;
+    appendAllianceSystemNotice(updated.allianceId, `🦤 ${detail}`, nowMs);
+    publishAllianceUpdate(updated);
+    return updated;
+  }
+  const DODO_SYSTEM = { uid: 'system_alliance', name: 'Allianz-Chronik' };
+  const utcLabel = (ms: number) => {
+    const iso = new Date(ms).toISOString();
+    return `${iso.slice(8, 10)}.${iso.slice(5, 7)}. ${iso.slice(11, 16)}`;
+  };
+
+  /** Jagd eröffnen, von Hand oder nach Termin. Ein Termin mit Wiederholung rückt auf den nächsten freien Platz. */
+  function beginDodoHunt(alliance: AllianceDTO, actor: { uid: string; name: string } | null, nowMs: number): AllianceDTO {
+    alliance.dodo = startDodo({ nest: alliance.nest!, dodo: alliance.dodo }, nowMs);
+    alliance.dodoPlan = planAfterStart(alliance.dodoPlan, alliance, nowMs);
+    const level = alliance.dodo.level;
+    const detail = actor ? `${actor.name} hat die Dodo-Jagd gestartet (Dodo-Stufe ${level}).` : `Die geplante Dodo-Jagd hat begonnen (Dodo-Stufe ${level}).`;
+    return noteDodo(alliance, actor ?? DODO_SYSTEM, 'Dodo-Jagd gestartet', detail, nowMs);
+  }
+
+  /** Geplante Jagden starten, sobald ihr Termin erreicht ist. Läuft auch, wenn niemand online ist. */
+  function runDodoPlans(nowMs: number) {
+    for (const alliance of [...worldStore.alliances.values()]) {
+      const action = dodoPlanAction(alliance, nowMs);
+      if (action === 'start') beginDodoHunt(alliance, null, nowMs);
+      else if (action === 'skip') {
+        alliance.dodoPlan = alliance.nest ? planAfterStart(alliance.dodoPlan, alliance, nowMs) : null;
+        noteDodo(alliance, DODO_SYSTEM, 'Dodo-Jagd ausgefallen', 'Die geplante Dodo-Jagd ist ausgefallen.', nowMs);
+      }
+    }
+  }
+
   // Dodo-Jagd starten (R4/R5): 30 Minuten Fenster, danach Wartezeit. Regeln in src/shared/dodoEvent.ts
   app.post('/api/v1/alliances/dodo/start', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);
@@ -4632,19 +4669,76 @@ async function startServer() {
       res.status(check.code === 'no_rank' ? 403 : 409).json({ ok: false, code: check.code, error: check.error, serverTimeMs: nowMs });
       return;
     }
-    alliance.dodo = startDodo({ nest: alliance.nest!, dodo: alliance.dodo }, nowMs);
-    const detail = `${actor.tribeName} hat die Dodo-Jagd gestartet (Dodo-Stufe ${alliance.dodo.level}).`;
-    const updated =
-      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
-        category: 'territory',
-        actorUid: actor.uid,
-        actorName: actor.tribeName,
-        title: 'Dodo-Jagd gestartet',
-        detail,
-        createdAt: nowMs,
-      }) || worldStore.upsertAlliance(alliance);
-    appendAllianceSystemNotice(updated.allianceId, `🦤 ${detail}`, nowMs);
-    publishAllianceUpdate(updated);
+    const updated = beginDodoHunt(alliance, { uid: actor.uid, name: actor.tribeName }, nowMs);
+    res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
+  });
+
+  // Startzeit der Dodo-Jagd vormerken (R4/R5), startAt null löscht den Termin. Regeln in src/shared/dodoPlan.ts
+  app.post('/api/v1/alliances/dodo/plan', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    const actor = alliance?.members.find((m) => m.uid === identity.uid);
+    if (!alliance || !actor) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const nowMs = Date.now();
+    const body = (req.body || {}) as { startAt?: unknown; repeat?: unknown };
+    if (body.startAt === null) {
+      if (!canBuildAllianceStructure(actor.rank)) {
+        res.status(403).json({ ok: false, code: 'no_rank', error: 'Nur Anführer (R5) und Vize-Anführer (R4) können die Dodo-Jagd planen.', serverTimeMs: nowMs });
+        return;
+      }
+      const had = Boolean(alliance.dodoPlan);
+      alliance.dodoPlan = null;
+      const cleared = had ? noteDodo(alliance, { uid: actor.uid, name: actor.tribeName }, 'Dodo-Jagd abgesagt', `${actor.tribeName} hat die geplante Dodo-Jagd abgesagt.`, nowMs) : alliance;
+      res.json({ ok: true, alliance: cleared, serverTimeMs: nowMs });
+      return;
+    }
+    const check = checkDodoPlan(alliance, actor.rank, body.startAt, nowMs);
+    if (!check.ok) {
+      res.status(check.code === 'no_rank' ? 403 : check.code === 'bad_time' ? 400 : 409).json({ ok: false, code: check.code, error: check.error, serverTimeMs: nowMs });
+      return;
+    }
+    const startAt = body.startAt as number;
+    alliance.dodoPlan = { startAt, repeat: body.repeat === true };
+    const updated = noteDodo(alliance, { uid: actor.uid, name: actor.tribeName }, 'Dodo-Jagd geplant', `${actor.tribeName} hat die Dodo-Jagd geplant: ${utcLabel(startAt)} (UTC)`, nowMs);
+    res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
+  });
+
+  // Dodonest abbauen (nur R5): halbe Baukosten zurück. Wartezeit und Dodo-Stufe bleiben, damit sich nichts umgehen lässt.
+  app.post('/api/v1/alliances/nest/dismantle', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    const actor = alliance?.members.find((m) => m.uid === identity.uid);
+    if (!alliance || !actor) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const nowMs = Date.now();
+    const check = checkNestDismantle(alliance, actor.rank, nowMs);
+    if (!check.ok) {
+      res.status(check.code === 'no_rank' ? 403 : 409).json({ ok: false, code: check.code, error: check.error, serverTimeMs: nowMs });
+      return;
+    }
+    const cap = computeAllianceStatsWithLevel(alliance.skills, alliance.ep).warehouseCapacity;
+    const refund = nestDismantleRefund();
+    // Ein schon übervolles Lager verliert durch die Erstattung nichts
+    for (const k of ['meat', 'wood', 'stone', 'fur'] as const) {
+      const have = alliance.warehouse[k] || 0;
+      alliance.warehouse[k] = Math.max(have, Math.min(cap, have + refund[k]));
+    }
+    for (const o of removeDestroyedStructure(alliance, 'nest')) releaseGarrison(alliance, o as NonNullable<typeof alliance.nest>, nowMs);
+    alliance.dodoPlan = null;
+    const updated = noteDodo(alliance, { uid: actor.uid, name: actor.tribeName }, 'Dodonest abgebaut', `${actor.tribeName} hat das Dodonest abgebaut (50 % der Baukosten ins Allianz-Lager erstattet).`, nowMs);
     res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
   });
 
@@ -5720,7 +5814,10 @@ async function startServer() {
       publishAllianceUpdate(updated);
     }
   }
-  setInterval(() => settleDodoEvents(Date.now()), 5000).unref?.();
+  setInterval(() => {
+    settleDodoEvents(Date.now());
+    runDodoPlans(Date.now());
+  }, 5000).unref?.();
 
   const checkRallySquad = (uid: string, troops: unknown, target: RallyTargetDTO, heroIds?: unknown) => {
     if (!ECONOMY_AUTHORITY) return null;

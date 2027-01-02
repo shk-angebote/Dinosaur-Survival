@@ -31,7 +31,7 @@ export interface CalendarInput {
   /** Kampf um die Dino-Höhlen: Zeiten vom Server. Fehlt, wenn die Höhlen abgeschaltet sind. */
   caves?: Pick<CavesDTO, 'fight' | 'nextStartsAt'> | null;
   /** Dodo-Jagd der eigenen Allianz: Phase und Restzeit. null = keine Allianz. */
-  dodo: { phase: 'no_nest' | 'ready' | 'active' | 'cooldown'; remainingMs: number } | null;
+  dodo: { phase: 'no_nest' | 'ready' | 'active' | 'cooldown'; remainingMs: number; plannedAt?: number | null } | null;
 }
 
 export interface CalendarEntry {
@@ -97,6 +97,7 @@ export function buildCalendar(input: CalendarInput): CalendarEntry[] {
   const d = input.dodo;
   if (d && d.phase !== 'no_nest') {
     if (d.phase === 'active') out.push({ id: 'dodo', kind: 'dodo', title: 'Dodo-Jagd läuft', status: 'live', at: nowMs + d.remainingMs });
+    else if (d.plannedAt && d.plannedAt > nowMs) out.push({ id: 'dodo', kind: 'dodo', title: 'Dodo-Jagd startet', status: 'upcoming', at: d.plannedAt });
     else if (d.phase === 'cooldown') out.push({ id: 'dodo', kind: 'dodo', title: 'Dodo-Jagd wieder möglich', status: 'upcoming', at: nowMs + d.remainingMs });
     else out.push({ id: 'dodo', kind: 'dodo', title: 'Dodo-Jagd kann gestartet werden', status: 'ready', at: null });
   }
@@ -162,7 +163,8 @@ export function eventsBetween(input: CalendarInput, fromMs: number, toMs: number
   if (input.nextWeekAt != null) repeat(input.nextWeekAt, WEEK_MS, 'week', 'Neue Wochenziele');
   if (input.nextBossUnlockAt != null) add(input.nextBossUnlockAt, 'boss', 'Neue Boss-Dinos erscheinen');
   const d = input.dodo;
-  if (d?.phase === 'cooldown') add(nowMs + d.remainingMs, 'dodo', 'Dodo-Jagd wieder möglich');
+  if (d?.plannedAt && d.phase !== 'no_nest') add(d.plannedAt, 'dodo', 'Dodo-Jagd startet');
+  else if (d?.phase === 'cooldown') add(nowMs + d.remainingMs, 'dodo', 'Dodo-Jagd wieder möglich');
 
   return out.sort((a, b) => a.at - b.at);
 }

@@ -93,6 +93,7 @@ import { getChunkKey, getStaticWorldTileState, TILE_FREE } from '../shared/gameE
 import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs.ts';
 import { DODO_NEST_MAX_LEVEL } from '../shared/dodoNest.ts';
 import { cleanDodoState } from '../shared/dodoEvent.ts';
+import { cleanDodoPlan } from '../shared/dodoPlan.ts';
 import { createEmptyEconomyState } from './economy.ts';
 import { sanitizeLedger } from './economyAuthority.ts';
 
@@ -1438,6 +1439,7 @@ export class PersistentWorldStore {
       hq2,
       nest,
       dodo: cleanDodoState(alliance.dodo),
+      dodoPlan: cleanDodoPlan(alliance.dodoPlan),
       totems,
       maxTotems: stats.maxTotems,
       hqMinMembers: hqMinMembers(),
