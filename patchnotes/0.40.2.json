@@ -1,0 +1,10 @@
+{
+  "version": "0.40.2",
+  "kind": "hotfix",
+  "date": "2027-01-02",
+  "title": "Baumärsche sichtbar",
+  "points": [
+    "Trupps zu Allianz-Bauwerken haben auf der Weltkarte jetzt Linie und Restzeit wie alle anderen Märsche, auf dem Hin- und auf dem Heimweg. Das gilt für Baustellen und Besatzungen.",
+    "In der Marschschlange links stehen sie jetzt auch, samt Trupps, die gerade mitbauen oder ein Bauwerk besetzen."
+  ]
+}

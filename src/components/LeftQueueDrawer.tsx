@@ -206,7 +206,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
     queues?.activeResearch && queues.activeResearch.endsAt > nowMs
       ? queues.activeResearch
       : null;
-  const marches = (queues?.marches || []).filter((m) => m.phaseEndsAt > nowMs - 2000);
+  const marches = (queues?.marches || []).filter((m) => m.standing || m.phaseEndsAt > nowMs - 2000);
   const maxMarches = Math.max(1, queues?.maxMarches || 1);
   const nextMarchUnlock = queues?.nextMarchQueueUnlockLevel ?? null;
   const dailyTasks = queues?.dailyTasks || [];
@@ -916,10 +916,12 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                         <div className="min-w-0 flex-1 text-center">
                           <div className="text-[11.5px] font-extrabold text-stone-100">
                             {march
-                              ? `${slotLabel} · ${march.targetName}`
+                              ? `${slotLabel} · ${tm(march.targetName)}`
                               : slotLabel}
                           </div>
-                          {march ? (
+                          {march?.standing ? (
+                            <div className="text-[11px] font-semibold text-amber-300/90">{tm(march.standing)}</div>
+                          ) : march ? (
                             <div className="relative mt-1 h-4 w-full overflow-hidden rounded-full border border-amber-500/45 bg-stone-950/90">
                               <div
                                 className="h-full bg-gradient-to-r from-amber-600 via-orange-500 to-amber-400 transition-all duration-500"

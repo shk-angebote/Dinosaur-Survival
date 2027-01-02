@@ -178,6 +178,7 @@ import {
   normalizeSettlementSkinId,
 } from '../shared/settlementSkins';
 import { MARCH_LINE_COLORS, marchLineSide } from '../shared/marchLineColors';
+import { BUILD_PHASE_LABELS, buildMarches, buildRoutes } from './buildMarches';
 import {
   hasPurchasedPermanentSecondBuildQueue,
   OFFER_PACKAGES,
@@ -16617,6 +16618,20 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         let worldMarchAnimRaf = null;
+        /** Laufende Trupps aller Allianzen von und zu ihren Bauwerken (Daten vom Server, siehe buildMarches.ts). */
+        function getBuildRoutes(now) {
+          const ownUid = mpWorld.session ? mpWorld.session.uid : null;
+          const halfFoot = SETTLEMENT_FOOTPRINT_SIZE / 2;
+          return buildRoutes(mpWorld.alliances || [], now, (uid) => {
+            if (ownUid && uid === ownUid) {
+              const hp = getHomePos();
+              return { wx: hp.wx, wy: hp.wy };
+            }
+            const st = (mpWorld.settlements || []).find((x) => x.uid === uid);
+            return st ? { wx: Number(st.tileX) + halfFoot, wy: Number(st.tileY) + halfFoot } : null;
+          });
+        }
+
         function ensureWorldMarchAnimLoop() {
           if (worldMarchAnimRaf) return;
           let lastDraw = 0;
@@ -16629,7 +16644,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const hasMovingOwn = (state.worldMarches || []).some((m) => isMarchActivelyTraveling(m, now));
             const hasMovingOther = (mpWorld.marches || []).some(
               (om) => om.status === 'active' && now < (om.endsAt || 0)
-            );
+            ) || getBuildRoutes(now).length > 0;
             if (ts - lastDraw >= 80 || (!hasMovingOwn && !hasMovingOther)) {
               lastDraw = ts;
               const { vw, vh } = getWorldViewportSize();
@@ -16774,6 +16789,21 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (curPt.visible) {
               svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, sideColor, remSec);
             }
+          }
+          // Trupps zu und von Allianz-Bauwerken: gleiche Linie und Uhr wie bei allen anderen Märschen
+          for (const { march, from, to } of getBuildRoutes(now)) {
+            anyMoving = true;
+            const mine = Boolean(ownUid && march.uid === ownUid);
+            const p = Math.min(1, Math.max(0, (now - march.startedAt) / Math.max(1000, march.endsAt - march.startedAt)));
+            const seg = worldSegmentToScreen(from.wx, from.wy, to.wx, to.wy, vw, vh);
+            const curPt = worldToScreen(from.wx + (to.wx - from.wx) * p, from.wy + (to.wy - from.wy) * p, vw, vh);
+            const col = MARCH_LINE_COLORS[marchLineSide(march, ownUid, myAlliance)];
+            if (seg.visible) {
+              svgHtml += mine
+                ? ownLineSvg(seg, march.phase === 'back' ? 'back' : 'out')
+                : `<line class="wm-march-line other-player" style="stroke:${col}" x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
+            }
+            if (curPt.visible) svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, col, (march.endsAt - now) / 1000);
           }
           patchSvg(svgEl, svgHtml);
           if (anyMoving && activeTab === 'worldmap') {
@@ -17924,50 +17954,19 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
 
           // Trupps der Allianzen zu ihren Bauwerken: Hinmarsch (Baustelle und fertige Gebäude) und Heimweg, für alle Mitglieder
-          {
-            const halfFoot = SETTLEMENT_FOOTPRINT_SIZE / 2;
-            const villageOf = (uid) => {
-              if (ownUid && uid === ownUid) {
-                const hp = getHomePos();
-                return { wx: hp.wx, wy: hp.wy };
-              }
-              const st = (mpWorld.settlements || []).find((x) => x.uid === uid);
-              return st ? { wx: Number(st.tileX) + halfFoot, wy: Number(st.tileY) + halfFoot } : null;
-            };
-            const pushSquad = (id, uid, from, to, startedAt, endsAt) => {
-              if (!from || !to || !(endsAt > now)) return;
-              const mine = Boolean(ownUid && uid === ownUid);
-              marches3D.push({
-                id,
-                fromWx: from.wx,
-                fromWy: from.wy,
-                toWx: to.wx,
-                toWy: to.wy,
-                startedAt: Math.min(startedAt, now),
-                endsAt,
-                color: mine && activeMarchSkinId !== DEFAULT_MARCH_SKIN_ID ? activeMarchSkin.accentHex : mine ? '#fbbf24' : '#38bdf8',
-                marchSkinId: mine ? activeMarchSkinId : rulerMarchUids.has(uid) ? 'ruler_march' : DEFAULT_MARCH_SKIN_ID
-              });
-            };
-            const spot = (o) => ({ wx: Number(o.tileX) + 0.5, wy: Number(o.tileY) + 0.5 });
-            for (const ali of mpWorld.alliances || []) {
-              const places = [];
-              if (ali.construction) places.push([ali.construction.id, ali.construction, ali.construction.builders]);
-              if (ali.hq) places.push(['hq', ali.hq, ali.hq.garrison]);
-              if (ali.hq2) places.push(['hq2', ali.hq2, ali.hq2.garrison]);
-              if (ali.nest) places.push(['nest', ali.nest, ali.nest.garrison]);
-              for (const t of ali.totems || []) places.push([t.totemId, t, t.garrison]);
-              for (const [pid, place, squads] of places) {
-                for (const sq of squads || []) {
-                  if (!(sq.arriveAt > now)) continue;
-                  pushSquad('con:' + ali.allianceId + ':' + pid + ':' + sq.uid, sq.uid, villageOf(sq.uid), spot(place), sq.sentAt != null ? sq.sentAt : sq.arriveAt - 30000, sq.arriveAt);
-                }
-              }
-              for (const r of ali.constructionReturns || []) {
-                if (r.tileX == null || r.tileY == null || !(r.freeAt > now)) continue;
-                pushSquad('conback:' + ali.allianceId + ':' + r.uid + ':' + r.freeAt, r.uid, spot(r), villageOf(r.uid), r.sentAt != null ? r.sentAt : r.freeAt - 30000, r.freeAt);
-              }
-            }
+          for (const { march, from, to } of getBuildRoutes(now)) {
+            const mine = Boolean(ownUid && march.uid === ownUid);
+            marches3D.push({
+              id: march.id,
+              fromWx: from.wx,
+              fromWy: from.wy,
+              toWx: to.wx,
+              toWy: to.wy,
+              startedAt: Math.min(march.startedAt, now),
+              endsAt: march.endsAt,
+              color: mine && activeMarchSkinId !== DEFAULT_MARCH_SKIN_ID ? activeMarchSkin.accentHex : mine ? '#fbbf24' : '#38bdf8',
+              marchSkinId: mine ? activeMarchSkinId : rulerMarchUids.has(march.uid) ? 'ruler_march' : DEFAULT_MARCH_SKIN_ID
+            });
           }
 
           const volcanoState = getVolcanoState();
@@ -18558,6 +18557,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (!targetCoords) continue;
             const col = march.phase === 'marching_back' ? '#4ade80' : isVolcano ? '#f97316' : isHunt ? '#f87171' : '#fbbf24';
             miniHtml += `<line x1="${(home.wx * mScale).toFixed(1)}" y1="${(home.wy * mScale).toFixed(1)}" x2="${(targetCoords.wx * mScale).toFixed(1)}" y2="${(targetCoords.wy * mScale).toFixed(1)}" stroke="${col}" stroke-width="1.2" opacity="0.88" />`;
+          }
+          for (const { march, from, to } of getBuildRoutes(now)) {
+            if (!ownUid || march.uid !== ownUid) continue;
+            miniHtml += `<line x1="${(from.wx * mScale).toFixed(1)}" y1="${(from.wy * mScale).toFixed(1)}" x2="${(to.wx * mScale).toFixed(1)}" y2="${(to.wy * mScale).toFixed(1)}" stroke="${march.phase === 'back' ? '#4ade80' : '#fbbf24'}" stroke-width="1.2" opacity="0.88" />`;
           }
           for (const def of WORLD_NODES) {
             const info = getWorldNodeInfo(def.id);
@@ -19294,49 +19297,27 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             </div>`;
         }
 
-        /** Eigene Trupps an Allianz-Bauwerken für die Marschleiste: unterwegs, arbeitend, als Besatzung oder auf dem Heimweg. */
+        /** Eigene Trupps an Allianz-Bauwerken: unterwegs, arbeitend, als Besatzung oder auf dem Heimweg. */
         function getConstructionMarchCards(now) {
           const myUid = mpWorld.session ? mpWorld.session.uid : null;
           const my = getMyAllianceLive();
-          if (!my || !myUid) return [];
-          const out = [];
-          const labelOf = (kind) => (kind === 'hq' ? 'Hauptstützpunkt' : kind === 'hq2' ? 'Zweites Hauptquartier' : kind === 'nest' ? 'Dodonest' : 'Totempfahl');
-          const pos = (o) => ({ x: ((Number(o.tileX) + 0.5) / WORLD_GRID_COLS) * 100, y: ((Number(o.tileY) + 0.5) / WORLD_GRID_ROWS) * 100 });
-          const con = my.construction;
-          const sq = con ? (con.builders || []).find((b) => b.uid === myUid) : null;
-          if (con && sq) {
-            out.push({ target: 'site', label: labelOf(con.kind) + ' (Baustelle)', phase: sq.arriveAt > now ? 'out' : 'work', until: sq.arriveAt, sq, at: pos(con) });
-          }
-          const owners = [];
-          if (my.hq) owners.push(['hq', my.hq, 'hq']);
-          if (my.hq2) owners.push(['hq2', my.hq2, 'hq2']);
-          if (my.nest) owners.push(['nest', my.nest, 'nest']);
-          (my.totems || []).forEach((t) => owners.push([t.totemId, t, 'totem']));
-          for (const [target, o, kind] of owners) {
-            const g = (o.garrison || []).find((q) => q.uid === myUid);
-            if (g) out.push({ target, label: labelOf(kind), phase: g.arriveAt > now ? 'out' : 'garrison', until: g.arriveAt, sq: g, at: pos(o) });
-          }
-          for (const r of my.constructionReturns || []) {
-            if (r.uid === myUid && r.freeAt > now) out.push({ target: null, label: 'Allianz-Bauwerk', phase: 'back', until: r.freeAt, sq: r, at: null });
-          }
-          return out;
+          return my && myUid ? buildMarches(my, now).filter((m) => m.uid === myUid) : [];
         }
 
         function renderConstructionMarchCard(c, now) {
-          const soldiers = soldierCount(c.sq.troops);
-          const hCnt = (c.sq.heroIds || []).length;
-          const phaseText =
-            c.phase === 'out' ? 'Hinmarsch' : c.phase === 'work' ? 'Baut mit' : c.phase === 'garrison' ? 'Besatzung' : 'Rückmarsch';
-          const clock = c.phase === 'work' || c.phase === 'garrison' ? '' : `<span class="mono">${fmtClock(Math.max(0, (c.until - now) / 1000))}</span>`;
-          const focus = c.at ? `data-wm-focus-coords="${c.at.x.toFixed(2)}|${c.at.y.toFixed(2)}"` : '';
+          const soldiers = soldierCount(c.squad.troops);
+          const hCnt = (c.squad.heroIds || []).length;
+          const label = c.target === 'site' ? c.label + ' (Baustelle)' : c.label;
+          const clock = c.phase === 'work' || c.phase === 'garrison' ? '' : `<span class="mono">${fmtClock(Math.max(0, (c.endsAt - now) / 1000))}</span>`;
+          const focus = c.tileX != null ? `data-wm-focus-coords="${(((c.tileX + 0.5) / WORLD_GRID_COLS) * 100).toFixed(2)}|${(((c.tileY + 0.5) / WORLD_GRID_ROWS) * 100).toFixed(2)}"` : '';
           return `
             <div class="wm-march-card" ${focus}>
               <div class="wm-march-meta">
                 <div class="wm-march-title">
-                  <span>🏗️ ${escapeHtmlMp(c.label)}</span>
+                  <span>🏗️ ${escapeHtmlMp(label)}</span>
                   ${clock}
                 </div>
-                <div class="wm-march-phase">${phaseText} (${hCnt} Helden · ${fmtInt(soldiers)} Soldaten)</div>
+                <div class="wm-march-phase">${BUILD_PHASE_LABELS[c.phase]} (${hCnt} Helden · ${fmtInt(soldiers)} Soldaten)</div>
               </div>
               ${c.target ? `<button class="wm-recall-btn" data-con-recall="${escapeHtmlMp(c.target)}">Zurück</button>` : `<span class="mono" style="font-size:11px; color:var(--state-ok); font-weight:700;">Heimweg</span>`}
             </div>`;
@@ -27875,6 +27856,21 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         tileY
       };
     });
+    // Trupps an Allianz-Bauwerken belegen auf dem Server auch einen Marschplatz
+    for (const m of getConstructionMarchCards(now)) {
+      const standing = m.phase === 'work' || m.phase === 'garrison';
+      marches.push({
+        id: m.id,
+        kind: "construction",
+        targetName: m.label,
+        phase: m.phase === 'back' ? 'marching_back' : standing ? 'stationed' : 'marching_out',
+        startedAt: m.startedAt,
+        phaseEndsAt: m.endsAt,
+        standing: standing ? BUILD_PHASE_LABELS[m.phase] : undefined,
+        tileX: m.tileX ?? undefined,
+        tileY: m.tileY ?? undefined
+      });
+    }
 
     const dailyLoginReady = typeof canClaimDailyLogin === "function" ? canClaimDailyLogin() : false;
     const dailyLoginDay = typeof getDailyLoginActiveDay === "function" ? getDailyLoginActiveDay() : 1;

@@ -152,6 +152,8 @@ export interface LeftDrawerMarchSlotSnapshot {
   phase: string;
   startedAt: number;
   phaseEndsAt: number;
+  /** Trupp steht an einem Allianz-Bauwerk: Text statt Uhr ("Baut mit", "Besatzung"). */
+  standing?: string;
   tileX?: number;
   tileY?: number;
 }
