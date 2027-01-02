@@ -208,6 +208,8 @@ import { caveEventTexts } from './src/server/caveReports.ts';
 import { caveAccess, openCaves } from './src/server/economyCaves.ts';
 import { PVP_MIN_BONFIRE } from './src/shared/pvpRules.ts';
 import { dropShieldForAttack, effectiveShieldUntil } from './src/shared/shieldRules.ts';
+import { assetCacheControl } from './src/shared/assetVersions.ts';
+import { readAssetVersions } from './src/server/assetHashes.ts';
 import { WORLD_BOSS } from './src/shared/worldBossRules.ts';
 import { recordPvpBattle, scoresOfSeason } from './src/shared/pvpRanking.ts';
 import { startWorldBossAttack, tickWorldBoss, worldBossReservation, worldBossSwitch, worldBossView, type WorldBossAttack, type WorldBossContext } from './src/server/worldBoss.ts';
@@ -6277,7 +6279,16 @@ export class ErrorOverlay extends HTMLElement {}
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     // Die Startseite bekommt Welt-Kennung und Pfad eingetragen (Mehrere Welten), deshalb nicht von static ausliefern
-    app.use(express.static(distDir, { index: false }));
+    const assetVersions = readAssetVersions(distDir);
+    app.use(
+      express.static(distDir, {
+        index: false,
+        setHeaders: (res, file) => {
+          const cache = assetCacheControl(path.relative(distDir, file).replaceAll('\\', '/'), (res as express.Response).req.query.v, assetVersions);
+          if (cache) res.setHeader('Cache-Control', cache);
+        },
+      })
+    );
     const indexHtml = injectWorldIntoHtml(fs.readFileSync(path.join(distDir, 'index.html'), 'utf8'), WORLD);
     app.get('*', (_req, res) => {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');

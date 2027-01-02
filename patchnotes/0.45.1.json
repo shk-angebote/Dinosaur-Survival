@@ -1,0 +1,9 @@
+{
+  "version": "0.45.1",
+  "kind": "hotfix",
+  "date": "2027-01-02",
+  "title": "Schneller starten",
+  "points": [
+    "Dein Gerät behält die 3D-Modelle jetzt und lädt sie nur neu herunter, wenn sie sich wirklich geändert haben. Das spart Datenvolumen und Wartezeit beim Öffnen, auch nach Updates."
+  ]
+}

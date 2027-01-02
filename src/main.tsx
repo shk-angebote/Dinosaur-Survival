@@ -3,6 +3,7 @@ import { redirectToLastWorld } from './services/lastWorld';
 import { startClientDiag } from './services/clientDiag';
 import { createRoot } from 'react-dom/client';
 import './index.css';
+import './services/assetCache'; // vor allem, was 3D-Modelle lädt
 import './multiplayerBridge';
 import './village3d';
 import './worldmap3d';

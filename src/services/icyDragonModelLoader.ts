@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { assetUrl } from './assetCache';
 import { cloneRigged, releaseRig } from './sharedSkeleton';
 
-/** Die Nummer hinten hochzählen, wenn sich die Datei ändert: Handys behalten sonst die alte Fassung. */
+/** Die Nummer hinten ersetzt der Build durch den Fingerabdruck der Datei (assetCache.ts), hochzählen ist nicht mehr nötig. */
 export const ICY_DRAGON_CANDIDATE_SOURCES: readonly { url: string; resourcePath: string }[] = [
   { url: './assets/models/textures/icy_dragon.glb?v=2', resourcePath: './assets/models/textures/' },
   { url: '/assets/models/textures/icy_dragon.glb?v=2', resourcePath: '/assets/models/textures/' },
@@ -351,7 +352,7 @@ function normalizeIcyDragonScene(
 
 async function fetchValidGlbBuffer(url: string): Promise<ArrayBuffer | null> {
   try {
-    const response = await fetch(url);
+    const response = await fetch(assetUrl(url));
     if (!response.ok) return null;
     const contentType = (response.headers.get('content-type') || '').toLowerCase();
     if (contentType.includes('text/html')) return null;

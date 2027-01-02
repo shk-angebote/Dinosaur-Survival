@@ -125,3 +125,11 @@ Anlass: Auch mit 0.38.3 startete ein iPhone auf der Weltkarte neu (13:05 Uhr). D
 - Dinos außerhalb des Bildschirms bewegen sich nicht mehr.
 - Absturzmeldungen nennen im Feld `note` jetzt auch das letzte Lebenszeichen (alle 3 Sekunden): Sekunden seit dem Start, offene Ansicht, Bilder je Sekunde, Zeichenaufrufe, Texturen, Formen und Zahl der Seitenelemente.
 - Nicht bewiesen: dass diese Last die Ursache der Neustarts war. Nicht geprüft: ein echtes iPhone.
+
+## Modelle auf dem Gerät behalten (0.45.1)
+
+- Der Build berechnet für jede Datei unter `public/assets` einen Fingerabdruck des Inhalts (`src/server/assetHashes.ts`, Liste in `dist/asset-versions.json`). Die 3D-Lader hängen ihn an die Adresse (`?v=…`, `src/services/assetCache.ts`), und der Server erlaubt dafür ein Jahr Behalten ohne Nachfrage (`assetCacheControl` in `src/shared/assetVersions.ts`).
+- Ändert sich ein Modell, ändert sich die Adresse, und das Gerät lädt nur dieses Modell neu. Von Hand ist nichts zu tun.
+- Gemessen mit Edge (02.01.2027, Testspiel, Start bis Dorf): erstes Öffnen 20,2 MB, davon 11,7 MB Modelle. Zweites Öffnen und Öffnen nach einem neuen Build: 0 MB Modelle.
+- Grenze: Räumt das Gerät seinen Speicher auf, lädt es erneut. Gegen vollen Grafikspeicher hilft das nicht.
+- Der eingebaute Testbrowser der Claude-App behält grundsätzlich nichts, dort lässt sich das nicht messen.
