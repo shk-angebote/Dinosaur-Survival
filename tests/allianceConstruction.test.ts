@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { placementKind } from '../src/shared/allianceConstruction.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -280,4 +282,17 @@ test('Reservierung: jedes Bauwerk mit Besatzung bindet seine Trupps, auch das Do
   for (const alli of [{ hq: { garrison } }, { hq2: { garrison } }, { nest: { garrison } }, { totems: [{ garrison }] }]) {
     assert.deepEqual(builderReservation([alli], 'a', NOW), { heroIds: ['rexar'], troops: T(50), marches: 1 }, Object.keys(alli)[0]);
   }
+});
+
+test('Platzieren: jede Bauwerksart bleibt, was sie ist (Dodonest wurde früher zum Hauptstützpunkt)', () => {
+  for (const kind of Object.keys(CONSTRUCTION_WORK)) assert.equal(placementKind(kind), kind);
+  assert.equal(placementKind('unbekannt'), null);
+  assert.equal(placementKind('toString'), null);
+  assert.equal(placementKind(undefined), null);
+});
+
+test('Platzieren: das Spiel reicht die Bauwerksart unverändert an die Karte weiter', () => {
+  const src = readFileSync(new URL('../src/game/gameRuntime.js', import.meta.url), 'utf8');
+  const calls = [...src.matchAll(/(?<!function )enterAlliancePlacementMode\(([^\n]*)\);/g)].map((m) => m[1]);
+  assert.deepEqual(calls, ['kind', 'kind']);
 });

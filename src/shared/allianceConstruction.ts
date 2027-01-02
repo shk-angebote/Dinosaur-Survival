@@ -15,6 +15,11 @@ export const CONSTRUCTION_WORK: Record<ConstructionKind, number> = {
   nest: 21_600_000,
 };
 
+/** Bauwerksart für die Platzierung auf der Karte; unbekannte Angaben ergeben null (nie stillschweigend ein Hauptstützpunkt). */
+export function placementKind(raw: unknown): ConstructionKind | null {
+  return typeof raw === 'string' && Object.hasOwn(CONSTRUCTION_WORK, raw) ? (raw as ConstructionKind) : null;
+}
+
 export interface ConstructionBuilder {
   uid: string;
   name: string;

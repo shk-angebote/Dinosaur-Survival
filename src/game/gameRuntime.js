@@ -42,7 +42,7 @@ import { averageUnitPower } from '../shared/rallyPower';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
 import { DODO_NEST_MAX_LEVEL, checkDodoNestPlacement } from '../shared/dodoNest.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
-import { CONSTRUCTION_WORK, advanceConstruction, buildersInside, builderReservation, constructionHp, garrisonInside, progressPct, remainingMs, soldierCount } from '../shared/allianceConstruction';
+import { CONSTRUCTION_WORK, advanceConstruction, buildersInside, builderReservation, constructionHp, garrisonInside, placementKind, progressPct, remainingMs, soldierCount } from '../shared/allianceConstruction';
 import { isAdjacentToAlliance, structureHpMax, structureHpNow } from '../shared/structureSiege';
 import { checkAllianceField, fogHalfSize, isPointOpen, isZoneOpen, zoneOfArea } from '../shared/worldZones';
 import { fetchWorldZones, fetchWorldPreviewData } from '../services/gameApiClient';
@@ -1732,7 +1732,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         const ALLIANCE_STRUCT_MIN_SPACING = 3;
         const allianceBuildGhost = {
           active: false,
-          kind: 'hq', // 'hq' | 'totem'
+          kind: 'hq', // 'hq' | 'hq2' | 'totem' | 'nest'
           cx: DEFAULT_HOME_TILE.x + 10,
           cy: DEFAULT_HOME_TILE.y,
           valid: false,
@@ -17337,7 +17337,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         function enterAlliancePlacementMode(kind) {
-          const mode = kind === 'nest' ? 'nest' : kind === 'totem' ? 'totem' : kind === 'hq2' ? 'hq2' : 'hq';
+          const mode = placementKind(kind);
+          if (!mode) return;
           const myAli = getMyAllianceLive();
           if (!myAli) {
             showToast('Tritt zuerst einer Allianz bei.', 'err');
@@ -25603,7 +25604,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               if (placeBtn) {
                 const [kind, sx, sy] = String(placeBtn.dataset.aliPlaceFromSheet || '').split('|');
                 closeSheet();
-                enterAlliancePlacementMode(kind === 'hq' ? 'hq' : kind === 'hq2' ? 'hq2' : kind === 'nest' ? 'nest' : 'totem');
+                enterAlliancePlacementMode(kind);
                 const nx = Number(sx);
                 const ny = Number(sy);
                 if (Number.isFinite(nx) && Number.isFinite(ny)) {
@@ -28098,7 +28099,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         if (typeof switchTab === "function") switchTab("worldmap");
         setTimeout(() => {
           if (typeof enterAlliancePlacementMode === "function") {
-            enterAlliancePlacementMode(kind === "totem" ? "totem" : kind === "hq2" ? "hq2" : "hq");
+            enterAlliancePlacementMode(kind);
           }
         }, 70);
       } catch {
